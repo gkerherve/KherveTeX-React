@@ -648,6 +648,7 @@ export function computeColumnSpacers(view: EditorView, geo: PageGeometry, page: 
   // the PDF (a column break cannot go between two rows of the page).
   const colRoom = limit - top
   const units: Unit[] = []
+  const joined = new Map<number, number>()
   for (let i = 0; i < measured.units.length; i++) {
     const u = measured.units[i]
     let j = i
@@ -661,9 +662,15 @@ export function computeColumnSpacers(view: EditorView, geo: PageGeometry, page: 
     }
     if (j > i && measured.units[j].bottom - u.top <= colRoom) {
       units.push({ ...u, bottom: measured.units[j].bottom })
+      // A block taken into the unit before it (the first line under a
+      // heading): a page or column the PDF starts there starts at the unit.
+      for (let k = i + 1; k <= j; k++) if (measured.units[k].kind === 'block') joined.set(measured.units[k].pos, u.pos)
       i = j
     } else units.push(u)
   }
+  const atUnit = (starts: readonly PageStart[]) => starts.map(st => (!st.inline && joined.has(st.pos) ? { ...st, pos: joined.get(st.pos)! } : st))
+  pageStarts = atUnit(pageStarts)
+  columnStarts = atUnit(columnStarts)
   // The sheets the document itself starts (a chapter, \\newpage), before
   // the PDF's page starts are added.
   const ownStart = new Set(units.filter(u => u.forced))

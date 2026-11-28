@@ -48,7 +48,7 @@ import { computeColumnSpacers, computeSpacers, refreshColumns, sameSpacers, type
 import { layoutKey, layoutPlugin, widgetGuardPlugin, runInHitPlugin, pagesKey, pagesPlugin } from './plugins.ts'
 import { bibliographyPlugin } from './bibView.ts'
 import { moderncvPlugin } from './cvView.ts'
-import { posterBackground, posterPlugin } from './posterView.ts'
+import { posterBackground, posterClass, posterPlugin } from './posterView.ts'
 import { showContextMenu } from './contextMenu.ts'
 import { setRibbonWidgets } from './ribbonState.ts'
 import { SPELL_CURRENT, SPELL_REFRESH, spellCurrentPlugin, spellPlugin } from './spell.ts'
@@ -602,6 +602,9 @@ export class EditorController implements ViewHost {
         y = (top - top0) / z
       } catch { continue }
       const k = Math.floor(y / H)
+      // The document's first block on a later PDF page (front pages the
+      // class prints before it): the first sheet shows that page.
+      if (k === 0 && t.pos === 0 && t.offset === 0) starts.set(0, t.page)
       if (!starts.has(k)) starts.set(k, t.page)
     }
     // A sheet with no page start is the run-on of the page before it,
@@ -950,7 +953,12 @@ export class EditorController implements ViewHost {
     const starts = own ? [] : this.pdfPageStarts()
     const allStarts = pdfPaged && this.pdfPages > 1 && geo.cols <= 1
       && starts.length + starts.reduce((n, p) => n + p.blanks, 0) >= this.pdfPages - 1
-    const { spacers, measure } = geo.cols > 1
+    // A tikzposter is set by its own \\column breaks and the blocks spanning
+    // under them: it is laid out as it stands (the column engine, which
+    // fills column after column, broke its first column early and sent
+    // the rest of the poster off the sheet). Its sheets: as far as it runs.
+    const ownColumns = geo.cols > 1 && posterClass(this.meta) === 'tikzposter'
+    const { spacers, measure } = ownColumns ? { spacers: [], measure: { sheets: this.flowSheets(geo) } } : geo.cols > 1
       ? computeColumnSpacers(this.view, geo, this.flowEl, old, this.columnShrink, own ? [] : this.pdfPageStarts(),
         pdfPaged, own ? [] : this.pdfColumnStarts(),
         { notes: this.footnoteBoxes(geo).map(n => ({ pos: n.pos, height: n.height })) })
@@ -965,6 +973,19 @@ export class EditorController implements ViewHost {
     refreshColumns(this.flowEl)
     this.paint(geo)
     this.review.schedule()
+  }
+
+  // The sheets a flow with no page breaks of ours runs over.
+  private flowSheets(geo: PageGeometry): number {
+    const top = this.flowEl.getBoundingClientRect().top
+    const z = this.zoom() || 1
+    let bottom = 0
+    for (const el of this.view.dom.children) {
+      if (el.classList.contains('kt-page-gap')) continue
+      const r = el.getBoundingClientRect()
+      if (r.height > 1) bottom = Math.max(bottom, (r.bottom - top) / z)
+    }
+    return Math.max(1, Math.ceil((bottom + geo.bottomPx * 0.5) / geo.heightPx))
   }
 
   pageGapPx(): number {

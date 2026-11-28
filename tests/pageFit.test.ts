@@ -5,7 +5,8 @@
 import { describe, expect, it } from 'vitest'
 import * as M from '../src/core/model.ts'
 import { algorithmRows } from '../src/core/science.ts'
-import { autoTableAlignment, breaksTables, serializeDocument, tableIsLong } from '../src/core/serializer.ts'
+import { pdfTypography } from '../src/app/pageAnchors.ts'
+import { autoTableAlignment, breaksTables, classKeepsOwnText, serializeDocument, tableIsLong } from '../src/core/serializer.ts'
 import { docToPM } from '../src/editor/convert.ts'
 import { anchorTargets, layoutDocument, PT_PX } from '../src/editor/layout.ts'
 
@@ -133,6 +134,82 @@ describe('page starts', () => {
     const t = anchorTargets(pm, [[2, 'Theorem 1.1 (Box) Reveal\nbackground strong step te']])
     expect(t).toHaveLength(1)
     expect(t[0].offset).toBe(0)
+  })
+})
+
+describe('running heads and front pages', () => {
+  const article = () => docToPM(doc([
+    M.title([M.text('A sharpened weighted arithmetic mean inequality')]), M.author([M.text('N. Varga')]),
+    M.paragraph([M.text('Opening words of the first page, long enough to fill a line of the text.')]),
+    M.paragraph([M.text('Both sides are unchanged under the map, so we may assume the weights are ordered and positive.')]),
+    M.section(1, [M.text('Acknowledgement')]), M.paragraph([M.text('The author thanks the participants of the seminar.')]),
+  ]))
+  it('a running head (the author, the title in capitals) is not where a later page starts', () => {
+    const pm = article()
+    const t = anchorTargets(pm, [[2, 'N. VARGA\nBoth sides are unchanged'], [3, 'A SHARPENED WEIGHTED ARI\nAcknowledgement']])
+    expect(t).toHaveLength(2)
+    const types = t.map(x => pm.nodeAt(x.pos)!.type.name)
+    expect(types).toEqual(['paragraph', 'section'])
+  })
+  it('front pages before the document (a highlights page repeating the title): the sheets count from the article\'s own first page', () => {
+    const pm = article()
+    const t = anchorTargets(pm, [
+      [2, 'Highlights\nA sharpened weighted ari\nN. Varga'],
+      [3, 'A sharpened weighted ari\nN. Varga\nOpening words of the fir'],
+      [4, 'Acknowledgement\nThe author thanks the pa'],
+    ])
+    expect(t[0]).toEqual({ page: 3, pos: 0, offset: 0 })
+    expect(t).toHaveLength(2)
+    expect(t[1].page).toBe(4)
+  })
+  it('the title printed again over the first text page (APA) is not the document\'s start', () => {
+    const pm = article()
+    const t = anchorTargets(pm, [[2, 'Opening words of the fir'], [3, 'A sharpened weighted ari\nN. Varga\nBoth sides are unchanged']])
+    expect(t.map(x => x.page)).toEqual([2, 3])
+    expect(t.every(x => x.pos > 0)).toBe(true)
+  })
+})
+
+describe('a class that keeps its own text settings', () => {
+  const P = (s: string) => M.paragraph([M.text(s)])
+  it('journal, poster and CV classes do; the standard ones take the document\'s', () => {
+    expect(classKeepsOwnText(M.docMeta({ documentclass: 'a0poster' }))).toBe(true)
+    expect(classKeepsOwnText(M.docMeta({ documentclass: 'acmart' }))).toBe(true)
+    expect(classKeepsOwnText(M.docMeta({ documentclass: 'report' }))).toBe(false)
+  })
+  it('the page view then ignores the line spacing and the paragraph space, as the PDF does', () => {
+    const lay = (cls: string, o: Partial<M.DocMeta>) => { const meta = M.docMeta({ title: '', documentclass: cls, ...o }); return layoutDocument(docToPM(M.document([P('One.'), P('Two.')], meta)), meta) }
+    const own = lay('amsart', { line_spacing: 1 }), ownWide = lay('amsart', { line_spacing: 1.5, paragraph_indent: false })
+    expect(ownWide.spacing.linePx).toBeCloseTo(own.spacing.linePx, 5)
+    expect(ownWide.blocks[1].gap).toBeCloseTo(own.blocks[1].gap, 5)
+    const std = lay('article', { line_spacing: 1 }), stdWide = lay('article', { line_spacing: 1.5, paragraph_indent: false })
+    expect(stdWide.spacing.linePx).toBeGreaterThan(std.spacing.linePx * 1.2)
+    expect(stdWide.blocks[1].gap).toBeGreaterThan(std.blocks[1].gap + 5)
+  })
+})
+
+describe('the text area read from the PDF', () => {
+  const line = (y: number, size = 10) => ({ bbox: [70, y, 530, y + 10], spans: [{ text: 'Some words of body text here', size }] })
+  const page = (ys: number[], extra: ReturnType<typeof line>[] = []) => ({ width: 600, height: 800, blocks: [{ type: 0, lines: [...ys.map(y => line(y)), ...extra] }] }) as never
+  it('is where the body ends on a full page, not a footnote or the last page', () => {
+    const full = Array.from({ length: 50 }, (_, i) => 80 + i * 13)
+    const t = pdfTypography([page(full, [line(760, 7)]), page([80, 93, 106])])
+    expect(t.bodyBottomPt).toBeCloseTo(80 + 49 * 13 + 10, 5)
+  })
+  it('is unknown for a one-page PDF', () => {
+    expect(pdfTypography([page([80, 93, 106])]).bodyBottomPt).toBeUndefined()
+  })
+  it('sets the foot of the page for a class with its own margins', () => {
+    const meta = M.docMeta({ title: '', documentclass: 'acmart', class_options: 'sigconf' })
+    const pm = docToPM(M.document([M.paragraph([M.text('Text.')])], meta))
+    const plain = layoutDocument(pm, meta)
+    const withPdf = layoutDocument(pm, meta, [0, 0, 0, 0, 0, 0], new Set(), true, { bodyPt: plain.look.body.size, cols: plain.geometry.cols, colGapPt: 0, bodyBottomPt: 710 })
+    expect(withPdf.geometry.bottomPx).toBeCloseTo(plain.geometry.heightPx - 710 * PT_PX, 3)
+    // A standard class prints the document's own margins: left as set.
+    const std = M.docMeta({ title: '' })
+    const pm2 = docToPM(M.document([M.paragraph([M.text('Text.')])], std))
+    expect(layoutDocument(pm2, std, [0, 0, 0, 0, 0, 0], new Set(), true, { bodyPt: 12, cols: 1, colGapPt: 0, bodyBottomPt: 700 }).geometry.bottomPx)
+      .toBeCloseTo(layoutDocument(pm2, std).geometry.bottomPx, 5)
   })
 })
 

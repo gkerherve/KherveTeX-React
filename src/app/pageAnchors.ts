@@ -146,6 +146,11 @@ export interface PdfTypography {
   // lines, or pages of tables and elements): the document's own setting
   // then stands.
   colsSure?: boolean
+  // How far down the page the body's text runs on a full page (pt from the
+  // page's top; none for a one-page PDF): where the text area ends, for a
+  // class that sets its own margins and prints them otherwise than its
+  // look was measured ([sigconf]acmart: 80pt, not the manuscript's 150pt).
+  bodyBottomPt?: number
   // In columns: where each column after a page's first starts, as
   // [page + column / 10, candidate first lines] (1.1 = page 1's second
   // column), for the editor to break its columns where the PDF's do.
@@ -247,7 +252,21 @@ export function pdfTypography(pages: PdfTextDict[]): PdfTypography {
   for (const [size, n] of chars) if (n > most) { most = n; bodyPt = size }
   const cols = votes[3] > votes[2] && votes[3] > votes[1] ? 3 : votes[2] > votes[1] ? 2 : 1
   gaps.sort((a, b) => a - b)
-  return { bodyPt, cols, colGapPt: gaps.length ? Math.max(6, gaps[Math.floor(gaps.length / 2)]) : 0, colsSure: votes[cols] > 0 }
+  // The lowest line of body text on any page before the last (a page that
+  // was full): lines of the body's size, so not footnotes or a footer.
+  let bodyBottomPt = 0
+  pages.slice(0, -1).forEach(page => {
+    for (const b of page.blocks) {
+      if (b.type !== 0) continue
+      for (const l of b.lines) {
+        const text = l.spans.map(sp => sp.text).join('')
+        if (text.trim().length < 12 || Math.max(...l.spans.map(sp => sp.size)) < bodyPt * 0.92) continue
+        if (l.bbox[3] < page.height * 0.97) bodyBottomPt = Math.max(bodyBottomPt, l.bbox[3])
+      }
+    }
+  })
+  return { bodyPt, cols, colGapPt: gaps.length ? Math.max(6, gaps[Math.floor(gaps.length / 2)]) : 0, colsSure: votes[cols] > 0,
+    ...(bodyBottomPt ? { bodyBottomPt } : {}) }
 }
 
 // The page count and [(page_no, first text)] of every page after the

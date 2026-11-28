@@ -9,6 +9,7 @@ import type { PdfTypography } from '../app/pageAnchors.ts'
 import type { Node as PMNode } from 'prosemirror-model'
 import { CALLOUT_KINDS, classSupportsChapter, isCallout, THEOREM_KINDS, type DocMeta } from '../core/model.ts'
 import { byCode, DPI } from '../core/pageSizes.ts'
+import { classKeepsOwnText } from '../core/serializer.ts'
 import { lookFor, numberLabel, type LabelSpec, type Look, type StyleKey, type StyleSpec } from './classLooks.ts'
 import { moderncvLook } from './cvView.ts'
 import { posterLook } from './posterView.ts'
@@ -384,6 +385,14 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
     if (pdf.colGapPt) geometry.colGapPx = pdf.colGapPt * pt
   }
 
+  // A class with its own margins, printed with others than its look was
+  // measured with (an option changes them): the text area ends where the
+  // PDF's full pages end.
+  if (pdf?.bodyBottomPt && g.follows_margins === false) {
+    const bottom = heightPx - pdf.bodyBottomPt * pt
+    if (bottom > 20 && bottom < heightPx * 0.3 && Math.abs(bottom - geometry.bottomPx) > 10) geometry.bottomPx = bottom
+  }
+
   const visual = screenFontFor(meta)
   const replaced = (meta.visual_font_family !== '' && meta.visual_font_family !== 'Georgia')
     || meta.body_font_family !== 'default'
@@ -434,8 +443,11 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
 
   const body = look.body
   const emPx = body.size * pt
-  const extrasParskip = meta.paragraph_indent ? null : parskipFromExtras(meta.preamble_extras + (meta.design?.para_space_pt !== undefined ? `\\setlength{\\parskip}{${meta.design.para_space_pt}pt}` : ''), emPx, pt)
-  const spacing = Math.max(0.5, Number(meta.line_spacing || 1.0))
+  // The document's own line spacing and paragraph settings, where its
+  // class takes them (a journal, poster or CV class prints its own).
+  const indentMode = meta.paragraph_indent || classKeepsOwnText(meta)
+  const extrasParskip = indentMode ? null : parskipFromExtras(meta.preamble_extras + (meta.design?.para_space_pt !== undefined ? `\\setlength{\\parskip}{${meta.design.para_space_pt}pt}` : ''), emPx, pt)
+  const spacing = classKeepsOwnText(meta) ? 1 : Math.max(0.5, Number(meta.line_spacing || 1.0))
   const stretch = baselineskipPt(meta.body_font_pt, spacing) / baselineskipPt(meta.body_font_pt, 1.0)
   const bodyLinePx = body.leading * stretch * pt
   // The standard classes' lengths at the document's size (size10.clo,
@@ -451,7 +463,7 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
   ]
   const listSep = (level: number) => LIST_SEP[Math.max(0, Math.min(2, level || 0))]
   // The space between paragraphs outside a list (\\parskip).
-  const parskipPx = meta.paragraph_indent ? (body.parskip || 0) * pt : extrasParskip ?? 0.8 * emPx
+  const parskipPx = indentMode ? (body.parskip || 0) * pt : extrasParskip ?? 0.8 * emPx
 
   // ---- _title_page_breaks ----
   const titleBreaks = new Set<number>()
@@ -742,7 +754,7 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
       // LaTeX never indents the first paragraph after a heading, title
       // or display block.
       const followsPara = prevState === S.PARAGRAPH
-      if (meta.paragraph_indent) {
+      if (indentMode) {
         const indents = followsPara || body.indent_first
         L.indent = indents ? (body.parindent || 0) * pt : 0
         L.bottom = 0
@@ -798,7 +810,7 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
   const toc: TocLook = {
     titleChar: tocTitleChar, titleTop: tocTop, titleBelow: (h1?.below ?? 12) * pt,
     // Each entry is a paragraph: the line, and the \\parskip between paragraphs.
-    rowPx: bodyLinePx, rowGap: meta.paragraph_indent ? (body.parskip || 0) * pt : extrasParskip ?? 0.8 * emPx,
+    rowPx: bodyLinePx, rowGap: indentMode ? (body.parskip || 0) * pt : extrasParskip ?? 0.8 * emPx,
     chapterGap: classChapters ? body.size * pt : 0,
   }
   return {
@@ -1157,6 +1169,8 @@ function captionText(latex: string): string {
   return latex.replace(/\\[A-Za-z]+\*?/g, ' ').replace(/\\(.)/g, '$1').replace(/[{}$]/g, '').replace(/\s+/g, ' ').trim()
 }
 
+const TITLE_AREA: ReadonlySet<number> = new Set([S.TITLE, S.AUTHOR, S.AFFILIATION, S.CORRESPONDENCE])
+
 export function anchorTargets(doc: PMNode, anchors: readonly PageAnchor[]): { page: number; pos: number; offset: number }[] {
   const out: { page: number; pos: number; offset: number }[] = []
   const blocks = collect(doc)
@@ -1249,6 +1263,29 @@ export function anchorTargets(doc: PMNode, anchors: readonly PageAnchor[]): { pa
       }
       return best
     }
+    // The page the document itself starts on: its title's first line, then
+    // more of the title block (its next line, the authors). A journal
+    // class prints front pages before it (elsarticle's highlights page,
+    // which repeats the title: the last such page is the article's own).
+    // The sheets then count from that page; the pages before it have
+    // nothing in the document. A running head is the title's line alone.
+    // (Not once a page has been found further into the document: the
+    // title printed again there, as APA does over its first text page, is
+    // not where the document starts.)
+    if (page >= 2 && blocks.length && blocks[0].pos === 0 && TITLE_AREA.has(blocks[0].state) && out.every(o => o.pos === 0 && o.offset === 0)) {
+      const t0 = normalizeForMatch(texts[0])
+      const ki = keys.findIndex(x => x.length >= 8 && t0.startsWith(x))
+      if (ki >= 0 && ki <= 2) {
+        let area = t0.slice(keys[ki].length)
+        for (let b = 1; b < Math.min(blocks.length, 6) && TITLE_AREA.has(blocks[b].state); b++) area += ' ' + normalizeForMatch(texts[b])
+        if (keys.slice(ki + 1, ki + 4).some(x => x.length >= 6 && area.includes(x.slice(0, 14)))) {
+          out.length = 0
+          out.push({ page, pos: 0, offset: 0 })
+          at = 0; atChar = 0; atPage = page
+          continue
+        }
+      }
+    }
     search: for (const [k, keyNorm] of keys.entries()) {
       // A figure's caption prints after its label ("Figure 1: ...", and
       // in a report or thesis "Figure 2.9: ...", "Figure A.1: ...").
@@ -1299,6 +1336,10 @@ export function anchorTargets(doc: PMNode, anchors: readonly PageAnchor[]): { pa
           // line (wrapped elsewhere in the editor) is the heading's.
           if (x > 0 && blocks[b].node.type.name === 'section') x = 0
           if (page >= 2 && b === 0 && blocks[0].pos === 0 && x === 0) return -1
+          // The title block is on the first page: its words at the top of
+          // a later page are the running head ("N. VARGA", the title in
+          // capitals in amsart), not where that page starts.
+          if (x >= 0 && page >= 2 && TITLE_AREA.has(blocks[b].state)) return -1
           if (x > 0 && !confirms(b, x, k)) return -1
           return x >= 0 && !tooFar(b, x) && !tooNear(b, x) ? x : -1
         }

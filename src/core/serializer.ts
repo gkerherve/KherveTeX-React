@@ -1001,6 +1001,14 @@ export function pinsFloats(m: DocMeta, isJournal: boolean): boolean {
   return (m.packages || []).includes('float') || (m.preamble_extras || '').includes('{float}')
 }
 
+// A class outside the standard ones keeps its own text settings: the
+// document's line spacing, paragraph indent and paragraph space are not
+// written for it (a journal's, a poster's or a CV's class sets them), so
+// the page view must not apply them either.
+export function classKeepsOwnText(m: DocMeta): boolean {
+  return !STANDARD_SERIALIZER_CLASSES.has((m.documentclass || '').toLowerCase())
+}
+
 // The document's figures float in its PDF (the page view places them so).
 export function figuresFloat(m: DocMeta): boolean {
   return !pinsFloats(m, !STANDARD_SERIALIZER_CLASSES.has((m.documentclass || '').toLowerCase()))
