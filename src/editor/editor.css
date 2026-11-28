@@ -418,16 +418,19 @@ body.kt-latex-source .kt-inline-raw-shown > .kt-raw-source {
   font-weight: 400;
   font-style: normal;
 }
-/* Spaces as middle dots and tabs as arrows (spaceMarks.ts), drawn over
-   the character so the line is set exactly as without them. */
-.kt-show-marks .kt-sp, .kt-show-marks .kt-tab { position: relative; }
-.kt-show-marks .kt-sp::after, .kt-show-marks .kt-tab::after {
-  position: absolute; left: 0; right: 0; top: 0; text-align: center; color: #6b7f99;
-  font-weight: 700; font-style: normal; text-decoration: none; pointer-events: none;
+/* Spaces as middle dots and tabs as arrows (spaceMarks.ts): painted as
+   the character's own background, centred in the room the line gives it
+   (a justified space's too), so nothing moves. (A mark placed over it was
+   drawn in the wrong place by WebKit, the desktop app's engine.) */
+.kt-show-marks .kt-sp {
+  background: radial-gradient(circle at 50% 60%, #6b7f99 0, #6b7f99 0.065em, transparent 0.085em) no-repeat;
 }
-.kt-show-marks .kt-sp::after { content: '\00b7'; }
-.kt-show-marks .kt-nbsp::after { content: '\00b0'; }
-.kt-show-marks .kt-tab::after { content: '\2192'; }
+.kt-show-marks .kt-sp.kt-nbsp {
+  background: radial-gradient(circle at 50% 45%, transparent 0.06em, #6b7f99 0.07em, #6b7f99 0.1em, transparent 0.11em) no-repeat;
+}
+.kt-show-marks .kt-tab {
+  background: linear-gradient(#6b7f99, #6b7f99) left 15% top 60% / 70% 0.06em no-repeat;
+}
 
 /* An empty line holds only the editor's placeholder line break, which
    the cursor needs to stop on the line (Up and Down skipped empty lines
