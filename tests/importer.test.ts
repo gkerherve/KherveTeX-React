@@ -949,3 +949,17 @@ describe('import_md', () => {
     expect(doc.meta.packages).toEqual(expect.arrayContaining(['listings', 'xcolor']))
   })
 })
+
+describe('empty lines through the Code view', () => {
+  it('reads kTeX\'s \\null lines back as empty paragraphs, not as LaTeX code', async () => {
+    const M = await import('../src/core/model.ts')
+    const { serializeDocument } = await import('../src/core/serializer.ts')
+    const { importTex } = await import('../src/core/importers.ts')
+    const d = M.document([M.paragraph([M.text('One.')]), M.paragraph([]), M.paragraph([]), M.paragraph([M.text('Two.')])], M.docMeta({ title: '' }))
+    const back = importTex(serializeDocument(d)).children
+    expect(back.map(b => b.type)).toEqual(['Paragraph', 'Paragraph', 'Paragraph', 'Paragraph'])
+    expect((back[1] as import('../src/core/model.ts').Paragraph).children).toEqual([])
+    // \nullfont and the like stay what they are.
+    expect(JSON.stringify(importTex('\\documentclass{article}\\begin{document}\\nullfont x\\end{document}').children)).not.toBe('[{"children":[],"alignment":"justify","type":"Paragraph"}]')
+  })
+})

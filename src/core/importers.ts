@@ -825,6 +825,9 @@ function parseBlocks(body: string): Block[] {
     if (bestStart > i) {
       const chunk = body.slice(i, bestStart)
       for (const para of splitParagraphs(chunk)) {
+        // An empty line as kTeX writes it (serializer: Enter on an empty
+        // line): an empty paragraph again, not "\null" shown as code.
+        if (/^\\null(?![A-Za-z])\s*$/.test(para)) { blocks.push(M.paragraph([])); continue }
         const framed = parseBoxParagraph(para)
         if (framed) { blocks.push(framed); continue }
         const children = parseInlines(para)
