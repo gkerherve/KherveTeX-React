@@ -234,8 +234,10 @@ function collectUnits(view: EditorView, y0: (clientY: number) => number, floats 
     const drawn = dom.nextElementSibling
     // A table of contents: its title with the first entry, then each
     // entry, so a long one breaks between entries as LaTeX's does.
-    if (node.type.name === 'raw_latex' && drawn instanceof HTMLElement && drawn.classList.contains('kt-toc')) {
-      const rows = [...drawn.querySelectorAll<HTMLElement>('.kt-toc-row')]
+    // A block shown as its pictures from the PDF, one a page it ran over,
+    // breaks between them the same way.
+    if (node.type.name === 'raw_latex' && drawn instanceof HTMLElement && (drawn.classList.contains('kt-toc') || drawn.classList.contains('kt-rl-pdf'))) {
+      const rows = [...drawn.querySelectorAll<HTMLElement>('.kt-toc-row, .kt-rl-piece')]
       const top = Math.min(dom.getBoundingClientRect().top, drawn.getBoundingClientRect().top)
       const firstBottom = rows.length ? rows[0].getBoundingClientRect().bottom : drawn.getBoundingClientRect().bottom
       units.push({ top: y(top), bottom: y(firstBottom), pos: offset, kind: 'block', forced: !!dom.dataset.break, pdfStart: dom.dataset.break === 'pdf', gap: cssGap(dom) })

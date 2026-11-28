@@ -1,12 +1,16 @@
 // LaTeX kept as written (a letter's \opening and \closing, an exam's
 // questions) drawn in the page view as the PDF prints it: the code shows
-// only while the caret is in the block, to edit it. Only the commands
-// below are drawn; a block with anything else stays as code.
+// only while the caret is in the block, to edit it. The commands below
+// are drawn here; any other block is shown as its own piece of the
+// compiled PDF (app/rawPictures.ts) once there is one, and a block that
+// prints nothing (\appendix, \vspace) takes no room on the page.
 import type { Node as PMNode } from 'prosemirror-model'
 import { Plugin, PluginKey, TextSelection, type EditorState } from 'prosemirror-state'
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view'
 import type { DocMeta } from '../core/model.ts'
+import { parseWidget } from '../core/widgets.ts'
 import { renderMath } from '../math/render.ts'
+import { tocBlock } from './toc.ts'
 
 // ---------------------------------------------------------- small parser
 
@@ -438,8 +442,78 @@ export function rawLookOf(node: PMNode, doc: PMNode, meta: DocMeta | null, fontP
   return null
 }
 
-interface LookState { decos: DecorationSet; editing: boolean }
+// ------------------------------------------------- the PDF's own picture
+
+// A block's piece of a PDF page, in CSS px: `left` from the left of its
+// column, `pad` the room kept above and below what is printed, `above`
+// and `below` the room the PDF leaves to what comes before and after it
+// (null at a page's top or foot).
+export interface RawPicture {
+  url: string; width: number; height: number; left: number; pad: number
+  above: number | null; below: number | null
+}
+// By a block's LaTeX (its trailing space dropped): for each place that
+// text stands in the document, in order, its pieces (one a page it runs
+// over; none when it was not found in the PDF).
+export type RawPictures = Map<string, RawPicture[][]>
+
+const PT = 96 / 72
+const UNIT_PT: Record<string, number> = { pt: 1, bp: 72.27 / 72, mm: 72.27 / 25.4, cm: 72.27 / 2.54, in: 72.27, pc: 12, em: 10, ex: 4.3 }
+const SKIP_PT: Record<string, number> = { smallskip: 3, medskip: 6, bigskip: 12 }
+
+// Commands that set something and print nothing, one to a line.
+const SETTING_RE = new RegExp('^\\\\(?:'
+  + '(?:appendix|frontmatter|mainmatter|backmatter|linenumbers|nolinenumbers|phantomsection|noindent|centering|raggedright|raggedleft'
+  + '|sloppy|fussy|onehalfspacing|doublespacing|singlespacing|null|par|smallskip|medskip|bigskip|vfill|flushbottom|raggedbottom)(?![A-Za-z])'
+  + '|(?:pagestyle|thispagestyle|pagenumbering|label|vspace\\*?|setstretch|bibliographystyle|graphicspath|selectlanguage|markboth|markright)\\s*(?:\\{[^{}]*\\}){1,2}'
+  + '|(?:setcounter|addtocounter|setlength|addtolength)\\s*\\{[^{}]*\\}\\s*\\{[^{}]*\\}'
+  + '|addcontentsline\\s*(?:\\{[^{}]*\\}){3}'
+  + '|(?:begin|end)\\{(?:multicols\\*?|spacing|landscape|onehalfspace|doublespace|singlespace|sloppypar)\\}(?:\\{[^{}]*\\})?'
+  + ')\\s*(?:%.*)?$')
+
+// The room a block that prints nothing takes down the page, in px: 0 for
+// a setting (\appendix, \pagestyle{...}), the space asked for a
+// \vspace or \bigskip. null: the block prints something, or may.
+export function silentRaw(text: string, fontPx: number): number | null {
+  const lines = text.split('\n').map(l => l.trim()).filter(Boolean)
+  if (!lines.length) return null
+  let room = 0
+  for (const l of lines) {
+    if (/^%/.test(l)) continue
+    if (!SETTING_RE.test(l)) return null
+    const skip = /^\\(smallskip|medskip|bigskip)/.exec(l)
+    if (skip) room += SKIP_PT[skip[1]] * PT
+    const v = /^\\vspace\*?\s*\{\s*(-?[\d.]+)\s*(pt|bp|mm|cm|in|pc|em|ex|\\baselineskip)\s*\}/.exec(l)
+    if (v) {
+      const n = Number(v[1]) || 0
+      room += v[2] === 'em' ? n * fontPx : v[2] === 'ex' ? n * fontPx * 0.43 : v[2] === '\\baselineskip' ? n * fontPx * 1.2 : n * UNIT_PT[v[2]] * PT * 72 / 72.27
+    }
+  }
+  return Math.max(0, room)
+}
+
+const PAGE_BREAK_ONLY = /^\s*\\(?:newpage|clearpage|pagebreak|cleardoublepage)\s*$/
+
+// Whether a block is one to show as its picture from the PDF: not one the
+// editor draws by other means (an element, a table of contents, a
+// bibliography, verbatim text, a CV's or a poster's own view), nor one
+// that prints nothing.
+export function pictureWanted(text: string, cls: string): boolean {
+  if (!text.trim()) return false
+  if (cls === 'moderncv' || cls === 'tikzposter' || cls === 'a0poster') return false
+  if (parseWidget(text) || tocBlock(text) || verbatimParts(text)) return false
+  if (text.includes('\\begin{thebibliography}') || PAGE_BREAK_ONLY.test(text)) return false
+  if (text.split('\n').every(l => !l.trim() || /^\s*%/.test(l))) return false
+  return silentRaw(text, 16) === null
+}
+
+interface LookState { decos: DecorationSet; editing: boolean; pictures: RawPictures | null }
 const rawLookKey = new PluginKey<LookState>('kt-raw-look')
+
+// The compiled PDF's pictures of the document's LaTeX blocks (null: none).
+export function setRawPictures(view: EditorView, pictures: RawPictures | null): void {
+  view.dispatch(view.state.tr.setMeta(rawLookKey, { pictures }).setMeta('addToHistory', false))
+}
 
 // \\begin{verbatim} (lstlisting, Verbatim, minted) ... \\end{...}: the text
 // set as the PDF prints it - typewriter, line for line - and edited in
@@ -469,37 +543,101 @@ export const rawLookHooks: { letter: (() => void) | null } = { letter: null }
 
 // `meta`: the document's settings (the letter's sender, its class).
 export function rawLookPlugin(meta: (state: EditorState) => DocMeta | null, fontPx: () => number): Plugin {
-  const build = (state: EditorState, editing: boolean): DecorationSet => {
+  // Click: the caret into the block, which shows its LaTeX.
+  const toCode = (view: EditorView, pos: number) => {
+    const at = view.state.doc.resolve(Math.min(pos + 1, view.state.doc.content.size))
+    view.dispatch(view.state.tr.setSelection(TextSelection.near(at)))
+    view.focus()
+  }
+  const build = (state: EditorState, editing: boolean, pictures: RawPictures | null): DecorationSet => {
     const m = meta(state)
     const cls = (m?.documentclass || '').toLowerCase()
     const decos: Decoration[] = verbatimDecos(state.doc)
-    if (!m || !(cls === 'letter' || cls.startsWith('scrlttr') || cls === 'exam' || cls === 'europasscv')) return DecorationSet.create(state.doc, decos)
+    if (!m) return DecorationSet.create(state.doc, decos)
+    const native = cls === 'letter' || cls.startsWith('scrlttr') || cls === 'exam' || cls === 'europasscv'
     const { from, to } = state.selection
+    // How many times each block's text has come up (the same LaTeX twice
+    // is two pictures).
+    const seen = new Map<string, number>()
     state.doc.forEach((node, pos) => {
       if (node.type.name !== 'raw_latex') return
+      const text = node.textContent
+      const wanted = pictureWanted(text, cls)
+      const key = text.replace(/\s+$/, '')
+      const nth = seen.get(key) ?? 0
+      if (wanted) seen.set(key, nth + 1)
       // Being edited (the caret moved or clicked into it): the code. A
       // document just opened, its caret at the start, keeps the drawing.
       if (editing && from <= pos + node.nodeSize - 1 && to >= pos + 1) return
       const px = fontPx()
-      const look = rawLookOf(node, state.doc, m, px)
-      if (!look) return
-      decos.push(Decoration.node(pos, pos + node.nodeSize, { class: 'kt-raw-widget kt-raw-looked' }))
+      const look = native ? rawLookOf(node, state.doc, m, px) : null
+      if (look) {
+        decos.push(Decoration.node(pos, pos + node.nodeSize, { class: 'kt-raw-widget kt-raw-looked' }))
+        decos.push(Decoration.widget(pos + node.nodeSize, (view: EditorView) => {
+          const el = rawLookOf(node, view.state.doc, m, px) ?? look
+          el.classList.add('kt-widget')
+          el.contentEditable = 'false'
+          const isLetter = el.classList.contains('kt-rl-letter')
+          el.title = isLetter && rawLookHooks.letter ? 'Click to edit the letter (its LaTeX is in the Code view)' : 'Click to edit its LaTeX'
+          el.addEventListener('mousedown', e => {
+            e.preventDefault()
+            // A letter: its Edit window.
+            if (isLetter && rawLookHooks.letter) { rawLookHooks.letter(); return }
+            toCode(view, pos)
+          })
+          return el
+        }, { side: -1, ignoreSelection: true, key: `rl:${pos}:${cls}:${px}:${m.preamble_extras ?? ''}:${node.textContent}` }))
+        return
+      }
+      // Prints nothing: no room on the page (a \vspace its space), a
+      // small mark in the margin to reach its LaTeX.
+      const room = cls === 'moderncv' || cls === 'tikzposter' || cls === 'a0poster' ? null : silentRaw(text, px)
+      if (room !== null) {
+        decos.push(Decoration.node(pos, pos + node.nodeSize, { class: 'kt-raw-widget kt-raw-looked' }))
+        decos.push(Decoration.widget(pos + node.nodeSize, (view: EditorView) => {
+          const el = div('kt-rl-silent')
+          el.contentEditable = 'false'
+          el.style.height = `${room}px`
+          const mark = document.createElement('span')
+          mark.className = 'kt-rl-mark'
+          mark.textContent = 'TeX'
+          mark.title = `${text.trim()}\n\nPrints nothing. Click to edit its LaTeX.`
+          mark.addEventListener('mousedown', e => { e.preventDefault(); toCode(view, pos) })
+          el.appendChild(mark)
+          return el
+        }, { side: -1, ignoreSelection: true, key: `rs:${pos}:${room}:${text}` }))
+        return
+      }
+      // Anything else: as the PDF prints it, once compiled.
+      const pieces = wanted ? pictures?.get(key)?.[nth] : undefined
+      if (!pieces?.length) return
+      // The PDF's own room around it, in place of the page view's: the
+      // text before ends at its last line's foot as the PDF's does; the
+      // text after starts a little above its letters (a line's leading),
+      // which the PDF's room does not count. At a page's top or foot the
+      // PDF says nothing, and the page view's spacing stays.
+      const above = pieces[0].above, below = pieces[pieces.length - 1].below
+      decos.push(Decoration.node(pos, pos + node.nodeSize, above === null
+        ? { class: 'kt-raw-widget kt-raw-looked' } : { class: 'kt-raw-widget kt-raw-looked kt-raw-flush' }))
       decos.push(Decoration.widget(pos + node.nodeSize, (view: EditorView) => {
-        const el = rawLookOf(node, view.state.doc, m, px) ?? look
-        el.classList.add('kt-widget')
+        const el = div('kt-rl kt-rl-pdf kt-widget')
         el.contentEditable = 'false'
-        const isLetter = el.classList.contains('kt-rl-letter')
-        el.title = isLetter && rawLookHooks.letter ? 'Click to edit the letter (its LaTeX is in the Code view)' : 'Click to edit its LaTeX'
-        el.addEventListener('mousedown', e => {
-          e.preventDefault()
-          // A letter: its Edit window.
-          if (isLetter && rawLookHooks.letter) { rawLookHooks.letter(); return }
-          const at = view.state.doc.resolve(Math.min(pos + 1, view.state.doc.content.size))
-          view.dispatch(view.state.tr.setSelection(TextSelection.near(at)))
-          view.focus()
-        })
+        el.title = 'Shown as in the PDF. Click to edit its LaTeX.'
+        if (above !== null) el.style.marginTop = `${Math.max(0, above - 2)}px`
+        if (below !== null) { el.style.marginBottom = `${Math.max(0, below - 0.3 * px)}px`; el.dataset.below = '1' }
+        for (const p of pieces) {
+          const piece = div('kt-rl-piece', el)
+          const img = document.createElement('img')
+          img.src = p.url
+          img.decoding = 'sync'
+          img.draggable = false
+          img.alt = ''
+          img.style.cssText = `width:${p.width}px;aspect-ratio:${p.width} / ${p.height};margin:${-p.pad}px 0 ${-p.pad}px ${p.left}px;`
+          piece.appendChild(img)
+        }
+        el.addEventListener('mousedown', e => { e.preventDefault(); toCode(view, pos) })
         return el
-      }, { side: -1, ignoreSelection: true, key: `rl:${pos}:${cls}:${px}:${m.preamble_extras ?? ''}:${node.textContent}` }))
+      }, { side: -1, ignoreSelection: true, key: `rp:${pos}:${px}:${above}:${below}:${pieces.map(p => p.url).join(' ')}` }))
     })
     return DecorationSet.create(state.doc, decos)
   }
@@ -508,14 +646,16 @@ export function rawLookPlugin(meta: (state: EditorState) => DocMeta | null, font
   return new Plugin<LookState>({
     key: rawLookKey,
     state: {
-      init: (_c, s) => { lastMeta = meta(s); lastPx = fontPx(); return { decos: build(s, false), editing: false } },
+      init: (_c, s) => { lastMeta = meta(s); lastPx = fontPx(); return { decos: build(s, false, null), editing: false, pictures: null } },
       apply: (tr, prev, _old, s) => {
         // The class, the sender or the type size changed: drawn again.
         const changed = meta(s) !== lastMeta || fontPx() !== lastPx
         lastMeta = meta(s)
         lastPx = fontPx()
+        const got = tr.getMeta(rawLookKey) as { pictures: RawPictures | null } | undefined
+        const pictures = got ? got.pictures : prev.pictures
         const editing = tr.selectionSet ? true : prev.editing
-        return tr.docChanged || tr.selectionSet || changed ? { decos: build(s, editing), editing } : prev
+        return tr.docChanged || tr.selectionSet || changed || got ? { decos: build(s, editing, pictures), editing, pictures } : prev
       },
     },
     props: { decorations: s => rawLookKey.getState(s)?.decos },

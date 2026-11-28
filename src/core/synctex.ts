@@ -1,0 +1,212 @@
+// SyncTeX: where each line of the LaTeX source was set in the PDF.
+//
+// tectonic writes document.synctex.gz beside the PDF (--synctex). The file
+// lists, page by page, the boxes TeX shipped out, each tagged with the
+// input file and line it came from. That is how the page view shows a
+// block of LaTeX it cannot draw itself (an algorithm2e listing, a TikZ
+// picture, any package's environment) as its own piece of the compiled
+// page, in place of the code.
+//
+// Only what that needs is read: the input files, and each page's boxes and
+// rules as a tree. A box is "of" a block when it and every box inside it
+// come from the block's lines.
+
+// TeX's scaled points in one PDF point (65536 sp = 1 pt = 72/72.27 bp).
+const SP_PER_BP = 65536 * 72.27 / 72
+
+export interface SyncBox {
+  tag: number
+  line: number
+  // PDF points from the page's top left.
+  x: number
+  top: number
+  bottom: number
+  width: number
+  kids: SyncBox[]
+  // A rule: SyncTeX gives it the line TeX was at when the page went out,
+  // not the line that drew it, so it goes with the box it is in.
+  rule?: boolean
+}
+
+export interface SyncData {
+  // Input files by tag (their paths as the engine saw them).
+  inputs: Map<number, string>
+  // Each page's top boxes, pages in order (index 0 = page 1).
+  pages: SyncBox[][]
+}
+
+// A region of a page, in PDF points from its top left; `left`: how far it
+// starts from the left of the column it stands in; `above` / `below`: the
+// room to what is printed before and after it in that column (null at the
+// column's top or foot).
+export interface SyncRegion {
+  page: number; x0: number; y0: number; x1: number; y1: number; left: number
+  above: number | null; below: number | null
+}
+
+const BOX_RE = /^([[(hvr])(\d+),(\d+):(-?\d+),(-?\d+):(-?\d+),(-?\d+),(-?\d+)/
+
+export function parseSynctex(text: string): SyncData {
+  const inputs = new Map<number, string>()
+  const pages: SyncBox[][] = []
+  let unit = 1, mag = 1000, xOff = 0, yOff = 0
+  let page: SyncBox[] | null = null
+  let stack: SyncBox[] = []
+  let content = false
+  let from = 0
+  const n = text.length
+  while (from < n) {
+    let to = text.indexOf('\n', from)
+    if (to < 0) to = n
+    const first = text.charCodeAt(from)
+    if (!content) {
+      const line = text.slice(from, to)
+      if (line.startsWith('Input:')) {
+        const colon = line.indexOf(':', 6)
+        if (colon > 0) inputs.set(Number(line.slice(6, colon)), line.slice(colon + 1).trim())
+      } else if (line.startsWith('Unit:')) unit = Number(line.slice(5)) || 1
+      else if (line.startsWith('Magnification:')) mag = Number(line.slice(14)) || 1000
+      else if (line.startsWith('X Offset:')) xOff = Number(line.slice(9)) || 0
+      else if (line.startsWith('Y Offset:')) yOff = Number(line.slice(9)) || 0
+      else if (line.startsWith('Content:')) content = true
+    } else if (first === 123 /* { */) {
+      page = []
+      pages.push(page)
+      stack = []
+    } else if (first === 125 /* } */) {
+      page = null
+      stack = []
+    } else if (first === 73 /* I: an input opened later */) {
+      const line = text.slice(from, to)
+      if (line.startsWith('Input:')) {
+        const colon = line.indexOf(':', 6)
+        if (colon > 0) inputs.set(Number(line.slice(6, colon)), line.slice(colon + 1).trim())
+      }
+    } else if (page && (first === 93 /* ] */ || first === 41 /* ) */)) {
+      stack.pop()
+    } else if (page && (first === 91 /* [ */ || first === 40 /* ( */ || first === 104 /* h */ || first === 118 /* v */ || first === 114 /* r: a rule */)) {
+      const m = BOX_RE.exec(text.slice(from, to))
+      if (m) {
+        const k = unit * mag / 1000
+        const h = (Number(m[4]) * k + xOff) / SP_PER_BP, v = (Number(m[5]) * k + yOff) / SP_PER_BP
+        const W = Number(m[6]) * k / SP_PER_BP, H = Number(m[7]) * k / SP_PER_BP, D = Number(m[8]) * k / SP_PER_BP
+        const box: SyncBox = { tag: Number(m[2]), line: Number(m[3]), x: Math.min(h, h + W), top: v - H, bottom: v + D, width: Math.abs(W), kids: [] }
+        if (m[1] === 'r') box.rule = true
+        const parent = stack[stack.length - 1]
+        if (parent) parent.kids.push(box); else page.push(box)
+        if (m[1] === '[' || m[1] === '(') stack.push(box)
+      }
+    }
+    from = to + 1
+  }
+  return { inputs, pages }
+}
+
+// A page's text, without the page: the boxes standing in its columns,
+// each with the column it stands in.
+//
+// The page, its head / body / foot stack and its columns are boxes too,
+// made by the output routine while TeX read whatever line it had reached
+// (a block's own lines when the block is what filled the page), so their
+// lines say nothing. They are told by their size and by that line: a box
+// as tall as most of the page, made on the line the page went out, is the
+// body or a column; what stands beside one and was made on that line too
+// is the running head or the foot.
+const PAGE_SIZED = 0.6
+
+function pageContent(boxes: SyncBox[]): { box: SyncBox; column: SyncBox | null }[] {
+  const out: { box: SyncBox; column: SyncBox | null }[] = []
+  if (!boxes.length) return out
+  let top = Infinity, bottom = -Infinity
+  const span = (b: SyncBox) => { top = Math.min(top, b.top); bottom = Math.max(bottom, b.bottom); b.kids.forEach(span) }
+  boxes.forEach(span)
+  const height = bottom - top
+  const root = boxes[0]
+  const big = (b: SyncBox) => b.kids.length > 0 && b.tag === root.tag && b.line === root.line && b.bottom - b.top >= PAGE_SIZED * height
+  const ofPage = (b: SyncBox): boolean => !!b.rule || (b.tag === root.tag && b.line === root.line && b.kids.every(ofPage))
+  const visit = (b: SyncBox, column: SyncBox | null) => {
+    if (!big(b)) { out.push({ box: b, column }); return }
+    const columns = b.kids.some(big)
+    for (const k of b.kids) {
+      if (big(k)) visit(k, b)
+      else if (!columns || !ofPage(k)) out.push({ box: k, column: b })
+    }
+  }
+  boxes.forEach(b => visit(b, null))
+  return out
+}
+
+// The pieces of the pages set from lines `from`..`to` of input `tag`: one
+// region a page (a block may run over a page break).
+export function regionsOf(data: SyncData, tag: number, from: number, to: number): SyncRegion[] {
+  const out: SyncRegion[] = []
+  const inRange = (b: SyncBox) => b.tag === tag && b.line >= from && b.line <= to
+  // The box and all it holds come from the block.
+  const whole = (b: SyncBox): boolean => !!b.rule || (inRange(b) && b.kids.every(whole))
+  data.pages.forEach((boxes, pi) => {
+    let r: SyncRegion | null = null as SyncRegion | null
+    let columnX = 0
+    const take = (b: SyncBox, column: SyncBox | null) => {
+      // A strut or a mark: nothing printed.
+      if (b.width <= 0.01 || b.bottom - b.top <= 0.01) return
+      if (!r) { r = { page: pi + 1, x0: b.x, y0: b.top, x1: b.x + b.width, y1: b.bottom, left: 0, above: null, below: null }; columnX = column ? column.x : b.x }
+      else { r.x0 = Math.min(r.x0, b.x); r.y0 = Math.min(r.y0, b.top); r.x1 = Math.max(r.x1, b.x + b.width); r.y1 = Math.max(r.y1, b.bottom) }
+    }
+    const visit = (b: SyncBox, column: SyncBox | null) => {
+      if (b.rule) return
+      if (whole(b)) take(b, column)
+      else b.kids.forEach(k => visit(k, b))
+    }
+    const content = pageContent(boxes)
+    for (const c of content) visit(c.box, c.column)
+    if (!r || r.y1 - r.y0 <= 0.05 || r.x1 - r.x0 <= 0.5) return
+    r.left = r.x0 - columnX
+    // Its neighbours in the column: what ends above it and starts below.
+    for (const { box: b } of content) {
+      if (b.bottom - b.top <= 0.01 || b.x + b.width <= r.x0 + 1 || b.x >= r.x1 - 1) continue
+      if (b.bottom <= r.y0 + 0.5) r.above = Math.min(r.above ?? Infinity, Math.max(0, r.y0 - b.bottom))
+      else if (b.top >= r.y1 - 0.5) r.below = Math.min(r.below ?? Infinity, Math.max(0, b.top - r.y1))
+    }
+    out.push(r)
+  })
+  return out
+}
+
+// The lines (1-based, inclusive) each of `blocks` takes in `source`, in
+// order: the first place each is found after the one before it. null
+// where a block is not in the source as it stands.
+export function blockLines(source: string, blocks: readonly string[]): ([number, number] | null)[] {
+  const out: ([number, number] | null)[] = []
+  // The document's text (the preamble may hold the same words).
+  let cursor = Math.max(0, source.indexOf('\\begin{document}'))
+  let line = 1
+  let counted = 0
+  const lineAt = (index: number) => {
+    for (let i = counted; i < index; i++) if (source.charCodeAt(i) === 10) line++
+    counted = Math.max(counted, index)
+    return line
+  }
+  for (const b of blocks) {
+    const text = b.replace(/\s+$/, '')
+    const at = text ? source.indexOf(text, cursor) : -1
+    // At a line's start (not the same words inside another block).
+    if (at < 0 || (at > 0 && source[at - 1] !== '\n')) { out.push(null); continue }
+    const first = lineAt(at)
+    const last = lineAt(at + text.length)
+    out.push([first, last])
+    cursor = at + text.length
+  }
+  return out
+}
+
+// Where each of `blocks` (LaTeX as written in `source`, input `tag`) was
+// printed. A block that starts a paragraph has its lines made where the
+// paragraph ends, at the blank line after it: that line is the block's too.
+export function blockRegions(data: SyncData, tag: number, source: string, blocks: readonly string[]): SyncRegion[][] {
+  const lines = source.split('\n')
+  return blockLines(source, blocks).map(r => {
+    if (!r) return []
+    const blankAfter = r[1] < lines.length && lines[r[1]].trim() === ''
+    return regionsOf(data, tag, r[0], blankAfter ? r[1] + 1 : r[1])
+  })
+}

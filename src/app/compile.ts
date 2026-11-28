@@ -23,6 +23,7 @@ import { setSetting, setting } from '../platform/settings'
 import { setCommandChecked } from '../ui/commands'
 import { TEMPLATE_CHOICES } from '../ui/ribbonModel'
 import { editorApi, type EditorApi } from './editorApi'
+import { rawPictures } from './rawPictures.ts'
 import type { PageEditing } from './actions/page'
 import { pageAnchors } from './pageAnchors'
 import { buildFormat, formatPlan, markFormatBad } from '../core/fastFormat'
@@ -345,6 +346,21 @@ function writeBeside(): Promise<void> {
   return platform().writeFile(join(dirname(b.path), `${docStem(b.path)}.pdf`), b.bytes).catch(() => {})
 }
 
+// The LaTeX blocks the page view cannot draw, shown as the PDF prints
+// them: their pieces of the pages, cut out of the PDF just compiled.
+async function showRawPictures(pdfPath: string | null, pdf: Uint8Array): Promise<void> {
+  if (pdfPath === null) return
+  const doc = appStore().get().doc
+  const texts = doc.children.filter(b => b.type === 'RawLatex').map(b => (b as { text: string }).text)
+  if (!texts.length) return
+  try {
+    const pictures = await rawPictures(pdfPath, pdf, texts, (doc.meta.documentclass || '').toLowerCase())
+    if (pictures === null) return
+    const ed = editorApi() as (EditorApi & Partial<PageEditing>) | null
+    ed?.setRawPictures?.(pictures)
+  } catch { /* the blocks stay as code */ }
+}
+
 async function onCompileDone(result: CompileResult, engine: Engine): Promise<void> {
   // Typed during the compile: its PDF is already out of date. Skip
   // loading it and compile the new text once the keys pause.
@@ -384,6 +400,8 @@ async function onCompileDone(result: CompileResult, engine: Engine): Promise<voi
       const ed = editorApi() as (EditorApi & Partial<PageEditing>) | null
       ed?.setPageAnchors?.(count, anchors, furniture, typography)
     }).catch(() => {}))
+    const at = result.pdfPath
+    if (!pendingRecompile && engine !== 'typst') afterTyping(() => void showRawPictures(at, bytes))
   } else {
     const tail = result.log ? result.log.split(/\r?\n/).filter((_, i, a) => i >= a.length - 10).join('\n') : ''
     setUi({ message: `${result.error}\n\n${tail}`, consoleError: true })
@@ -455,6 +473,7 @@ export async function compileProjectMaster(source: string, sourceDir: string): P
   }
   if (pdf !== null) {
     setUi({ message: null, pdfPath: result.pdfPath, consoleError: false })
+    void showRawPictures(result.pdfPath, pdf)
   } else {
     const tail = result.log ? result.log.split(/\r?\n/).filter((_, i, a) => i >= a.length - 10).join('\n') : ''
     setUi({ message: `${result.error}\n\n${tail}`, consoleError: true })

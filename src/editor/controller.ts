@@ -2,7 +2,7 @@
 // paged_edit.py) over ProseMirror. It owns the view, keeps the store's
 // document in step with it, lays the pages out, paints the sheets, the
 // headers, footers and footnotes, and offers the EditorApi.
-import { rawLookPlugin } from './rawLook.ts'
+import { rawLookPlugin, setRawPictures, type RawPictures } from './rawLook.ts'
 import { ncFoldPlugin } from './noCompile.ts'
 import { boxStartPlugin } from './boxStart.ts'
 import { selectionLookPlugin } from './selectionLook.ts'
@@ -1372,6 +1372,8 @@ export class EditorController implements ViewHost {
       // Projects and the compiled PDF (src/app/actions/page.ts).
       setPageNumberStart: n => this.setPageNumberStart(n),
       setHeadingOffset: c => this.setHeadingOffset(c ?? []),
+      // The PDF's pictures of the LaTeX blocks the page cannot draw.
+      setRawPictures: (pictures: RawPictures | null) => { setRawPictures(this.view, pictures); this.schedulePages(0) },
       setPageAnchors: (pages, anchors, furniture, typography) => {
         this.pdfPages = pages
         this.anchorsDoc = this.view.state.doc

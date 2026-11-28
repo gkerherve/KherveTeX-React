@@ -1025,6 +1025,24 @@ pre.kt-raw-widget.ProseMirror-selectednode + p > .kt-widget-wrap .kt-widget-tag,
 
 /* ----- LaTeX drawn as printed (rawLook.ts): letters, exam questions ----- */
 .kt-rl.kt-widget { margin: 0 -7px; padding: 2px 6px; cursor: text; line-height: 1.35; }
+/* A LaTeX block shown as its piece of the compiled PDF (app/rawPictures.ts):
+   exactly as tall as it is printed, its LaTeX one click away. */
+.kt-rl.kt-rl-pdf.kt-widget { padding: 0 6px; border-top: 0; border-bottom: 0; cursor: pointer; line-height: 0; }
+.kt-rl-pdf:hover { outline: 1px solid #d5dde9; outline-offset: 2px; border-color: transparent; }
+/* The room around it is the PDF's (set on the picture): the page view's own
+   spacing before it and before the block after it is dropped. */
+.kt-flow > pre.kt-raw.kt-raw-flush { margin-top: 0 !important; }
+.kt-rl-pdf[data-below] + .kt-block { margin-top: 0 !important; }
+.kt-rl-piece { overflow: visible; }
+.kt-rl-piece > img { display: block; max-width: none; height: auto; user-select: none; -webkit-user-drag: none; }
+body.kt-latex-source .kt-rl-pdf, body.kt-latex-source .kt-rl-silent { display: none; }
+/* A block that prints nothing (\appendix, \vspace): no room but the space
+   it asks for, a small mark in the margin to reach its LaTeX. */
+.kt-rl-silent { position: relative; user-select: none; }
+.kt-rl-mark { position: absolute; left: -38px; top: -7px; font: 9px/13px Arial, sans-serif; color: #8a97ab; border: 1px solid #c9d2df;
+  border-radius: 2px; padding: 0 3px; background: #fff; opacity: .55; cursor: pointer; }
+.kt-rl-mark:hover { opacity: 1; color: #2b579a; border-color: #6d93cf; }
+@media print { .kt-rl-mark { display: none; } }
 .kt-rl-from { margin-left: 50%; }
 .kt-rl-fromdate { margin-top: 1.1em; }
 .kt-rl-letter .kt-rl-to { margin-top: 2.6em; }

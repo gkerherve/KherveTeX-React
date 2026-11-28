@@ -11,6 +11,7 @@ import { setCommandChecked } from '../../ui/commands.ts'
 import { registerActions, type Handler } from '../actions.ts'
 import { appStore, editDoc } from '../store.ts'
 import type { PageFurniture, PdfTypography } from '../pageAnchors.ts'
+import type { RawPictures } from '../../editor/rawLook.ts'
 
 // What projects and the compile loop tell the visual editor beyond
 // EditorApi (DocumentEditor.set_first_page_number, set_heading_offset,
@@ -27,6 +28,9 @@ export interface PageEditing {
   // page's printed header and footer, painted on its sheet.
   setPageAnchors(pageCount: number, anchors: [number, string][], furniture?: PageFurniture[],
     typography?: PdfTypography): void
+  // The compiled PDF's pictures of the LaTeX blocks the page view cannot
+  // draw itself (app/rawPictures.ts); null: none, the blocks show as code.
+  setRawPictures(pictures: RawPictures | null): void
 }
 
 // The document's meta as it stands (the store's: chemistry may have added

@@ -589,12 +589,12 @@ export function pagesPlugin(): Plugin<PagesState> {
 
 function placeTocGaps(view: EditorView): void {
   const spacers = pagesKey.getState(view.state)!.spacers.filter(s => s.kind === 'toc')
-  for (const old of view.dom.querySelectorAll('.kt-toc .kt-page-gap-toc')) old.remove()
+  for (const old of view.dom.querySelectorAll('.kt-page-gap-toc')) old.remove()
   for (const s of spacers) {
     const raw = view.nodeDOM(s.pos)
     const toc = raw instanceof HTMLElement ? raw.nextElementSibling : null
-    if (!(toc instanceof HTMLElement) || !toc.classList.contains('kt-toc')) continue
-    const row = toc.querySelectorAll('.kt-toc-row')[s.row ?? 0]
+    if (!(toc instanceof HTMLElement) || !(toc.classList.contains('kt-toc') || toc.classList.contains('kt-rl-pdf'))) continue
+    const row = toc.querySelectorAll('.kt-toc-row, .kt-rl-piece')[s.row ?? 0]
     if (!row) continue
     const gap = document.createElement('div')
     gap.className = 'kt-page-gap kt-page-gap-toc'
