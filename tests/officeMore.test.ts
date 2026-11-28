@@ -111,3 +111,14 @@ describe('Mail merge (serializer.ts mailMerge)', () => {
     expect(mailMerge('%kTeX-mail-merge\n{{Name}} {{Amount}}', d)).toBe('A \\& B 50\\%')
   })
 })
+
+describe('Contact line', () => {
+  it('sets each detail after its icon, only the ones given, with fontawesome5', () => {
+    const tex = officeLatex('contactline', { ...OFFICE_DEFAULTS.contactline, linkedin: '' })
+    expect(tex).toContain('\\faPhone')
+    expect(tex).toContain('\\faEnvelope')
+    expect(tex).not.toContain('\\faLinkedin')
+    expect(tex).toContain('\\centering')
+    expect(officePackages(new Set(['contactline']))).toContain('fontawesome5')
+  })
+})

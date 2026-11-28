@@ -13,7 +13,7 @@ import { FIELD_DEFAULTS, FIELD_KINDS, FIELD_NAMES, fieldPackages, fieldRender, t
 
 export const OFFICE_KINDS = [
   // Admin & Office
-  'letterhead', 'signature', 'formfields', 'agenda', 'actions', 'certificate', 'stamp', 'calendar',
+  'letterhead', 'signature', 'formfields', 'agenda', 'actions', 'certificate', 'stamp', 'calendar', 'contactline',
   // Accountants
   'fintable', 'invoice', 'budget', 'loan', 'kpi', 'waterfall', 'quote', 'expenses', 'timesheet',
   // Business
@@ -29,7 +29,7 @@ export type OfficeKind = typeof OFFICE_KINDS[number]
 
 export const OFFICE_NAMES: Record<OfficeKind, string> = {
   letterhead: 'Letterhead', signature: 'Signature Block', formfields: 'Fillable Form', agenda: 'Meeting Agenda',
-  actions: 'Action Items', certificate: 'Certificate', stamp: 'Stamp', calendar: 'Calendar',
+  actions: 'Action Items', certificate: 'Certificate', stamp: 'Stamp', calendar: 'Calendar', contactline: 'Contact Line',
   fintable: 'Financial Statement', invoice: 'Invoice', budget: 'Budget vs Actual', loan: 'Loan Schedule',
   kpi: 'KPI Cards', waterfall: 'Waterfall Chart', quote: 'Quote / Estimate', expenses: 'Expense Claim', timesheet: 'Timesheet',
   orgchart: 'Org Chart', swot: 'SWOT Matrix', compare: 'Comparison Table',
@@ -73,12 +73,13 @@ export interface LabelsData { sheet: string; addresses: string; fill: boolean; o
 export interface EnvelopeData { size: string; from: string; to: string; color: string }
 export interface CardsData { style: 'card' | 'badge'; org: string; address: string; fill: boolean; outline: boolean; rows: string[][]; color: string } // [name, role, phone, email]
 export interface MailMergeData { fields: string; rows: string[][]; newpage: boolean; color: string } // fields: names, separated by commas
+export interface ContactLineData { phone: string; email: string; web: string; address: string; linkedin: string; align: 'center' | 'left' | 'right'; color: string }
 export interface RoomsData { rows: string[][]; color: string }                                         // [room, width, depth, floor, notes]
 export interface RevisionsData { rows: string[][]; color: string }                                     // [rev, date, description, by]
 
 export interface OfficeData extends FieldData {
   letterhead: LetterheadData; signature: SignatureData; formfields: FormFieldsData; agenda: AgendaData; actions: ActionsData
-  certificate: CertificateData; stamp: StampData; calendar: CalendarData
+  certificate: CertificateData; stamp: StampData; calendar: CalendarData; contactline: ContactLineData
   fintable: FinTableData; invoice: InvoiceData; budget: BudgetData; loan: LoanData; kpi: KpiData; waterfall: WaterfallData
   quote: QuoteData; expenses: ExpensesData; timesheet: TimesheetData
   orgchart: OrgChartData; swot: SwotData; compare: CompareData
@@ -147,6 +148,8 @@ export const OFFICE_DEFAULTS: OfficeData = {
   mailmerge: { fields: 'Name, Address, Amount', newpage: true, color: '1F6FB5', rows: [
     ['Dr Ana Costa', '14 Elm Grove | Bath BA1 2PQ', '£120'], ['Mr Leo Brandt', 'Flat 2, 9 Park Row | Leeds LS1 5HD', '£85'],
     ['Ms Priya Shah', '7 Mill Lane | York YO1 7HU', '£240']] },
+  contactline: { phone: '0117 496 0123', email: 'hello@northbridge.example', web: 'northbridge.example', address: '12 Harbour Street, Bristol BS1 4QA',
+    linkedin: '', align: 'center', color: '1F6FB5' },
   floorplan: { dims: true, areas: true, color: '333333',
     rooms: [['Living room', '0', '0', '5', '4'], ['Kitchen', '5', '0', '3.5', '4'], ['Bedroom', '0', '4', '4', '3.2'], ['Bathroom', '4', '4', '2', '3.2'], ['Hall', '6', '4', '2.5', '3.2']],
     openings: [['Door', '6.5', '0', '0.9', 'h'], ['Window', '1.5', '0', '1.8', 'h'], ['Window', '8.5', '1', '1.4', 'v'], ['Door', '6', '4.8', '0.8', 'v'], ['Door', '4.5', '4', '0.8', 'h'], ['Window', '1', '7.2', '1.6', 'h']] },
@@ -1106,6 +1109,32 @@ function mailMergeDrawing(d: MailMergeData): Drawing {
   return { w: W, h: H, shapes }
 }
 
+// A line of contact details, each after its icon (Font Awesome): phone,
+// email, website, address, LinkedIn. The editor shows a picture of it.
+const CONTACT_ICONS: [keyof ContactLineData, string, string][] = [
+  ['phone', '\\faPhone', '☎'], ['email', '\\faEnvelope', '✉'], ['web', '\\faGlobe', '⊕'], ['address', '\\faMapMarker*', '⌖'], ['linkedin', '\\faLinkedin', 'in'],
+]
+const contactItems = (d: ContactLineData) => CONTACT_ICONS.filter(([k]) => String(d[k] ?? '').trim())
+
+function contactLatex(d: ContactLineData): string {
+  const items = contactItems(d).map(([k, icon]) => `\\mbox{{\\color{kO}${icon}}\\,${tex(String(d[k]))}}`)
+  const align = d.align === 'left' ? '\\raggedright' : d.align === 'right' ? '\\raggedleft' : '\\centering'
+  return `\\begingroup\\definecolor{kO}{HTML}{${hex(d.color)}}\\par\\smallskip\\noindent{${align}\\small ${items.join('\\quad\n')}\\par}\\smallskip\\endgroup`
+}
+
+function contactDrawing(d: ContactLineData): Drawing {
+  const C = hex(d.color), W = 16, items = contactItems(d)
+  const widths = items.map(([k]) => 0.55 + String(d[k]).length * 0.165)
+  const total = widths.reduce((a, b) => a + b, 0) + Math.max(0, items.length - 1) * 0.5
+  let x = d.align === 'left' ? 0 : d.align === 'right' ? W - total : (W - total) / 2
+  const shapes: Shape[] = []
+  items.forEach(([k, , glyph], i) => {
+    shapes.push(text(x, 0.3, glyph, { anchor: 'west', size: 9, bold: true, color: C }), text(x + 0.45, 0.3, String(d[k]), { anchor: 'west', size: 8.5, color: INK }))
+    x += widths[i] + 0.5
+  })
+  return { w: W, h: 0.6, shapes }
+}
+
 // ------------------------------------------------------------ dispatcher
 
 export interface OfficeOut { table?: TableSpec; drawing?: Drawing; latex?: string }
@@ -1125,6 +1154,7 @@ export function officeRender(kind: OfficeKind, data: unknown): OfficeOut {
     case 'labels': return { drawing: labelsDrawing(d), latex: labelsLatex(d) }
     case 'envelope': return { drawing: envelopeDrawing(d), latex: envelopeLatex(d) }
     case 'cards': return { drawing: cardsDrawing(d), latex: cardsLatex(d) }
+    case 'contactline': return { drawing: contactDrawing(d), latex: contactLatex(d) }
     case 'mailmerge': return { drawing: mailMergeDrawing(d), latex: MERGE_MARK }
     case 'budget': return { table: budgetTable(d) }
     case 'loan': return { table: loanTable(d) }
@@ -1169,6 +1199,7 @@ export function officePackages(kinds: Set<string>): string[] {
   if (used.some(k => { const o = officeRender(k, OFFICE_DEFAULTS[k]); return o.drawing && !o.latex }) || ['labels', 'envelope', 'cards'].some(k => kinds.has(k))) pk.push('tikz')
   if (kinds.has('formfields')) pk.push('hyperref')
   if (kinds.has('compare')) pk.push('amssymb', 'amsmath')
+  if (kinds.has('contactline')) pk.push('fontawesome5')
   pk.push(...fieldPackages(kinds).pkgs)
   return pk
 }

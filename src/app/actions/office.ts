@@ -218,6 +218,12 @@ const SPECS: Record<OfficeKind, Spec> = {
     },
     apply: (d, v, g) => { d.fields = v.fields; d.newpage = v.newpage === 'true'; d.rows = g[0] },
   },
+  contactline: {
+    title: 'Contact line',
+    fields: d => [f('phone', 'Phone', d.phone), f('email', 'Email', d.email), f('web', 'Website', d.web), f('address', 'Address', d.address),
+      f('linkedin', 'LinkedIn', d.linkedin), f('align', 'Placed', d.align, { type: 'select', options: ['center', 'left', 'right'] })],
+    grids: () => [], apply: (d, v) => { Object.assign(d, { phone: v.phone, email: v.email, web: v.web, address: v.address, linkedin: v.linkedin, align: v.align }) },
+  },
   budget: {
     title: 'Budget vs actual', fields: d => [f('title', 'Title', d.title), f('currency', 'Currency sign', d.currency)],
     grids: d => [{ label: 'Categories - variance, % used and totals are worked out', cols: [{ name: 'Category', width: 18 }, { name: 'Budget', ...MONEY }, { name: 'Actual', ...MONEY }], rows: d.rows }],
@@ -298,7 +304,28 @@ function toggle(kind: WidgetKind, key: string): Handler {
   }
 }
 
+// Office ▸ Clauses: a contract's numbered clauses (1., 1.1., 1.1.1.), the
+// Multilevel list's legal style, started with a heading clause and two
+// sub-clauses to type over.
+function insertClauses(): void {
+  const e = editor()
+  if (!e) return
+  const st = e.view.state
+  const s = st.schema
+  const item = (text: string, level: number) => s.nodes.list_item.create({ level }, s.text(text))
+  const list = s.nodes.list.create({ ordered: true, style: 'legal' }, [
+    item('Definitions', 0), item('In this agreement, "the Client" means ...', 1), item('"The Services" means ...', 1),
+    item('Payment', 0), item('The Client shall pay each invoice within 30 days.', 1)])
+  const $p = st.selection.$from
+  const at = $p.depth >= 1 ? $p.after(1) : st.selection.from
+  const tr = st.tr.insert(at, list)
+  e.view.dispatch(tr.scrollIntoView())
+  e.view.focus()
+  sync()
+}
+
 registerActions({
+  of_clauses: () => insertClauses(),
   ...Object.fromEntries(OFFICE_KINDS.map(k => [`of_${k}`, () => { run(W.insertWidget(k)); sync() }])),
   of_brackets: toggle('fintable', 'brackets'),
   of_sigdate: toggle('signature', 'date'),

@@ -39,6 +39,7 @@ const ABOUT: [OfficeKind, string, string, string][] = [
   ['envelope', 'An addressed envelope, printed at the envelope\'s size', 'An envelope (DL, C5, C6 or US #10): the address where the window or the post office expects it and, if you want, your return address at the top left. It is a page of its own at the envelope\'s size in the PDF: feed the envelope into the printer and print that page.', 'A page of its own at the envelope size.'],
   ['cards', 'Business cards or name badges, ten to an A4 sheet', 'Business cards (85 × 55 mm, ten to an A4 sheet) with name, role, phone, email, organisation and address, or name badges with the name large. One card a person, or tick Fill the sheet to repeat each card; cut lines show where to cut.', 'A page of its own, each card placed with TikZ.'],
   ['mailmerge', 'One letter, label or certificate for each recipient', 'A mail merge: list your recipients and their details (name, address, amount...) in Edit…, and type the fields in your text as {{Name}}, {{Address}}. In the PDF everything after this element is printed once for each recipient, each copy on a new page, the fields filled in. Put it before the letter, certificate or label text to repeat.', 'The text after it repeated by kTeX for each recipient.'],
+  ['contactline', 'Phone, email, website and address with their icons', 'A line of contact details, each after its icon: phone, email, website, address and LinkedIn - under a letterhead, at the foot of a letter or on a CV. Centred, left or right.', 'fontawesome5\'s icons.'],
   ['floorplan', 'A floor plan from rooms in metres, with doors and windows', 'A floor plan drawn from its rooms (name, position, width and depth in metres): thick walls, door swings, windows, the room names and areas, and the overall dimensions. Fitted to the page width.', 'A TikZ drawing.'],
   ['titleblock', 'The drawing\'s title block: project, number, scale, revision', 'An architect\'s title block: the practice, project, client, drawing title, drawing number, scale, date, drawn and checked by, and the revision.', 'A TikZ drawing.'],
   ['scalebar', 'A scale bar true to 1:50, 1:100... and a north arrow', 'A scale bar drawn true to the scale (1:50, 1:100, 1:200...) in metres, and a north arrow that can be turned.', 'A TikZ drawing.'],
@@ -60,6 +61,7 @@ export const OFFICE_COMMANDS: Command[] = [
       menu: [{ text: 'Month', command: 'of_cal_month', icon: 'office', iconArg: k }, { text: 'Week', command: 'of_cal_week', icon: 'office', iconArg: k },
         { text: 'Day', command: 'of_cal_day', icon: 'office', iconArg: k }] }
     : { id: `of_${k}`, text: OFFICE_NAMES[k], icon: 'office', iconArg: k, tooltip: tip })),
+  { id: 'of_clauses', text: 'Clauses', icon: 'office', iconArg: 'clauses', tooltip: 'Numbered clauses for a contract or policy: 1., 1.1., 1.1.1.' },
   { id: 'of_cal_month', text: 'Month', checkable: true },
   { id: 'of_cal_week', text: 'Week', checkable: true },
   { id: 'of_cal_day', text: 'Day', checkable: true },
@@ -100,6 +102,7 @@ export const OFFICE_TIPS: Record<string, Tip> = {
   ...Object.fromEntries(ABOUT.map(([k, , what, latex]) => [`act_of_${k}`, T(OFFICE_NAMES[k], what + ELEMENT, latex)])),
   act_of_finance: T('Finance', 'The money elements in one menu: financial statement, invoice, quote or estimate, budget against actual, expense claim, timesheet, loan schedule, KPI cards and waterfall chart. Each adds itself up.'),
   act_of_mail: T('Mail', 'A mail merge (one letter or certificate for each recipient), address labels on a sheet of labels, an addressed envelope at its own size, and business cards or name badges ten to a sheet.'),
+  act_of_clauses: T('Clauses', 'Starts a contract\'s numbered clauses: 1. Definitions, 1.1, 1.2... Type over them; Home ▸ Increase Indent makes a sub-clause (1.1), Decrease Indent a clause. Home ▸ Multilevel list ▸ 1. 1.1. 1.1.1. turns any list into clauses.', 'An enumerate numbered 1., 1.1., 1.1.1.'),
   act_of_business: T('Business', 'An org chart (who reports to whom), a SWOT matrix (or any 2 × 2 grid) and a comparison table with ticks and crosses.'),
   act_of_brackets: T('Negatives in brackets', 'Shows negative figures as (1,234) as accountants do, instead of -1,234.'),
   act_of_sigdate: T('Date lines', 'A dated line under each signature.'),
@@ -118,7 +121,7 @@ const g = (label: string, ids: string[]) => ({ label, large: ids.map(k => `of_${
 // Admin & Office (after Insert): letters, meetings, forms, planning
 // (timeline, progress bars, steps) and the lab's safety and notebook.
 export const ADMIN_TAB: RibbonTab = { name: 'Office', groups: [
-  g('Letters', ['letterhead', 'signature', 'stamp']), g('Meetings', ['agenda', 'actions', 'calendar']), g('Forms', ['formfields', 'certificate']),
+  { label: 'Letters', large: ['of_letterhead', 'of_signature', 'of_stamp'], rows: [['of_contactline'], ['of_clauses']], text: true }, g('Meetings', ['agenda', 'actions', 'calendar']), g('Forms', ['formfields', 'certificate']),
   { label: 'Plan', large: ['ins_timeline', 'ins_progress', 'ins_steps'] },
   { label: 'Safety & Lab', large: ['sci_notebook'], rows: [['sci_risk'], ['sci_signs']], text: true },
   { label: 'Finance', large: ['of_finance', 'of_business', 'of_mail'] },
