@@ -801,6 +801,10 @@ body.kt-moving .kt-pb-line { pointer-events: none; }
   font-style: normal;
 }
 
+/* A box's × (plugins.ts) on its title bar, shown on hover or with the caret in it. */
+.kt-flow .kt-box-close { top: -1px; right: -6px; width: 20px; height: 18px; font: 15px/15px Arial, sans-serif; text-indent: 0; font-style: normal; font-weight: 400; }
+.kt-callout-first:hover > .kt-box-close { display: block; }
+
 /* Moving a box or a table (blockMover.ts): the grip in the left margin and
    the line where it will land. */
 .kt-move-grip {

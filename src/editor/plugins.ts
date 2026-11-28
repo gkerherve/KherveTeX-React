@@ -11,6 +11,7 @@ import { pageOf, tocBlock, tocEntries, tocWidget } from './toc.ts'
 import { rawPlacement, rawPlacementButton } from './placement.ts'
 import { parseWidget } from '../core/widgets.ts'
 import { deleteBlockAt, selectBlockAt, updateWidget } from './widgetCommands.ts'
+import { deleteCalloutAt } from './commands.ts'
 import { widgetElement } from './widgetView.ts'
 import { isAtomicRaw, isPageBreak } from './atomicRaw.ts'
 
@@ -421,7 +422,29 @@ function buildDecorations(doc: PMNode, layout: DocLayout, anchors: readonly Page
       // A titled tcolorbox: coloured frame, a light tint of it inside.
       style += `--kt-callout:${box.color};background:color-mix(in srgb, ${box.color} 7%, white);`
         + `border-left:1px solid ${box.color};border-right:1px solid ${box.color};padding:2px 8px;text-indent:0;`
-      if (box.first) style += `border-top:1px solid ${box.color};border-top-left-radius:3px;border-top-right-radius:3px;`
+      if (box.first) {
+        style += `border-top:1px solid ${box.color};border-top-left-radius:3px;border-top-right-radius:3px;position:relative;`
+        // Its × at the right of the title bar, as an element's: removes
+        // the box with its text (Box ▸ Remove box keeps the text).
+        decos.push(Decoration.widget(pos + 1, view => {
+          const x = document.createElement('button')
+          x.type = 'button'
+          x.className = 'kt-widget-close kt-box-close'
+          x.contentEditable = 'false'
+          x.textContent = '\u00d7'
+          x.title = 'Remove the box and its text (Box ▸ Remove box keeps the text)'
+          x.addEventListener('mousedown', ev => {
+            ev.preventDefault()
+            ev.stopPropagation()
+            const at = view.posAtDOM(x, 0)
+            const $a = view.state.doc.resolve(at)
+            if ($a.depth < 1) return
+            deleteCalloutAt($a.before(1))(view.state, view.dispatch)
+            view.focus()
+          })
+          return x
+        }, { side: -1, key: 'box-close', ignoreSelection: true, stopEvent: () => true }))
+      }
       else style += 'margin-top:0;padding-top:4px;'
       if (box.last) style += `border-bottom:1px solid ${box.color};border-bottom-left-radius:3px;border-bottom-right-radius:3px;padding-bottom:6px;`
     }
@@ -432,6 +455,7 @@ function buildDecorations(doc: PMNode, layout: DocLayout, anchors: readonly Page
       attrs.class = `kt-numbered kt-num-${L.numberStyle}`
       attrs.style += `--kt-num-gap:${L.numberGap}px;`
     }
+    if (box?.first) attrs.class = `${attrs.class ?? ''} kt-callout-first`.trim()
     if (node.type.name === 'section') attrs['data-level'] = String(node.attrs.level)
     if (node.type.name === 'raw_latex') {
       // _code_block_format / _bibliography_block_format / _raw_block_format.

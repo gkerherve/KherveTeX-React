@@ -1502,3 +1502,13 @@ export const textToTable: Command = (state, dispatch) => {
   return true
 }
 const escapeCell = (s: string) => s.replace(/([%&_#$])/g, '\\$1')
+
+// The box whose first paragraph is at `pos`, deleted with its text (its × on the page).
+export function deleteCalloutAt(pos: number): Command {
+  return (state, dispatch) => {
+    const node = state.doc.nodeAt(pos)
+    if (!node || node.type !== N.theorem) return false
+    const inside = state.tr.setSelection(TextSelection.create(state.doc, pos + 1))
+    return deleteCallout(state.apply(inside), dispatch)
+  }
+}
