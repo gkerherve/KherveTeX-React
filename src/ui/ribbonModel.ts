@@ -517,6 +517,15 @@ const cmds: Command[] = [
   { id: 'show_date', text: 'Date', icon: 'title_date', checkable: true, checked: true },
   { id: 'multicol', text: '&Multi-column region (2)...' },
   { id: 'poster_block', text: 'Poster block', icon: 'callout' },
+  // Layout ▸ Book: packages a book is set with.
+  { id: 'book_microtype', text: 'Fine typesetting', checkable: true, checkbox: true, tooltip: 'microtype: finer justification, fewer hyphens and gaps' },
+  { id: 'book_emptypage', text: 'Blank pages blank', checkable: true, checkbox: true, tooltip: 'emptypage: no header or page number on the blank page before a chapter' },
+  { id: 'book_chapter_style', text: 'Chapter style', icon: 'office', iconArg: 'chapstyle', popup: 'instant',
+    tooltip: 'fncychap: ready-made chapter openings (Sonny, Lenny, Glenn...)',
+    menu: [{ text: 'The class\'s own', command: 'bookchap:none', checkable: true },
+      ...['Sonny', 'Lenny', 'Glenn', 'Conny', 'Rejne', 'Bjarne', 'Bjornstrup'].map(st => ({ text: st, command: `bookchap:${st}`, checkable: true }))] },
+  { id: 'bookchap:none', text: 'The class\'s own', checkable: true },
+  ...['Sonny', 'Lenny', 'Glenn', 'Conny', 'Rejne', 'Bjarne', 'Bjornstrup'].map(st => ({ id: `bookchap:${st}`, text: st, checkable: true })),
   { id: 'callout', text: 'Box', icon: 'callout', popup: 'split',
     menu: CALLOUT_MENU.map(([k, name]) => ({ text: k === 'custom' ? 'Custom name and colour…' : name, command: `box_insert_${k}` })) },
   { id: 'theorem', text: 'Theorem', icon: 'theorem', popup: 'split',
@@ -1148,6 +1157,7 @@ export const RIBBON_TABS: RibbonTab[] = [
     { label: 'Elements', rows: [['ins_pullquote', 'ins_sidebar', 'ins_rating'], ['ins_qrcode'], ['ins_code', 'ins_dropcap']], text: true },
     { label: 'Contents', rows: [['toc'], ['table_of_figures'], ['update_toc']], text: true },
     { label: 'Links', rows: [['link'], ['crossref'], ['citation']], text: true },
+    { label: 'Book', large: ['of_epigraph', 'of_poem'], rows: [['of_chaptoc'], ['of_endnotes']], text: true },
   ] },
   // Science: equations, theorems and chemistry, out of the crowded Insert tab.
   // Math: equations, numbers, theorems and algorithms, graphs and data.
@@ -1182,6 +1192,7 @@ export const RIBBON_TABS: RibbonTab[] = [
     { label: 'Spacing', rows: [[{ widget: 'parafield', field: 'before_pt' }], [{ widget: 'parafield', field: 'after_pt' }]] },
     { label: 'Header & Footer', large: ['hf_header', 'hf_footer', 'hf_pagenum', 'page_edge'] },
     { label: 'Margin Notes', large: ['ins_marginnote', 'mn_room'] },
+    { label: 'Book', large: ['book_chapter_style'], rows: [['book_microtype'], ['book_emptypage']], text: true },
   ] },
   { name: 'Header & Footer', context: 'headerfooter', groups: [
     { label: 'Header & Footer', large: ['hf_header', 'hf_footer', 'hf_pagenum', 'page_edge'] },

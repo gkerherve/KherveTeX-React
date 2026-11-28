@@ -224,6 +224,21 @@ const SPECS: Record<OfficeKind, Spec> = {
       f('linkedin', 'LinkedIn', d.linkedin), f('align', 'Placed', d.align, { type: 'select', options: ['center', 'left', 'right'] })],
     grids: () => [], apply: (d, v) => { Object.assign(d, { phone: v.phone, email: v.email, web: v.web, address: v.address, linkedin: v.linkedin, align: v.align }) },
   },
+  epigraph: {
+    title: 'Epigraph', fields: d => [f('quote', 'Quotation', d.quote, { type: 'textarea' }), f('source', 'Who said or wrote it', d.source)],
+    grids: () => [], apply: (d, v) => { d.quote = v.quote; d.source = v.source },
+  },
+  poem: {
+    title: 'Poem', fields: d => [f('title', 'Title (empty: none)', d.title), f('text', 'The poem: a line each, a blank line between stanzas', d.text, { type: 'textarea' })],
+    grids: () => [], apply: (d, v) => { d.title = v.title; d.text = v.text },
+  },
+  chaptoc: {
+    title: 'Chapter contents', fields: d => [f('title', 'Heading (empty: none)', d.title, { help: 'Put it under a chapter\'s title: LaTeX lists that chapter\'s sections with their pages.' })],
+    grids: () => [], apply: (d, v) => { d.title = v.title },
+  },
+  endnotes: {
+    title: 'Notes (endnotes)', fields: () => [], grids: () => [], apply: () => {},
+  },
   budget: {
     title: 'Budget vs actual', fields: d => [f('title', 'Title', d.title), f('currency', 'Currency sign', d.currency)],
     grids: d => [{ label: 'Categories - variance, % used and totals are worked out', cols: [{ name: 'Category', width: 18 }, { name: 'Budget', ...MONEY }, { name: 'Actual', ...MONEY }], rows: d.rows }],

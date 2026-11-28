@@ -428,6 +428,12 @@ function theoremPreamble(doc: Document): string {
   return lines.join('\n')
 }
 
+// A package line; an entry "[Lenny]fncychap" carries its options.
+export function usePackage(p: string): string {
+  const m = /^\[([^\]]*)\](.+)$/.exec(p)
+  return m ? `\\usepackage[${m[1]}]{${m[2]}}` : `\\usepackage{${p}}`
+}
+
 // Word's bullet and numbering styles as LaTeX's list labels.
 const BULLET_LABELS: Record<string, string> = {
   disc: '\\textbullet', circle: '$\\circ$', square: '\\raisebox{0.15ex}{\\rule{0.45em}{0.45em}}',
@@ -1545,7 +1551,7 @@ export function serializeDocument(doc: Document): string {
   // Insert ▸ Illustrations' elements, margin notes and drop caps.
   const [widgetPkgs, widgetDefs] = widgetPreamble(rawTexts(doc.children))
   for (const p of widgetPkgs) if (!pkgList.includes(p) && !m.preamble_extras.includes(`{${p}}`)) pkgList.push(p)
-  const pkgLines = pkgList.map((p) => `\\usepackage{${p}}`).join('\n')
+  const pkgLines = pkgList.map(usePackage).join('\n')
   let packages = geometry ? strip(geometry + '\n' + pkgLines) : pkgLines
   if (preambleExtras) packages += '\n' + preambleExtras
   if (paraDefs) packages += '\n' + paraDefs
@@ -2072,7 +2078,7 @@ export function serializeProjectMaster(proj: Project, chapterDocs: Document[] | 
   // Insert ▸ Illustrations' elements, margin notes and drop caps.
   const [widgetPkgs, widgetDefs] = widgetPreamble((chapterDocs ?? []).flatMap(d => rawTexts(d.children)))
   for (const p of widgetPkgs) if (!pkgList.includes(p) && !m.preamble_extras.includes(`{${p}}`)) pkgList.push(p)
-  const pkgLines = pkgList.map((p) => `\\usepackage{${p}}`).join('\n')
+  const pkgLines = pkgList.map(usePackage).join('\n')
   let packages = geometry ? strip(geometry + '\n' + pkgLines) : pkgLines
   if (widgetDefs) packages += '\n' + widgetDefs
   if (preambleExtras) packages += '\n' + preambleExtras

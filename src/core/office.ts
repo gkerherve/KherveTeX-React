@@ -20,6 +20,8 @@ export const OFFICE_KINDS = [
   'orgchart', 'swot', 'compare',
   // Mail
   'labels', 'envelope', 'cards', 'mailmerge',
+  // Book
+  'epigraph', 'poem', 'chaptoc', 'endnotes',
   // Architect
   'floorplan', 'titleblock', 'scalebar', 'rooms', 'revisions',
   // Chemical Engineering, Earth Science (fieldsci.ts)
@@ -34,6 +36,7 @@ export const OFFICE_NAMES: Record<OfficeKind, string> = {
   kpi: 'KPI Cards', waterfall: 'Waterfall Chart', quote: 'Quote / Estimate', expenses: 'Expense Claim', timesheet: 'Timesheet',
   orgchart: 'Org Chart', swot: 'SWOT Matrix', compare: 'Comparison Table',
   labels: 'Address Labels', envelope: 'Envelope', cards: 'Business Cards & Badges', mailmerge: 'Mail Merge',
+  epigraph: 'Epigraph', poem: 'Poem', chaptoc: 'Chapter Contents', endnotes: 'Notes (Endnotes)',
   floorplan: 'Floor Plan', titleblock: 'Title Block', scalebar: 'Scale & North', rooms: 'Room Schedule', revisions: 'Revisions',
   ...FIELD_NAMES,
 }
@@ -74,6 +77,10 @@ export interface EnvelopeData { size: string; from: string; to: string; color: s
 export interface CardsData { style: 'card' | 'badge'; org: string; address: string; fill: boolean; outline: boolean; rows: string[][]; color: string } // [name, role, phone, email]
 export interface MailMergeData { fields: string; rows: string[][]; newpage: boolean; color: string } // fields: names, separated by commas
 export interface ContactLineData { phone: string; email: string; web: string; address: string; linkedin: string; align: 'center' | 'left' | 'right'; color: string }
+export interface EpigraphData { quote: string; source: string; color: string }
+export interface PoemData { title: string; text: string; color: string }        // text: a line each, a blank line between stanzas
+export interface ChapTocData { title: string; color: string }
+export interface EndnotesData { color: string }
 export interface RoomsData { rows: string[][]; color: string }                                         // [room, width, depth, floor, notes]
 export interface RevisionsData { rows: string[][]; color: string }                                     // [rev, date, description, by]
 
@@ -84,6 +91,7 @@ export interface OfficeData extends FieldData {
   quote: QuoteData; expenses: ExpensesData; timesheet: TimesheetData
   orgchart: OrgChartData; swot: SwotData; compare: CompareData
   labels: LabelsData; envelope: EnvelopeData; cards: CardsData; mailmerge: MailMergeData
+  epigraph: EpigraphData; poem: PoemData; chaptoc: ChapTocData; endnotes: EndnotesData
   floorplan: FloorPlanData; titleblock: TitleBlockData; scalebar: ScaleBarData; rooms: RoomsData; revisions: RevisionsData
 }
 
@@ -150,6 +158,10 @@ export const OFFICE_DEFAULTS: OfficeData = {
     ['Ms Priya Shah', '7 Mill Lane | York YO1 7HU', '£240']] },
   contactline: { phone: '0117 496 0123', email: 'hello@northbridge.example', web: 'northbridge.example', address: '12 Harbour Street, Bristol BS1 4QA',
     linkedin: '', align: 'center', color: '1F6FB5' },
+  epigraph: { quote: 'The good thing about science is that it is true whether or not you believe in it.', source: 'Neil deGrasse Tyson', color: '333333' },
+  poem: { title: 'The Tide', color: '333333', text: 'The tide comes in along the sand,\nand slowly smooths what we had planned;\n\nit leaves a shell, it takes a stone,\nand leaves the shore once more alone.' },
+  chaptoc: { title: 'In this chapter', color: '333333' },
+  endnotes: { color: '333333' },
   floorplan: { dims: true, areas: true, color: '333333',
     rooms: [['Living room', '0', '0', '5', '4'], ['Kitchen', '5', '0', '3.5', '4'], ['Bedroom', '0', '4', '4', '3.2'], ['Bathroom', '4', '4', '2', '3.2'], ['Hall', '6', '4', '2.5', '3.2']],
     openings: [['Door', '6.5', '0', '0.9', 'h'], ['Window', '1.5', '0', '1.8', 'h'], ['Window', '8.5', '1', '1.4', 'v'], ['Door', '6', '4.8', '0.8', 'v'], ['Door', '4.5', '4', '0.8', 'h'], ['Window', '1', '7.2', '1.6', 'h']] },
@@ -1135,6 +1147,72 @@ function contactDrawing(d: ContactLineData): Drawing {
   return { w: W, h: 0.6, shapes }
 }
 
+// ------------------------------------------------------------ book
+// Established packages, as their manuals use them: epigraph, verse, etoc,
+// endnotes. The page shows a picture of what they print.
+
+function epigraphLatex(d: EpigraphData): string {
+  return `\\epigraph{${tex(d.quote.trim())}}{\\textit{${tex(d.source.trim())}}}`
+}
+
+function epigraphDrawing(d: EpigraphData): Drawing {
+  const W = 16, x0 = W * 0.55, lines = wrap(d.quote, 40)
+  const h = lines.length * 0.42 + 1.1
+  const shapes: Shape[] = lines.map((l, i) => text(x0, h - 0.3 - i * 0.42, l, { anchor: 'west', size: 8.5, color: INK }))
+  const ry = h - 0.3 - lines.length * 0.42
+  shapes.push({ t: 'line', pts: [[x0, ry], [W, ry]], stroke: '777777', lw: 0.4 }, text(W, ry - 0.35, d.source, { anchor: 'east', size: 8.5, color: GREY }))
+  return { w: W, h, shapes }
+}
+
+const stanzas = (s: string) => s.split(/\n\s*\n/).map(b => b.split('\n').map(l => l.trim()).filter(Boolean)).filter(b => b.length)
+
+// verse's environment: a stanza's lines ended by \\, its last by \\!.
+function poemLatex(d: PoemData): string {
+  const body = stanzas(d.text).map(st => st.map(tex).join('\\\\\n') + '\\\\!').join('\n\n').replace(/\\\\!$/, '')
+  return `${d.title.trim() ? `\\poemtitle*{${tex(d.title.trim())}}\n` : ''}\\begin{verse}\n${body}\n\\end{verse}`
+}
+
+function poemDrawing(d: PoemData): Drawing {
+  const W = 16, st = stanzas(d.text), lh = 0.5
+  const rows = st.reduce((a, b) => a + b.length, 0) + Math.max(0, st.length - 1) * 0.6
+  const head = d.title.trim() ? 0.9 : 0
+  const h = head + rows * lh + 0.3
+  const shapes: Shape[] = []
+  if (head) shapes.push(text(W / 2, h - 0.35, d.title, { size: 11, bold: true, color: INK }))
+  let y = h - head - 0.35
+  st.forEach((block, i) => {
+    if (i) y -= 0.6 * lh
+    for (const l of block) { shapes.push(text(3, y, l, { anchor: 'west', size: 10, color: INK })); y -= lh }
+  })
+  return { w: W, h, shapes }
+}
+
+// etoc's contents of the chapter it stands in, under a small heading (not
+// a chapter of its own, which would start a page).
+function chapTocLatex(d: ChapTocData): string {
+  const head = d.title.trim() ? `\\par\\noindent\\textbf{${tex(d.title.trim())}}\\par\\smallskip` : '\\par'
+  return `\\begingroup\\etocsettocstyle{${head}}{\\par\\medskip}\\localtableofcontents\\endgroup`
+}
+
+function chapTocDrawing(d: ChapTocData): Drawing {
+  const W = 16
+  return { w: W, h: 1.6, shapes: [
+    text(0, 1.3, d.title.trim() || 'Contents', { anchor: 'west', size: 10, bold: true, color: INK }),
+    { t: 'rect', x: 0, y: 0.1, w: W, h: 0.85, stroke: 'BBBBBB', lw: 0.4, r: 0.1 },
+    text(0.3, 0.52, 'The sections of this chapter, with their pages, listed here by LaTeX (etoc).', { anchor: 'west', size: 8.5, color: GREY }),
+  ] }
+}
+
+// endnotes: every footnote becomes a note collected here.
+function endnotesDrawing(_d: EndnotesData): Drawing {
+  const W = 16
+  return { w: W, h: 1.6, shapes: [
+    text(0, 1.3, 'Notes', { anchor: 'west', size: 12, bold: true, color: INK }),
+    { t: 'rect', x: 0, y: 0.1, w: W, h: 0.85, stroke: 'BBBBBB', lw: 0.4, r: 0.1 },
+    text(0.3, 0.52, 'The document\'s footnotes, numbered, printed here as endnotes (endnotes).', { anchor: 'west', size: 8.5, color: GREY }),
+  ] }
+}
+
 // ------------------------------------------------------------ dispatcher
 
 export interface OfficeOut { table?: TableSpec; drawing?: Drawing; latex?: string }
@@ -1154,6 +1232,10 @@ export function officeRender(kind: OfficeKind, data: unknown): OfficeOut {
     case 'labels': return { drawing: labelsDrawing(d), latex: labelsLatex(d) }
     case 'envelope': return { drawing: envelopeDrawing(d), latex: envelopeLatex(d) }
     case 'cards': return { drawing: cardsDrawing(d), latex: cardsLatex(d) }
+    case 'epigraph': return { drawing: epigraphDrawing(d), latex: epigraphLatex(d) }
+    case 'poem': return { drawing: poemDrawing(d), latex: poemLatex(d) }
+    case 'chaptoc': return { drawing: chapTocDrawing(d), latex: chapTocLatex(d) }
+    case 'endnotes': return { drawing: endnotesDrawing(d), latex: '\\theendnotes' }
     case 'contactline': return { drawing: contactDrawing(d), latex: contactLatex(d) }
     case 'mailmerge': return { drawing: mailMergeDrawing(d), latex: MERGE_MARK }
     case 'budget': return { table: budgetTable(d) }
@@ -1187,7 +1269,10 @@ export function officeLatex(kind: OfficeKind, data: unknown): string {
 // Packages the elements need: tables, drawings, forms.
 // The \\usetikzlibrary / pgfplots lines they need.
 export function officeDefs(kinds: Set<string>): string[] {
-  return fieldPackages(kinds).defs
+  const defs = [...fieldPackages(kinds).defs]
+  // Notes (Endnotes): the footnotes are collected for it.
+  if (kinds.has('endnotes')) defs.push('\\let\\footnote=\\endnote')
+  return defs
 }
 
 export function officePackages(kinds: Set<string>): string[] {
@@ -1200,6 +1285,10 @@ export function officePackages(kinds: Set<string>): string[] {
   if (kinds.has('formfields')) pk.push('hyperref')
   if (kinds.has('compare')) pk.push('amssymb', 'amsmath')
   if (kinds.has('contactline')) pk.push('fontawesome5')
+  if (kinds.has('epigraph')) pk.push('epigraph')
+  if (kinds.has('poem')) pk.push('verse')
+  if (kinds.has('chaptoc')) pk.push('etoc')
+  if (kinds.has('endnotes')) pk.push('endnotes')
   pk.push(...fieldPackages(kinds).pkgs)
   return pk
 }

@@ -122,3 +122,19 @@ describe('Contact line', () => {
     expect(officePackages(new Set(['contactline']))).toContain('fontawesome5')
   })
 })
+
+describe('Book: established packages', () => {
+  it('epigraph, poem, chapter contents and notes write their packages\' commands', () => {
+    expect(officeLatex('epigraph', OFFICE_DEFAULTS.epigraph)).toMatch(/^\\epigraph\{The good thing .*\}\{\\textit\{Neil deGrasse Tyson\}\}$/)
+    const poem = officeLatex('poem', { ...OFFICE_DEFAULTS.poem, text: 'a\nb\n\nc\nd' })
+    expect(poem).toBe('\\poemtitle*{The Tide}\n\\begin{verse}\na\\\\\nb\\\\!\n\nc\\\\\nd\n\\end{verse}')
+    expect(officeLatex('chaptoc', OFFICE_DEFAULTS.chaptoc)).toContain('\\localtableofcontents')
+    expect(officeLatex('endnotes', OFFICE_DEFAULTS.endnotes)).toBe('\\theendnotes')
+    expect(officePackages(new Set(['epigraph', 'poem', 'chaptoc', 'endnotes']))).toEqual(expect.arrayContaining(['epigraph', 'verse', 'etoc', 'endnotes']))
+  })
+  it('a package entry may carry options', async () => {
+    const { usePackage } = await import('../src/core/serializer.ts')
+    expect(usePackage('[Lenny]fncychap')).toBe('\\usepackage[Lenny]{fncychap}')
+    expect(usePackage('microtype')).toBe('\\usepackage{microtype}')
+  })
+})
