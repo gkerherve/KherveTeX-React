@@ -15,7 +15,7 @@ export const OFFICE_KINDS = [
   // Admin & Office
   'letterhead', 'signature', 'formfields', 'agenda', 'actions', 'certificate', 'stamp', 'calendar',
   // Accountants
-  'fintable', 'invoice', 'budget', 'loan', 'kpi', 'waterfall',
+  'fintable', 'invoice', 'budget', 'loan', 'kpi', 'waterfall', 'quote', 'expenses', 'timesheet',
   // Architect
   'floorplan', 'titleblock', 'scalebar', 'rooms', 'revisions',
   // Chemical Engineering, Earth Science (fieldsci.ts)
@@ -27,7 +27,7 @@ export const OFFICE_NAMES: Record<OfficeKind, string> = {
   letterhead: 'Letterhead', signature: 'Signature Block', formfields: 'Fillable Form', agenda: 'Meeting Agenda',
   actions: 'Action Items', certificate: 'Certificate', stamp: 'Stamp', calendar: 'Calendar',
   fintable: 'Financial Statement', invoice: 'Invoice', budget: 'Budget vs Actual', loan: 'Loan Schedule',
-  kpi: 'KPI Cards', waterfall: 'Waterfall Chart',
+  kpi: 'KPI Cards', waterfall: 'Waterfall Chart', quote: 'Quote / Estimate', expenses: 'Expense Claim', timesheet: 'Timesheet',
   floorplan: 'Floor Plan', titleblock: 'Title Block', scalebar: 'Scale & North', rooms: 'Room Schedule', revisions: 'Revisions',
   ...FIELD_NAMES,
 }
@@ -57,6 +57,9 @@ export interface WaterfallData { currency: string; start: string; end: string; r
 export interface FloorPlanData { rooms: string[][]; openings: string[][]; dims: boolean; areas: boolean; color: string } // [name, x, y, w, d] · [type, x, y, length, h|v]
 export interface TitleBlockData { firm: string; project: string; client: string; title: string; number: string; scale: string; date: string; drawn: string; checked: string; revision: string; color: string }
 export interface ScaleBarData { scale: string; length: number; north: boolean; angle: number; color: string }
+export interface QuoteData { kind: 'Quote' | 'Estimate'; from: string; to: string; number: string; date: string; valid: string; currency: string; vat: number; notes: string; accept: boolean; rows: string[][]; color: string } // [desc, qty, price]
+export interface ExpensesData { name: string; period: string; currency: string; rows: string[][]; color: string }                // [date, item, category, amount]
+export interface TimesheetData { name: string; period: string; rate: string; currency: string; rows: string[][]; color: string }  // [date, task, hours]
 export interface RoomsData { rows: string[][]; color: string }                                         // [room, width, depth, floor, notes]
 export interface RevisionsData { rows: string[][]; color: string }                                     // [rev, date, description, by]
 
@@ -64,6 +67,7 @@ export interface OfficeData extends FieldData {
   letterhead: LetterheadData; signature: SignatureData; formfields: FormFieldsData; agenda: AgendaData; actions: ActionsData
   certificate: CertificateData; stamp: StampData; calendar: CalendarData
   fintable: FinTableData; invoice: InvoiceData; budget: BudgetData; loan: LoanData; kpi: KpiData; waterfall: WaterfallData
+  quote: QuoteData; expenses: ExpensesData; timesheet: TimesheetData
   floorplan: FloorPlanData; titleblock: TitleBlockData; scalebar: ScaleBarData; rooms: RoomsData; revisions: RevisionsData
 }
 
@@ -100,6 +104,16 @@ export const OFFICE_DEFAULTS: OfficeData = {
   kpi: { color: '1F6FB5', rows: [['Revenue', '£494k', '+11.4%'], ['Gross margin', '57.3%', '+1.8 pts'], ['Customers', '1,284', '+6.2%'], ['Churn', '3.1%', '-0.4 pts']] },
   waterfall: { currency: '£k', start: 'Opening cash: 120', end: 'Closing cash', color: '1F6FB5', rows: [
     ['Sales receipts', '310'], ['Supplier payments', '-165'], ['Salaries', '-118'], ['Loan', '40'], ['Tax', '-22']] },
+  quote: { kind: 'Quote', from: 'Northbridge Consulting Ltd\n12 Harbour Street\nBristol BS1 4QA', to: 'Harbourside Developments\n3 Quay Road\nBristol BS1 5TT',
+    number: 'Q-2026-031', date: '24 Nov 2026', valid: '24 Dec 2026', currency: '£', vat: 20, accept: true, color: '1F6FB5',
+    notes: 'Prices are fixed until the date above. Work starts within two weeks of acceptance.', rows: [
+      ['Site survey (days)', '3', '650'], ['Structural report', '1', '1800'], ['Planning drawings', '1', '950']] },
+  expenses: { name: 'Priya Shah', period: 'November 2026', currency: '£', color: '1F6FB5', rows: [
+    ['03 Nov', 'Train to Leeds, return', 'Travel', '86.40'], ['03 Nov', 'Hotel, one night', 'Accommodation', '112.00'],
+    ['04 Nov', 'Lunch with client', 'Meals', '38.50'], ['12 Nov', 'Conference fee', 'Training', '195.00']] },
+  timesheet: { name: 'Alex Morgan', period: 'Week of 23 Nov 2026', rate: '45', currency: '£', color: '1F6FB5', rows: [
+    ['Mon 23', 'Harbourside: site survey', '7.5'], ['Tue 24', 'Harbourside: report', '6'], ['Tue 24', 'Internal: training', '1.5'],
+    ['Wed 25', 'Quay Road: drawings', '8'], ['Thu 26', 'Quay Road: drawings', '7'], ['Fri 27', 'Admin and planning', '4']] },
   floorplan: { dims: true, areas: true, color: '333333',
     rooms: [['Living room', '0', '0', '5', '4'], ['Kitchen', '5', '0', '3.5', '4'], ['Bedroom', '0', '4', '4', '3.2'], ['Bathroom', '4', '4', '2', '3.2'], ['Hall', '6', '4', '2.5', '3.2']],
     openings: [['Door', '6.5', '0', '0.9', 'h'], ['Window', '1.5', '0', '1.8', 'h'], ['Window', '8.5', '1', '1.4', 'v'], ['Door', '6', '4.8', '0.8', 'v'], ['Door', '4.5', '4', '0.8', 'h'], ['Window', '1', '7.2', '1.6', 'h']] },
@@ -186,7 +200,8 @@ export function tableLatex(t: TableSpec): string {
     if (r.style === 'total') out.push('\\midrule[0.8pt]')
   }
   out.push('\\bottomrule', '\\end{tabular}}\\par')
-  if (t.note) out.push(`\\smallskip\\noindent{\\footnotesize\\color{gray}${tex(t.note)}}\\par`)
+  // A note's lines (a signature line under the terms) each on its own.
+  if (t.note) out.push(`\\smallskip\\noindent{\\footnotesize\\raggedright\\color{gray}${t.note.split('\n').map(tex).join('\\\\[3pt]\n')}\\par}`)
   out.push('\\end{minipage}\\par\\medskip\\endgroup')
   return out.join('\n')
 }
@@ -244,6 +259,63 @@ function invoiceTable(d: InvoiceData): TableSpec {
     info: [lines(d.to).length ? ['Bill to', ...lines(d.to)] : [], [...lines(d.from), `Date: ${d.date}`, `Due: ${d.due}`]],
     cols: [{ align: 'l', width: 7.5 }, { align: 'r' }, { align: 'r' }, { align: 'r' }],
     header: ['Description', 'Qty', 'Unit price', 'Amount'], rows, note: d.notes || undefined, color: d.color,
+  }
+}
+
+// A quote or estimate: the invoice's items and totals, valid until a date,
+// with a line to accept it.
+function quoteTable(d: QuoteData): TableSpec {
+  const t = invoiceTable({ ...d, due: '', number: d.number } as InvoiceData)
+  const word = d.kind === 'Estimate' ? 'Estimate' : 'Quote'
+  const notes = [d.notes, d.accept ? 'Accepted by: ______________________   Date: ____________' : ''].filter(Boolean).join('\n')
+  return {
+    ...t, title: `${word} ${d.number}`,
+    info: [lines(d.to).length ? ['Prepared for', ...lines(d.to)] : [], [...lines(d.from), `Date: ${d.date}`, `Valid until: ${d.valid}`]],
+    rows: t.rows.map(r => (r.style === 'total' ? { ...r, cells: [...r.cells.slice(0, 2), 'Total', r.cells[3]] } : r)),
+    note: notes || undefined,
+  }
+}
+
+export function expensesTotal(d: ExpensesData): number {
+  return d.rows.reduce((s, r) => s + (has(r[3]) ? num(r[3]) : 0), 0)
+}
+
+// An expense claim: each receipt, the total by category and in all.
+function expensesTable(d: ExpensesData): TableSpec {
+  const m = (v: number) => money(v, d.currency, 2, false)
+  const rows: TableRow[] = d.rows.map(r => ({ cells: [r[0] ?? '', r[1] ?? '', r[2] ?? '', has(r[3]) ? m(num(r[3])) : ''] }))
+  const cats = new Map<string, number>()
+  for (const r of d.rows) if (has(r[3])) cats.set(r[2] || 'Other', (cats.get(r[2] || 'Other') ?? 0) + num(r[3]))
+  // By category when some category holds more than one receipt.
+  if (cats.size > 1 && cats.size < d.rows.length) for (const [c, v] of cats) rows.push({ cells: ['', '', c, m(v)], style: 'muted' })
+  rows.push({ cells: ['', '', 'Total claimed', m(expensesTotal(d))], style: 'total' })
+  return {
+    title: 'Expense claim', info: [[d.name, d.period], []],
+    cols: [{ align: 'l' }, { align: 'l', width: 6.5 }, { align: 'l' }, { align: 'r' }],
+    header: ['Date', 'Item', 'Category', 'Amount'], rows, color: d.color,
+    note: 'Receipts attached.\nClaimed by: ______________________   Approved by: ______________________',
+  }
+}
+
+export function timesheetTotals(d: TimesheetData) {
+  const hours = d.rows.reduce((s, r) => s + (has(r[2]) ? num(r[2]) : 0), 0)
+  const rate = num(d.rate)
+  return { hours, rate, amount: Number.isFinite(rate) ? hours * rate : NaN }
+}
+
+// A timesheet: the hours on each task, the total and, with a rate, what
+// they come to.
+function timesheetTable(d: TimesheetData): TableSpec {
+  const { hours, rate, amount } = timesheetTotals(d)
+  const h = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(2).replace(/0$/, ''))
+  const rows: TableRow[] = d.rows.map(r => ({ cells: [r[0] ?? '', r[1] ?? '', has(r[2]) ? h(num(r[2])) : ''] }))
+  rows.push({ cells: ['', 'Total hours', h(hours)], style: 'total' })
+  if (Number.isFinite(rate)) rows.push({ cells: ['', `At ${money(rate, d.currency, 2, false)} an hour`, money(amount, d.currency, 2, false)], style: 'subtotal' })
+  return {
+    title: 'Timesheet', info: [[d.name, d.period], []],
+    cols: [{ align: 'l' }, { align: 'l', width: 8.5 }, { align: 'r' }],
+    header: ['Day', 'Task', 'Hours'], rows, color: d.color,
+    note: 'Signed: ______________________   Approved: ______________________',
   }
 }
 
@@ -734,6 +806,9 @@ export function officeRender(kind: OfficeKind, data: unknown): OfficeOut {
   switch (kind) {
     case 'fintable': return { table: finTable(d) }
     case 'invoice': return { table: invoiceTable(d) }
+    case 'quote': return { table: quoteTable(d) }
+    case 'expenses': return { table: expensesTable(d) }
+    case 'timesheet': return { table: timesheetTable(d) }
     case 'budget': return { table: budgetTable(d) }
     case 'loan': return { table: loanTable(d) }
     case 'agenda': return { table: agendaTable(d) }

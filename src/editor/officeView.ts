@@ -43,7 +43,7 @@ function table(t: TableSpec): HTMLElement {
     })
   }
   box.appendChild(tb)
-  if (t.note) { const n = document.createElement('div'); n.className = 'kt-o-note'; n.textContent = t.note; box.appendChild(n) }
+  if (t.note) { const n = document.createElement('div'); n.className = 'kt-o-note'; n.style.whiteSpace = 'pre-line'; n.textContent = t.note; box.appendChild(n) }
   return box
 }
 

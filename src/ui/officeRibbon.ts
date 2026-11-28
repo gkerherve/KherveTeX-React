@@ -29,6 +29,9 @@ const ABOUT: [OfficeKind, string, string, string][] = [
   ['loan', 'A loan or mortgage repayment schedule', 'A loan or mortgage: the amount, the yearly rate, the term and how often it is paid. Shows the payment, the total interest and, year by year, what is paid, the interest, the capital repaid and the balance left.', 'A booktabs table.'],
   ['kpi', 'Key figures as cards with their change', 'Key performance indicators as cards: a label, the figure and its change, green when up and red when down (start a label with ! when down is good, as for churn or costs).', 'A TikZ drawing.'],
   ['waterfall', 'How a starting figure becomes the final one', 'A waterfall (bridge) chart: a starting figure, the rises in green and falls in red, and the end figure - cash flow, profit bridge, headcount...', 'A TikZ drawing.'],
+  ['quote', 'A quote or estimate: items, VAT and total, valid until a date', 'A quote (or estimate) for a client: who it is from and for, its number, date and the date it is valid until, the items with quantity and unit price; the amounts, VAT and total are worked out, with an optional line for the client to sign and date to accept it.', 'Two address blocks and a booktabs table.'],
+  ['expenses', 'An expense claim: receipts, totals by category', 'An expense claim: each receipt with its date, what it was, its category (travel, meals...) and amount; the totals by category and the total claimed are worked out, with lines for the claimant and the approver to sign.', 'A booktabs table.'],
+  ['timesheet', 'Hours on each task, the total and what they come to', 'A timesheet: the hours on each task, day by day; the total hours and, with an hourly rate, what they come to are worked out, with lines to sign and approve.', 'A booktabs table.'],
   ['floorplan', 'A floor plan from rooms in metres, with doors and windows', 'A floor plan drawn from its rooms (name, position, width and depth in metres): thick walls, door swings, windows, the room names and areas, and the overall dimensions. Fitted to the page width.', 'A TikZ drawing.'],
   ['titleblock', 'The drawing\'s title block: project, number, scale, revision', 'An architect\'s title block: the practice, project, client, drawing title, drawing number, scale, date, drawn and checked by, and the revision.', 'A TikZ drawing.'],
   ['scalebar', 'A scale bar true to 1:50, 1:100... and a north arrow', 'A scale bar drawn true to the scale (1:50, 1:100, 1:200...) in metres, and a north arrow that can be turned.', 'A TikZ drawing.'],
@@ -63,6 +66,11 @@ export const OFFICE_COMMANDS: Command[] = [
   { id: 'of_lh_bar', text: 'Band', checkable: true },
   { id: 'of_lh_centered', text: 'Centred', checkable: true },
   { id: 'of_lh_side', text: 'Side bar', checkable: true },
+  // Office ▸ Finance: every money element in one drop-down.
+  { id: 'of_finance', text: 'Finance', icon: 'office', iconArg: 'finance', popup: 'instant',
+    tooltip: 'Financial statement, invoice, quote, budget, expense claim, timesheet, loan schedule, KPI cards and waterfall chart',
+    menu: (['fintable', 'invoice', 'quote', 'budget', 'expenses', 'timesheet', 'loan', 'kpi', 'waterfall'] as OfficeKind[])
+      .map(k => ({ text: OFFICE_NAMES[k], command: `of_${k}`, icon: 'office', iconArg: k })) },
   // Science (more): each field's elements in one drop-down.
   ...([['sm_chemeng', 'Chem. Eng.', 'pfd', ['pfd', 'mccabe', 'streamtable', 'massbalance'], 'Chemical engineering: process flow diagram, McCabe-Thiele, stream table, mass balance'],
     ['sm_architect', 'Architect', 'floorplan', ['floorplan', 'scalebar', 'titleblock', 'rooms', 'revisions'], 'Architecture: floor plan, scale bar, title block, room schedule, revisions'],
@@ -75,6 +83,7 @@ export const OFFICE_COMMANDS: Command[] = [
 
 export const OFFICE_TIPS: Record<string, Tip> = {
   ...Object.fromEntries(ABOUT.map(([k, , what, latex]) => [`act_of_${k}`, T(OFFICE_NAMES[k], what + ELEMENT, latex)])),
+  act_of_finance: T('Finance', 'The money elements in one menu: financial statement, invoice, quote or estimate, budget against actual, expense claim, timesheet, loan schedule, KPI cards and waterfall chart. Each adds itself up.'),
   act_of_brackets: T('Negatives in brackets', 'Shows negative figures as (1,234) as accountants do, instead of -1,234.'),
   act_of_sigdate: T('Date lines', 'A dated line under each signature.'),
   act_of_monday: T('Weeks start Monday', 'Weeks start on Monday (ticked) or Sunday.'),
@@ -95,7 +104,7 @@ export const ADMIN_TAB: RibbonTab = { name: 'Office', groups: [
   g('Letters', ['letterhead', 'signature', 'stamp']), g('Meetings', ['agenda', 'actions', 'calendar']), g('Forms', ['formfields', 'certificate']),
   { label: 'Plan', large: ['ins_timeline', 'ins_progress', 'ins_steps'] },
   { label: 'Safety & Lab', large: ['sci_notebook'], rows: [['sci_risk'], ['sci_signs']], text: true },
-  { label: 'Accountants', rows: [['of_fintable', 'of_budget'], ['of_invoice', 'of_loan'], ['of_kpi', 'of_waterfall']], text: true },
+  { label: 'Finance', large: ['of_finance'] },
 ] }
 // Science's Fields group: chemical engineering, architecture and earth
 // science, each a drop-down, to keep the tab short.

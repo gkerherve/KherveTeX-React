@@ -135,6 +135,31 @@ const SPECS: Record<OfficeKind, Spec> = {
     grids: d => [{ label: 'Items - the amounts, VAT and total are worked out', cols: [{ name: 'Description', width: 26 }, { name: 'Qty', width: 5, number: true }, { name: 'Unit price', ...MONEY }], rows: d.rows }],
     apply: (d, v, g) => { Object.assign(d, { number: v.number, currency: v.currency, date: v.date, due: v.due, from: v.from, to: v.to, vat: n(v.vat), notes: v.notes }); d.rows = g[0] },
   },
+  quote: {
+    title: 'Quote / estimate',
+    fields: d => [f('kind', 'Called', d.kind, { type: 'select', options: ['Quote', 'Estimate'] }), f('number', 'Number', d.number), f('currency', 'Currency sign', d.currency),
+      f('date', 'Date', d.date), f('valid', 'Valid until', d.valid),
+      f('from', 'From (your name and address)', d.from, { type: 'textarea' }), f('to', 'Prepared for', d.to, { type: 'textarea' }),
+      f('vat', 'VAT / tax rate (%)', d.vat, { type: 'number' }), f('accept', 'A line to accept it (signature and date)', d.accept, { type: 'check' }),
+      f('notes', 'Notes (terms, what is included)', d.notes, { type: 'textarea' })],
+    grids: d => [{ label: 'Items - the amounts, VAT and total are worked out', cols: [{ name: 'Description', width: 26 }, { name: 'Qty', width: 5, number: true }, { name: 'Unit price', ...MONEY }], rows: d.rows }],
+    apply: (d, v, g) => {
+      Object.assign(d, { kind: v.kind === 'Estimate' ? 'Estimate' : 'Quote', number: v.number, currency: v.currency, date: v.date, valid: v.valid, from: v.from, to: v.to,
+        vat: n(v.vat), accept: v.accept === 'true', notes: v.notes }); d.rows = g[0]
+    },
+  },
+  expenses: {
+    title: 'Expense claim', fields: d => [f('name', 'Claimed by', d.name), f('period', 'Period', d.period), f('currency', 'Currency sign', d.currency)],
+    grids: d => [{ label: 'Receipts - the totals by category and in all are worked out', cols: [{ name: 'Date', width: 7 }, { name: 'Item', width: 22 },
+      { name: 'Category', options: ['Travel', 'Accommodation', 'Meals', 'Training', 'Equipment', 'Postage', 'Other'] }, { name: 'Amount', ...MONEY }], rows: d.rows }],
+    apply: (d, v, g) => { d.name = v.name; d.period = v.period; d.currency = v.currency; d.rows = g[0] },
+  },
+  timesheet: {
+    title: 'Timesheet',
+    fields: d => [f('name', 'Name', d.name), f('period', 'Period', d.period), f('rate', 'Hourly rate (empty: none)', d.rate), f('currency', 'Currency sign', d.currency)],
+    grids: d => [{ label: 'Hours - the total and, with a rate, the amount are worked out', cols: [{ name: 'Day', width: 7 }, { name: 'Task', width: 24 }, { name: 'Hours', width: 5, number: true }], rows: d.rows }],
+    apply: (d, v, g) => { d.name = v.name; d.period = v.period; d.rate = v.rate; d.currency = v.currency; d.rows = g[0] },
+  },
   budget: {
     title: 'Budget vs actual', fields: d => [f('title', 'Title', d.title), f('currency', 'Currency sign', d.currency)],
     grids: d => [{ label: 'Categories - variance, % used and totals are worked out', cols: [{ name: 'Category', width: 18 }, { name: 'Budget', ...MONEY }, { name: 'Actual', ...MONEY }], rows: d.rows }],
