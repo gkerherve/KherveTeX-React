@@ -5,6 +5,14 @@
 import { NodeSelection, Plugin, TextSelection, type EditorState } from 'prosemirror-state'
 import type { EditorView } from 'prosemirror-view'
 import { parseWidget } from '../core/widgets.ts'
+import { isAtomicRaw, posterBlockFoot, posterBlockHead } from './atomicRaw.ts'
+
+// A drag started from a block's own handle (a page break's, a poster
+// block's): dispatched on the editor's DOM with the block's position.
+export const MOVE_EVENT = 'kt-move-start'
+export function startMove(view: EditorView, pos: number): void {
+  view.dom.dispatchEvent(new CustomEvent(MOVE_EVENT, { detail: { pos } }))
+}
 
 // A run of top-level blocks that moves as one: a box's paragraphs, a table,
 // or (as a place to drop) any other block.
@@ -12,8 +20,21 @@ interface Unit { from: number; to: number; movable: boolean }
 
 export function blockUnits(state: EditorState): Unit[] {
   const units: Unit[] = []
+  // A poster's \block{Title}{ ... }: its title line, its text and its
+  // closing brace move as one.
+  let poster: Unit | null = null
   state.doc.forEach((node, pos) => {
     const end = pos + node.nodeSize
+    if (poster) {
+      poster.to = end
+      if (posterBlockFoot(node)) poster = null
+      return
+    }
+    if (posterBlockHead(node)) {
+      poster = { from: pos, to: end, movable: true }
+      units.push(poster)
+      return
+    }
     // A box, or a theorem, lemma, proof… (its paragraphs move together).
     const box = node.type.name === 'theorem'
     const prev = units[units.length - 1]
@@ -23,7 +44,8 @@ export function blockUnits(state: EditorState): Unit[] {
       if (before?.type.name === 'theorem' && before.attrs.kind === node.attrs.kind) { prev.to = end; return }
     }
     // Insert ▸ Elements (checklists, progress bars, timelines...) move too.
-    const element = node.type.name === 'raw_latex' && !!parseWidget(node.textContent)
+    // A page break, an exam's questions or cover.
+    const element = node.type.name === 'raw_latex' && isAtomicRaw(node, state)
     units.push({ from: pos, to: end, movable: box || element || node.type.name === 'table' })
   })
   return units
@@ -47,7 +69,7 @@ export function moveBlocks(state: EditorState, from: number, to: number, target:
   }
   // An element stays selected (its tab open); else the caret at its start.
   const moved = tr.doc.nodeAt(start)
-  if (moved?.type.name === 'raw_latex' && parseWidget(moved.textContent)) tr.setSelection(NodeSelection.create(tr.doc, start))
+  if (moved?.type.name === 'raw_latex' && (parseWidget(moved.textContent) || isAtomicRaw(moved, state))) tr.setSelection(NodeSelection.create(tr.doc, start))
   else tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(start + 1, tr.doc.content.size))))
   return tr
 }
@@ -167,6 +189,18 @@ export function blockMoverPlugin(): Plugin {
         window.addEventListener('mouseup', dragEnd, true)
       })
       grip.addEventListener('mouseenter', () => clearTimeout(hideTimer))
+      // A block's own handle (a page break's, a poster block's title bar).
+      const onStart = (e: Event) => {
+        const pos = (e as CustomEvent<{ pos: number }>).detail?.pos
+        const u = blockUnits(view.state).find(x => x.movable && x.from === pos)
+        if (!u || drag) return
+        hover = u
+        drag = { unit: u, target: null }
+        document.body.classList.add('kt-moving')
+        window.addEventListener('mousemove', dragMove, true)
+        window.addEventListener('mouseup', dragEnd, true)
+      }
+      view.dom.addEventListener(MOVE_EVENT, onStart)
 
       const host = view.dom.parentElement ?? view.dom
       host.addEventListener('mousemove', onMove)
@@ -175,6 +209,7 @@ export function blockMoverPlugin(): Plugin {
       return {
         update() { if (!drag && hover) { hover = null; grip.hidden = true } },
         destroy() {
+          view.dom.removeEventListener(MOVE_EVENT, onStart)
           host.removeEventListener('mousemove', onMove)
           sc?.removeEventListener('scroll', onScroll)
           grip.remove()

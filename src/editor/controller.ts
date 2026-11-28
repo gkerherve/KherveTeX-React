@@ -24,6 +24,7 @@ import { tableEditing } from 'prosemirror-tables'
 import { EditorView } from 'prosemirror-view'
 import { runAction } from '../app/actions.ts'
 import { blockMoverPlugin } from './blockMover.ts'
+import { pageBreakPlugin } from './pageBreakView.ts'
 import type { EquationEditing } from '../app/actions/math.ts'
 import type { PageEditing } from '../app/actions/page.ts'
 import type { PageFurniture, PdfTypography } from '../app/pageAnchors.ts'
@@ -383,7 +384,7 @@ export class EditorController implements ViewHost {
     return [
       layoutPlugin(meta), widgetGuardPlugin(), runInHitPlugin(), chaptersPlugin(), ncFoldPlugin(), boxStartPlugin(), selectionLookPlugin(),
       rawLookPlugin(st => layoutKey.getState(st)?.meta ?? meta, () => { try { return this.bodyPx() } catch { return 16 } }),
-      bibliographyPlugin(), moderncvPlugin(), posterPlugin(), pagesPlugin(), spellPlugin(), spellCurrentPlugin(),
+      bibliographyPlugin(), moderncvPlugin(), posterPlugin(), pageBreakPlugin(), pagesPlugin(), spellPlugin(), spellCurrentPlugin(),
       autoBibliographyPlugin(() => extraBib, () => { void runAction('manage_references') }),
       ...editorKeymaps({ run: id => { void runAction(id); return true } }),
       history(), tableEditing(), gapCursor(), dropCursor(), trackPlugin(), autocorrectPlugin(), blockMoverPlugin(),

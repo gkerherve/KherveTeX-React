@@ -1,6 +1,7 @@
 // LaTeX drawn as printed (editor/rawLook.ts): exam questions parsed.
 import { describe, expect, it } from 'vitest'
-import { argOf, parseQuestions, pictureWanted, silentRaw } from '../src/editor/rawLook.ts'
+import { argOf, pictureWanted, silentRaw } from '../src/editor/rawLook.ts'
+import { parseQuestions } from '../src/core/exam.ts'
 
 describe('raw LaTeX drawn as printed', () => {
   it('reads an exam\'s questions, parts, points and solutions', () => {

@@ -12,6 +12,7 @@ import { rawPlacement, rawPlacementButton } from './placement.ts'
 import { parseWidget } from '../core/widgets.ts'
 import { deleteBlockAt, selectBlockAt, updateWidget } from './widgetCommands.ts'
 import { widgetElement } from './widgetView.ts'
+import { isAtomicRaw, isPageBreak } from './atomicRaw.ts'
 
 // A double-click on an element: the app opens its edit dialog.
 export const WIDGET_EDIT_EVENT = 'kt-widget-edit'
@@ -23,8 +24,8 @@ export const WIDGET_EDIT_EVENT = 'kt-widget-edit'
 // there (between two elements, at the start or end of the document), so
 // text can always go before, between and after elements. Backspace /
 // Delete remove it.
-const isWidgetNode = (n: PMNode | null | undefined) => !!n && n.type.name === 'raw_latex' && !!parseWidget(n.textContent)
-const textOk = (n: PMNode | null | undefined) => !!n && n.isTextblock && !isWidgetNode(n)
+// (Page breaks and an exam's drawn blocks behave the same: atomicRaw.ts.)
+const textOk = (n: PMNode | null | undefined, st: EditorState) => !!n && n.isTextblock && !isAtomicRaw(n, st)
 
 // A run-in heading (\paragraph) lies over the paragraph pulled up onto
 // its line; wrapped, its box covers that paragraph's first line too. It
@@ -64,9 +65,9 @@ export function widgetGuardPlugin(): Plugin {
   const selected = (state: EditorState) => {
     const sel = state.selection
     const node = (sel as NodeSelection).node
-    if (node && isWidgetNode(node)) return { pos: sel.from, node }
+    if (node && isAtomicRaw(node, state)) return { pos: sel.from, node }
     const $p = sel.$from
-    if (sel.empty && $p.depth === 1 && isWidgetNode($p.parent)) return { pos: $p.before(), node: $p.parent }
+    if (sel.empty && $p.depth === 1 && isAtomicRaw($p.parent, state)) return { pos: $p.before(), node: $p.parent }
     return null
   }
   const para = (state: EditorState) => state.schema.nodes.paragraph.create({ alignment: 'justify' })
@@ -77,7 +78,7 @@ export function widgetGuardPlugin(): Plugin {
     const there = st.doc.resolve(at)
     const near = at >= st.doc.content.size ? null : there.nodeAfter
     let tr = st.tr
-    if (!(near && textOk(near) && near.content.size === 0)) tr = tr.insert(at, para(st))
+    if (!(near && textOk(near, st) && near.content.size === 0)) tr = tr.insert(at, para(st))
     if (text) tr = tr.insertText(text, at + 1)
     tr.setSelection(TextSelection.create(tr.doc, at + 1 + text.length))
     view.dispatch(tr.scrollIntoView())
@@ -89,8 +90,8 @@ export function widgetGuardPlugin(): Plugin {
       const sel = state.selection
       const $p = sel.$from
       // (By its JSON type: the class may come from another copy of the module.)
-      if (sel.toJSON().type !== 'text' || $p.depth !== 1 || !isWidgetNode($p.parent)) return null
-      if (!sel.empty && !isWidgetNode(sel.$to.parent)) return null
+      if (sel.toJSON().type !== 'text' || $p.depth !== 1 || !isAtomicRaw($p.parent, state)) return null
+      if (!sel.empty && !isAtomicRaw(sel.$to.parent, state)) return null
       return state.tr.setSelection(NodeSelection.create(state.doc, $p.before()))
     },
     props: {
@@ -104,16 +105,45 @@ export function widgetGuardPlugin(): Plugin {
         if (ev.metaKey || ev.ctrlKey || ev.altKey) return false
         const w = selected(view.state)
         if (!w) {
+          const sel = view.state.selection
+          const $s = sel.$from
+          // Backspace at the start of a block after one of these (Delete at
+          // the end of one before it): a page break goes at once, as in
+          // Word; an element is selected first. An empty LaTeX block goes.
+          if ((ev.key === 'Backspace' || ev.key === 'Delete') && sel.empty && $s.depth === 1 && !ev.shiftKey) {
+            const back = ev.key === 'Backspace'
+            if ($s.parent.type.name === 'raw_latex' && !$s.parent.textContent.trim()) {
+              const from = $s.before(), to = $s.after()
+              const tr = view.state.tr.delete(from, to)
+              if (!tr.doc.childCount) tr.insert(0, para(view.state))
+              const at = back ? Math.max(0, from - 1) : Math.min(from + 1, tr.doc.content.size)
+              tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(at, tr.doc.content.size)), back ? -1 : 1))
+              view.dispatch(tr.scrollIntoView())
+              return true
+            }
+            const atEdge = back ? $s.parentOffset === 0 : $s.parentOffset === $s.parent.content.size
+            if (atEdge) {
+              const edge = back ? $s.before() : $s.after()
+              const n = back ? view.state.doc.resolve(edge).nodeBefore : view.state.doc.resolve(edge).nodeAfter
+              if (n && isAtomicRaw(n, view.state)) {
+                const at = back ? edge - n.nodeSize : edge
+                if (isPageBreak(n)) {
+                  const tr = view.state.tr.delete(at, at + n.nodeSize)
+                  view.dispatch(tr.scrollIntoView())
+                } else view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, at)).scrollIntoView())
+                return true
+              }
+            }
+          }
           // At the edge of a paragraph, an arrow towards an element selects
           // it (the browser would put the caret in its hidden LaTeX).
           const dir = ({ ArrowUp: 'up', ArrowLeft: 'left', ArrowDown: 'down', ArrowRight: 'right' } as const)[ev.key as 'ArrowUp']
-          const sel = view.state.selection
           if (!dir || ev.shiftKey || !sel.empty || sel.$from.depth !== 1 || !view.endOfTextblock(dir)) return false
           const back = dir === 'up' || dir === 'left'
           const edge = back ? sel.$from.before() : sel.$from.after()
           const $e = view.state.doc.resolve(edge)
           const n = back ? $e.nodeBefore : $e.nodeAfter
-          if (!isWidgetNode(n)) return false
+          if (!isAtomicRaw(n, view.state)) return false
           view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, back ? edge - n!.nodeSize : edge)).scrollIntoView())
           return true
         }
@@ -126,7 +156,7 @@ export function widgetGuardPlugin(): Plugin {
             return openAt(view, end)
           case 'ArrowDown': case 'ArrowRight': {
             const next = end < doc.content.size ? doc.resolve(end).nodeAfter : null
-            if (next && !isWidgetNode(next)) {
+            if (next && !isAtomicRaw(next, view.state)) {
               if (!next.isTextblock) return false
               view.dispatch(view.state.tr.setSelection(TextSelection.create(doc, end + 1)).scrollIntoView()); return true
             }
@@ -135,7 +165,7 @@ export function widgetGuardPlugin(): Plugin {
           }
           case 'ArrowUp': case 'ArrowLeft': {
             const prev = doc.resolve(w.pos).nodeBefore
-            if (prev && !isWidgetNode(prev)) {
+            if (prev && !isAtomicRaw(prev, view.state)) {
               if (!prev.isTextblock) return false
               view.dispatch(view.state.tr.setSelection(TextSelection.create(doc, w.pos - 1)).scrollIntoView()); return true
             }

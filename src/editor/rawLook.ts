@@ -11,6 +11,7 @@ import type { DocMeta } from '../core/model.ts'
 import { parseWidget } from '../core/widgets.ts'
 import { renderMath } from '../math/render.ts'
 import { tocBlock } from './toc.ts'
+import { isExamCover, parseQuestions, type ExamQuestion } from '../core/exam.ts'
 
 // ---------------------------------------------------------- small parser
 
@@ -24,13 +25,6 @@ function braced(s: string, i: number): [string, number] | null {
     else if (s[j] === '}' && --depth === 0) return [s.slice(i + 1, j), j + 1]
   }
   return null
-}
-
-// The [...] option at `i`, if any.
-function bracket(s: string, i: number): [string, number] | null {
-  if (s[i] !== '[') return null
-  const j = s.indexOf(']', i)
-  return j < 0 ? null : [s.slice(i + 1, j), j + 1]
 }
 
 // \cmd{arg} anywhere in `s` (the first one).
@@ -284,68 +278,7 @@ function europassLook(text: string, meta: DocMeta, fontPx: number): HTMLElement 
 
 // ------------------------------------------------------------------ exams
 
-interface Q { points: number; text: string; parts: { points: number; text: string; solution: string }[]; solution: string; box: string }
-
-// \begin{questions} ... \end{questions}, its questions, parts and solutions.
-export function parseQuestions(src: string): Q[] | null {
-  const body = /\\begin\{questions\}([\s\S]*)\\end\{questions\}/.exec(src)?.[1]
-  if (body === undefined) return null
-  const out: Q[] = []
-  let q: Q | null = null
-  let inParts = false
-  let i = 0
-  const take = (stop: RegExp): string => {
-    const m = stop.exec(body.slice(i))
-    const end = m ? i + m.index : body.length
-    const t = body.slice(i, end).trim()
-    i = end
-    return t
-  }
-  const STOP = /\\question\b|\\part\b|\\begin\{(?:parts|solution)\}|\\end\{parts\}|\\makeemptybox/
-  while (i < body.length) {
-    const rest = body.slice(i)
-    let m: RegExpExecArray | null
-    if ((m = /^\s+/.exec(rest))) { i += m[0].length; continue }
-    if ((m = /^\\question\b\s*/.exec(rest))) {
-      i += m[0].length
-      const opt = bracket(body, i)
-      if (opt) i = opt[1]
-      q = { points: Number(opt?.[0] ?? 0) || 0, text: take(STOP), parts: [], solution: '', box: '' }
-      out.push(q)
-      continue
-    }
-    if ((m = /^\\begin\{parts\}/.exec(rest))) { i += m[0].length; inParts = true; continue }
-    if ((m = /^\\end\{parts\}/.exec(rest))) { i += m[0].length; inParts = false; continue }
-    if ((m = /^\\part\b\s*/.exec(rest))) {
-      if (!q || !inParts) return null
-      i += m[0].length
-      const opt = bracket(body, i)
-      if (opt) i = opt[1]
-      q.parts.push({ points: Number(opt?.[0] ?? 0) || 0, text: take(STOP), solution: '' })
-      continue
-    }
-    if ((m = /^\\begin\{solution\}(?:\[[^\]]*\])?/.exec(rest))) {
-      i += m[0].length
-      const end = body.indexOf('\\end{solution}', i)
-      if (end < 0 || !q) return null
-      const sol = body.slice(i, end).trim()
-      i = end + '\\end{solution}'.length
-      if (inParts && q.parts.length) q.parts[q.parts.length - 1].solution = sol
-      else q.solution = sol
-      continue
-    }
-    if ((m = /^\\makeemptybox\s*/.exec(rest))) {
-      i += m[0].length
-      const b = braced(body, i)
-      if (!b || !q) return null
-      i = b[1]
-      q.box = b[0]
-      continue
-    }
-    return null
-  }
-  return out
-}
+type Q = ExamQuestion
 
 const pts = (n: number) => (n ? `(${n})` : '')
 
@@ -392,9 +325,7 @@ function solution(parent: HTMLElement, s: string, fontPx: number): void {
 // The cover block above the questions: a framed note, a name line, the
 // table of marks.
 function examFrontLook(src: string, doc: PMNode, fontPx: number): HTMLElement | null {
-  const known = /\\(?:begin|end)\{center\}|\\fbox|\\parbox|\\centering|\\vspace|\\makebox|\\enspace|\\hrulefill|\\gradetable|\\textwidth|\\mathrm|\\,|\\\\|\\(?:begin|end)\{flushleft\}/g
-  const unknown = src.replace(known, '').match(/\\[A-Za-z]+/g)?.filter(c => !['\\textbf', '\\emph', '\\textit', '\\sqrt', '\\Omega'].includes(c))
-  if (unknown?.length || !/\\gradetable|\\fbox|\\makebox/.test(src)) return null
+  if (!isExamCover(src)) return null
   const box = div('kt-rl kt-rl-examfront')
   const fb = /\\fbox\{\\fbox\{\\parbox\{[^}]*\}\{/.exec(src) ?? /\\fbox\{\\parbox\{[^}]*\}\{/.exec(src)
   if (fb) {

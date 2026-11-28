@@ -739,21 +739,38 @@ body.kt-latex-source .kt-flow > pre.kt-raw.kt-raw-toc { font-size: 13.33px; line
 .kt-sheet-watermark { writing-mode: horizontal-tb; }
 .kt-sheet-watermark::after { content: none; }
 
-/* A page break (\newpage, \clearpage): nothing on the page, as in Word;
-   with formatting marks shown, Word's dotted "Page Break" line. */
+/* A page break (\newpage, \clearpage): its LaTeX takes no room; a dotted
+   "Page break" line under the text it ends (pageBreakView.ts), never
+   printed, with a grip to move it and × to remove it on hover. */
 .kt-flow > pre.kt-raw.kt-raw-pagebreak {
   font-size: 0; line-height: 0; height: 0; overflow: hidden; color: transparent; background: transparent;
   caret-color: transparent;
 }
 body.kt-latex-source .kt-flow > pre.kt-raw.kt-raw-pagebreak { font-size: 13.33px; line-height: normal; height: auto; color: #b71c1c; background: #ffebee; }
-.kt-show-marks > pre.kt-raw.kt-raw-pagebreak {
-  display: flex; align-items: center; justify-content: center; height: 18px; line-height: 18px; overflow: visible;
-  background: repeating-linear-gradient(to right, #6b8ab5 0 1.5px, transparent 1.5px 4.5px) center / 100% 1px no-repeat;
+.kt-pb { position: relative; height: 0; margin: 0; padding: 0; user-select: none; text-indent: 0; }
+body.kt-latex-source .kt-pb { display: none; }
+.kt-pb-line {
+  position: absolute; left: 0; right: 0; top: 3px; height: 16px; display: flex; align-items: center; justify-content: center;
+  background: repeating-linear-gradient(to right, #9db3d3 0 2px, transparent 2px 5px) center / 100% 1px no-repeat;
+  cursor: pointer; border-radius: 3px; z-index: 2;
 }
-.kt-show-marks > pre.kt-raw.kt-raw-pagebreak::before {
-  content: 'Page Break'; font: 11px 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; color: #4a6fa5;
+.kt-pb-label {
+  font: 10.5px/14px 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; color: #6f8bb4;
   background: var(--kt-page-bg, #fff); padding: 0 6px;
 }
+.kt-pb-grip {
+  position: absolute; left: -22px; top: -2px; width: 16px; height: 20px; display: none; border-radius: 3px;
+  font: 700 12px/20px system-ui, sans-serif; letter-spacing: -3px; text-align: center; color: #7a7a7a;
+  background: #fff; border: 1px solid #c8c8c8; cursor: grab;
+}
+.kt-pb-line .kt-pb-close { top: -3px; right: -4px; }
+.kt-pb-line:hover { background-color: rgba(43, 87, 154, .05); }
+.kt-pb-line:hover .kt-pb-grip, .kt-pb-line:hover .kt-pb-close,
+pre.kt-raw-pagebreak.ProseMirror-selectednode + .kt-pb .kt-pb-grip,
+pre.kt-raw-pagebreak.ProseMirror-selectednode + .kt-pb .kt-pb-close { display: block; }
+pre.kt-raw-pagebreak.ProseMirror-selectednode + .kt-pb .kt-pb-line { box-shadow: 0 0 0 1px #6d93cf; background-color: rgba(43, 87, 154, .06); }
+pre.kt-raw-pagebreak.ProseMirror-selectednode + .kt-pb .kt-pb-label { color: #2b579a; }
+body.kt-moving .kt-pb-line { pointer-events: none; }
 
 /* Preferences ▸ Track Changes: how insertions and deletions look. */
 .kt-ins, .kt-del { --kt-tc: var(--kt-track-colour, unset); }
