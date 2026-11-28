@@ -1080,6 +1080,21 @@ pre.kt-raw-widget.ProseMirror-selectednode + p > .kt-widget-wrap .kt-widget-tag,
 .kt-place-btn.set { color: #1b4f8f; background: #eef4fc; }
 .kt-place-btn:hover { background: #dce8f8; border-color: #8fb0dd; }
 @media print { .kt-place-btn { display: none; } }
+/* A table's grip and × (views.ts TableView), as an element's: shown on
+   hover, the table framed lightly; the placement button beside the ×. */
+.kt-table-wrap { outline: 1px solid transparent; outline-offset: 3px; border-radius: 2px; }
+.kt-table-wrap:hover { outline-color: #d5dde9; }
+.kt-table-wrap > .kt-place-btn { right: 30px; }
+.kt-tbl-close { top: 0; right: 2px; width: 22px; height: 20px; font: 16px/17px Arial, sans-serif; text-indent: 0; }
+.kt-table-wrap:hover > .kt-tbl-close { display: block; }
+.kt-tbl-grip {
+  position: absolute; left: -26px; top: 0; display: none; width: 16px; height: 20px; border-radius: 3px;
+  font: 700 12px/20px system-ui, sans-serif; letter-spacing: -3px; text-align: center; color: #7a7a7a;
+  background: #fff; border: 1px solid #c8c8c8; cursor: grab; user-select: none; z-index: 3; text-indent: 0;
+}
+.kt-table-wrap:hover > .kt-tbl-grip { display: block; }
+body.kt-moving .kt-tbl-grip, body.kt-moving .kt-tbl-close { display: none !important; }
+@media print { .kt-tbl-grip, .kt-tbl-close { display: none !important; } }
 .kt-place-menu {
   position: fixed; z-index: 1000; min-width: 210px; padding: 4px 0;
   background: #fff; border: 1px solid #c8c8c8; border-radius: 4px; box-shadow: 0 4px 16px rgba(0, 0, 0, .16);

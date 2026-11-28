@@ -114,7 +114,8 @@ export function blockMoverPlugin(): Plugin {
       const onMove = (e: MouseEvent) => {
         if (drag || !view.editable) return
         const at = view.posAtCoords({ left: e.clientX, top: e.clientY })
-        const u = at ? blockUnits(view.state).find(x => x.movable && at.pos >= x.from && at.pos <= x.to) : undefined
+        // (A table shows its own grip: views.ts TableView.)
+        const u = at ? blockUnits(view.state).find(x => x.movable && at.pos >= x.from && at.pos <= x.to && view.state.doc.nodeAt(x.from)?.type.name !== 'table') : undefined
         if (u) {
           clearTimeout(hideTimer)
           hover = u

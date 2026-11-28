@@ -8,6 +8,7 @@ import { FANCY_RULE_GREY, parseFancy, tint } from '../core/fancyTable.ts'
 import { autoTableAlignment, tableIsLong } from '../core/serializer.ts'
 import type { Node as PMNode } from 'prosemirror-model'
 import type { EditorView, NodeView, ViewMutationRecord } from 'prosemirror-view'
+import { TextSelection } from 'prosemirror-state'
 import { placementButton } from './placement.ts'
 import { inlineInto } from './rawLook.ts'
 import type { Inline } from '../core/model.ts'
@@ -364,10 +365,46 @@ class TableView implements NodeView {
     this.dom.appendChild(this.table)
     this.place = placementButton(node, view, getPos)
     this.dom.appendChild(this.place)
+    this.handles = this.tableHandles()
+    this.dom.append(...this.handles)
     this.size()
   }
-  // The placement button is not the table's content.
-  ignoreMutation(m: ViewMutationRecord) { return this.place.contains(m.target as Node) }
+  // As an element's: a grip in the margin to drag the table elsewhere
+  // (blockMover.ts) and a × to remove it (Undo brings it back), shown on
+  // hover with a light frame.
+  private handles: HTMLElement[]
+  private tableHandles(): HTMLElement[] {
+    const grip = document.createElement('span')
+    grip.className = 'kt-tbl-grip'
+    grip.contentEditable = 'false'
+    grip.textContent = '⋮⋮'
+    grip.title = 'Drag to move the table'
+    const x = document.createElement('button')
+    x.type = 'button'
+    x.className = 'kt-widget-close kt-tbl-close'
+    x.contentEditable = 'false'
+    x.textContent = '\u00d7'
+    x.title = 'Remove the table (Undo brings it back)'
+    grip.addEventListener('mousedown', e => {
+      e.preventDefault(); e.stopPropagation()
+      const pos = this.getPos()
+      if (pos !== undefined) this.view.dom.dispatchEvent(new CustomEvent('kt-move-start', { detail: { pos } }))
+    })
+    x.addEventListener('mousedown', e => {
+      e.preventDefault(); e.stopPropagation()
+      const pos = this.getPos()
+      if (pos === undefined) return
+      const st = this.view.state
+      const tr = st.tr.delete(pos, pos + this.node.nodeSize)
+      if (!tr.doc.childCount) tr.insert(0, st.schema.nodes.paragraph.create())
+      tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(pos, tr.doc.content.size))))
+      this.view.dispatch(tr.scrollIntoView())
+      this.view.focus()
+    })
+    return [grip, x]
+  }
+  // The placement button and the handles are not the table's content.
+  ignoreMutation(m: ViewMutationRecord) { return this.place.contains(m.target as Node) || this.handles.some(h => h.contains(m.target as Node)) }
   // Columns with LaTeX widths (m{0.36\textwidth}) take that share of the
   // text width, as the PDF does; the cells' share is set by tableCellStyles.
   private size() {
