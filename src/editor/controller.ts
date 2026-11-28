@@ -135,6 +135,8 @@ export class EditorController implements ViewHost {
   private pageTimer = 0
   private pageIter = 0
   private columnShrink: number[] = []
+  // Columns: px taken off the spanner before each sheet (paginate.ts).
+  private columnNudge: number[] = []
   private sheets = 1
   // The compiled PDF's page count (0: no PDF yet).
   private pdfPages = 0
@@ -910,7 +912,7 @@ export class EditorController implements ViewHost {
 
   schedulePages(delay: number, continuing = false): void {
     if (this.destroyed) return
-    if (!continuing) { this.pageIter = 0; this.columnShrink = [] }
+    if (!continuing) { this.pageIter = 0; this.columnShrink = []; this.columnNudge = [] }
     clearTimeout(this.pageTimer)
     this.pageTimer = window.setTimeout(() => this.paginate(), delay)
   }
@@ -961,7 +963,7 @@ export class EditorController implements ViewHost {
     const { spacers, measure } = ownColumns ? { spacers: [], measure: { sheets: this.flowSheets(geo) } } : geo.cols > 1
       ? computeColumnSpacers(this.view, geo, this.flowEl, old, this.columnShrink, own ? [] : this.pdfPageStarts(),
         pdfPaged, own ? [] : this.pdfColumnStarts(),
-        { notes: this.footnoteBoxes(geo).map(n => ({ pos: n.pos, height: n.height })) })
+        { notes: this.footnoteBoxes(geo).map(n => ({ pos: n.pos, height: n.height })) }, this.columnNudge)
       : computeSpacers(this.view, geo, this.flowEl, own ? [] : starts, pdfPaged, figuresFloat(this.meta), allStarts ? this.pdfPages : 0,
         this.anchorsDoc === this.view.state.doc, pdfPaged ? this.pdfPages : 0, old)
     if (!sameSpacers(old, spacers) && this.pageIter < (geo.cols > 1 ? 14 : 6)) {

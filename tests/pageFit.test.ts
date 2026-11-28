@@ -88,6 +88,22 @@ describe('LaTeX spacing in the page view', () => {
     expect(two.blocks[2].gap).toBeLessThan(one.blocks[1].gap)
     expect(two.blocks[2].gap).toBeGreaterThan(0)
   })
+  it('a section under a chapter title: the same distance whether the chapter opens the document or a later page', () => {
+    const meta = M.docMeta({ title: '', documentclass: 'report' })
+    const L = layoutDocument(docToPM(M.document([
+      M.section(1, [M.text('Alpha')]), M.section(2, [M.text('Beta')]), P('Text.'),
+      M.section(1, [M.text('Delta')]), M.section(2, [M.text('Epsilon')]), M.section(3, [M.text('Zeta')]), P('Text.')], meta)), meta)
+    // From the chapter title's baseline to the section's: the gap, and what
+    // of the title's own line hangs under its baseline (a chapter opening
+    // the document takes its drop as line height).
+    const under = (b: (typeof L.blocks)[number]) => (typeof b.lineHeight === 'number' ? b.lineHeight : 0) * 0.2
+    const first = L.blocks[1].gap + under(L.blocks[0]), later = L.blocks[4].gap + under(L.blocks[3])
+    expect(Math.abs(first - later)).toBeLessThan(2)
+    expect(L.blocks[4].gap).toBeGreaterThan(20)
+    // A subsection under a section: closer than a section under a chapter.
+    expect(L.blocks[5].gap).toBeGreaterThan(0)
+    expect(L.blocks[5].gap).toBeLessThan(L.blocks[4].gap)
+  })
   it('figures and tables stand \\intextsep from the text (14pt at 12pt, 12pt at 10pt)', () => {
     const at = (pt: number) => { const meta = M.docMeta({ title: '', body_font_pt: pt }); return layoutDocument(docToPM(M.document([P('a')], meta)), meta).spacing }
     expect(at(12).intextPx).toBeCloseTo(14 * PT_PX, 5)

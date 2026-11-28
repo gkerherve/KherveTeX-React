@@ -772,13 +772,20 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
     if (key && runInNext) L.runInHeading = true
     // A heading straight after a heading: LaTeX leaves only the first
     // one's space below it (\@startsection adds no space above while
-    // \if@nobreak is set), not the larger of the two.
+    // \if@nobreak is set), not the larger of the two. That space is what
+    // the first leaves over a line of text (`below`, baseline to
+    // baseline), less that line, plus this heading's own line. The first
+    // heading's line may be a tall one (a chapter opening its document
+    // takes its drop as line height): what hangs under its baseline is
+    // taken off, so a section under such a chapter is not set lower.
     if (key && key.startsWith('h') && i > 0 && !L.breakBefore) {
       const pk = blocks[i - 1].isTable ? null : styleKey(blocks[i - 1].state)
       const ps = pk && pk.startsWith('h') ? look[pk] : null
       if (ps && !ps.run_in && ps.below !== null && ps.below !== undefined && !out[i - 1].runInHeading) {
         const lead = styleLead(key)
-        after.set(i, Math.max(0, ps.below - (1 - BASELINE_AT) * styleLead(pk!) - BASELINE_AT * lead) * pt)
+        const prevLine = out[i - 1].lineHeight
+        const under = (1 - BASELINE_AT) * (typeof prevLine === 'number' ? prevLine / pt : styleLead(pk!))
+        after.set(i, (ps.below - body.leading + lead - under - BASELINE_AT * lead) * pt)
       }
     }
     if (text.trim() || state !== S.PARAGRAPH) {

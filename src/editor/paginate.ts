@@ -613,6 +613,11 @@ export function computeColumnSpacers(view: EditorView, geo: PageGeometry, page: 
   // Each footnote's mark and the height of its note, set at the foot of
   // its column inside the text area, as LaTeX does.
   foot: { notes: readonly { pos: number; height: number }[] } = { notes: [] },
+  // By sheet: px to take off the spanner before it. Each sheet's text is
+  // read where it really starts; WebKit set every sheet a couple of px
+  // lower than the one before, which added up to a line or two a sheet
+  // given away at the foot, and a sheet more at the end.
+  nudge: number[] = [],
 ): { spacers: Spacer[]; measure: PageMeasure } {
   const z = zoomOf(page) || 1
   const yOf = (clientY: number) => (clientY - page.getBoundingClientRect().top) / z
@@ -732,6 +737,7 @@ export function computeColumnSpacers(view: EditorView, geo: PageGeometry, page: 
     const colW = (geo.widthPx - geo.leftPx - geo.rightPx - (geo.cols - 1) * geo.colGapPx) / geo.cols
     const colOf = (clientX: number) => Math.max(0, Math.min(geo.cols - 1,
       Math.floor(((clientX - pageLeft) / z - geo.leftPx) / (colW + geo.colGapPx))))
+    const tops: number[] = []
     const lowest = new Map<string, number>()
     const noteRoom = new Map<string, number>()
     // Text WebKit ran into a column past the last (right of the page): a
@@ -763,6 +769,7 @@ export function computeColumnSpacers(view: EditorView, geo: PageGeometry, page: 
         const i = Math.floor(y0 / H)
         const k = `${i},${colOf(b.left + 1)}`
         if (i >= 0 && y1 > (lowest.get(k) ?? -Infinity)) lowest.set(k, y1)
+        if (i >= 1 && y0 - i * H < (tops[i] ?? Infinity) && (b.left - pageLeft) / z <= textRight) tops[i] = y0 - i * H
         // In a column past the last: its whole block stands right of the
         // text. (A table or an element wider than its column only sticks
         // out of it, as in the PDF; taken for a column too many, it took a
@@ -776,15 +783,45 @@ export function computeColumnSpacers(view: EditorView, geo: PageGeometry, page: 
       const k = `${Math.floor(yOf(c.top) / H)},${colOf(c.left + 1)}`
       noteRoom.set(k, (noteRoom.get(k) ?? 0) + nt.height)
     }
+    // How far below its top margin each sheet's text really starts: read
+    // on the sheets that start with running text (a paragraph, or one
+    // going on from the sheet before), whose first line stands at the top
+    // margin, and carried over the others. WebKit set every sheet a couple
+    // of px lower than the one before; that is taken off the spanner
+    // before the sheet (nudge), and is not counted as text running past
+    // the foot (it was, and every sheet gave up a line or two for it).
+    const drift: number[] = [0]
+    {
+      const doc = view.state.doc
+      let carry = 0
+      old.filter(sp => sp.kind === 'span').forEach((sp, k) => {
+        const at = tops[k + 1]
+        let plain = sp.inline === true
+        if (!plain) {
+          const dom = view.nodeDOM(sp.pos)
+          plain = doc.nodeAt(sp.pos)?.type.name === 'paragraph' && !(dom instanceof HTMLElement && dom.dataset.break)
+        }
+        if (at !== undefined && plain && Math.abs(at - top - carry) <= 8) {
+          const step = at - top - carry
+          if (Math.abs(step) > 0.4) nudge[k + 1] = Math.max(-30, Math.min(30, (nudge[k + 1] ?? 0) + step))
+          carry = at - top
+        }
+        drift[k + 1] = carry
+      })
+    }
     // Against what the column may use, and never more than a quarter of a
     // column: the correction added up round after round and once left a
     // sheet almost empty.
     const overBy: number[] = []
     for (const [k, y] of lowest) {
       const i = Number(k.split(',')[0])
-      overBy[i] = Math.max(overBy[i] ?? 0, y - (i * H + limit + slack - (noteRoom.get(k) ?? 0)))
+      overBy[i] = Math.max(overBy[i] ?? 0, y - (drift[i] ?? drift[drift.length - 1] ?? 0) - (i * H + limit + slack - (noteRoom.get(k) ?? 0)))
     }
-    sideways.forEach((h, i) => { overBy[i] = Math.max(overBy[i] ?? 0, h) })
+    // Text in a column too many gives up a few lines a round, not all of
+    // it at once: while the breaks were still settling a whole column's
+    // text could stand there for one round, and the sheet lost a quarter
+    // of its columns for good (seen in WebKit).
+    sideways.forEach((h, i) => { overBy[i] = Math.max(overBy[i] ?? 0, Math.min(h, (limit - top) * 0.05)) })
     overBy.forEach((over, i) => {
       if (over > 1) shrink[i] = Math.min((shrink[i] ?? 0) + over, (limit - top) * 0.25)
     })
@@ -931,7 +968,7 @@ export function computeColumnSpacers(view: EditorView, geo: PageGeometry, page: 
   // and the next one's top margin (not measured: WebKit reported a
   // spanner's place wrongly and the next sheet's text began too early).
   let spacers: Spacer[] = starts.map((u, i) => ({
-    pos: u.pos, height: H - Math.max(rowEnds[i] ?? 0, limit - (shrink[i] ?? 0)) + top, kind: 'span' as const, inline: u.kind === 'inline',
+    pos: u.pos, height: H - Math.max(rowEnds[i] ?? 0, limit - (shrink[i] ?? 0)) + top - (nudge[i + 1] ?? 0), kind: 'span' as const, inline: u.kind === 'inline',
   }))
   // At one place: the filler ending a column, then the break (column or
   // sheet), then the next column's breaks and fillers, in that order.
