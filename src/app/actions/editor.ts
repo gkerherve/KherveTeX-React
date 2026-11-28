@@ -9,6 +9,7 @@ import './poster.ts'
 import './submissionCheck.ts'
 import { NodeSelection, TextSelection } from 'prosemirror-state'
 import { information } from '../../platform/MessageBox'
+import { setSpaceMarks } from '../../editor/spaceMarks.ts'
 import { redo, undo } from 'prosemirror-history'
 import * as M from '../../core/model.ts'
 import { COMPILE_END, COMPILE_START, NOT_COMPILE_END, NOT_COMPILE_START } from '../../core/compiler.ts'
@@ -512,6 +513,9 @@ const actions: Record<string, Handler> = {
   show_marks: on => {
     showMarks = typeof on === 'boolean' ? on : !showMarks
     document.querySelector('.kt-flow')?.classList.toggle('kt-show-marks', showMarks)
+    // Spaces as dots, tabs as arrows (spaceMarks.ts).
+    const ed = editor()
+    if (ed) setSpaceMarks(ed.view, showMarks)
     setCommandChecked('show_marks', showMarks)
   },
 }

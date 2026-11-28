@@ -418,6 +418,17 @@ body.kt-latex-source .kt-inline-raw-shown > .kt-raw-source {
   font-weight: 400;
   font-style: normal;
 }
+/* Spaces as middle dots and tabs as arrows (spaceMarks.ts), drawn over
+   the character so the line is set exactly as without them. */
+.kt-show-marks .kt-sp, .kt-show-marks .kt-tab { position: relative; }
+.kt-show-marks .kt-sp::after, .kt-show-marks .kt-tab::after {
+  position: absolute; left: 0; right: 0; top: 0; text-align: center; color: #6b7f99;
+  font-weight: 700; font-style: normal; text-decoration: none; pointer-events: none;
+}
+.kt-show-marks .kt-sp::after { content: '\00b7'; }
+.kt-show-marks .kt-nbsp::after { content: '\00b0'; }
+.kt-show-marks .kt-tab::after { content: '\2192'; }
+
 /* An empty line holds only the editor's placeholder line break, which
    the cursor needs to stop on the line (Up and Down skipped empty lines
    without it). A ¶ after it went onto a second line under the cursor and
