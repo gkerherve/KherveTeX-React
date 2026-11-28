@@ -916,6 +916,15 @@ export class EditorController implements ViewHost {
     return at < doc.content.size && this.view.state.selection.head >= at
   }
 
+  // Where the text first differs from the one the compiled PDF was made
+  // from (null: the same text, or no PDF yet).
+  private editedSincePdf(): number | null {
+    const was = this.anchorsDoc
+    const now = this.view.state.doc
+    if (!was || was === now) return null
+    return now.content.findDiffStart(was.content) ?? null
+  }
+
   schedulePages(delay: number, continuing = false): void {
     if (this.destroyed) return
     if (!continuing) { this.pageIter = 0; this.columnShrink = []; this.columnNudge = [] }
@@ -971,7 +980,7 @@ export class EditorController implements ViewHost {
         pdfPaged, own ? [] : this.pdfColumnStarts(),
         { notes: this.footnoteBoxes(geo).map(n => ({ pos: n.pos, height: n.height })) }, this.columnNudge)
       : computeSpacers(this.view, geo, this.flowEl, own ? [] : starts, pdfPaged, figuresFloat(this.meta), allStarts ? this.pdfPages : 0,
-        this.anchorsDoc === this.view.state.doc, pdfPaged ? this.pdfPages : 0, old)
+        this.anchorsDoc === this.view.state.doc, pdfPaged ? this.pdfPages : 0, old, this.editedSincePdf())
     if (!sameSpacers(old, spacers) && this.pageIter < (geo.cols > 1 ? 14 : 6)) {
       this.pageIter += 1
       this.view.dispatch(this.view.state.tr.setMeta(pagesKey, spacers).setMeta('addToHistory', false))

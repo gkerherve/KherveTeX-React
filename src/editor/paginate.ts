@@ -408,7 +408,13 @@ export function computeSpacers(view: EditorView, geo: PageGeometry, page: HTMLEl
   pdfTotal = 0,
   // The breaks standing now: one found a few characters from where it
   // already stands, in the same paragraph, stays (see steadied).
-  old: readonly Spacer[] = []): { spacers: Spacer[]; measure: PageMeasure } {
+  old: readonly Spacer[] = [],
+  // Where the text first differs from the compiled PDF's (null: it does
+  // not, or there is no PDF). From there on a sheet ends at the foot of
+  // the text as typed, at once: text pushed past it (Enter, a pasted
+  // paragraph) goes to the next sheet instead of running into the bottom
+  // margin until the next compile. Before it, the pages stay the PDF's.
+  editedFrom: number | null = null): { spacers: Spacer[]; measure: PageMeasure } {
   const root = view.dom as HTMLElement
   const z = zoomOf(page) || 1
   // y from the top of the first sheet.
@@ -560,6 +566,8 @@ export function computeSpacers(view: EditorView, geo: PageGeometry, page: HTMLEl
     // than TeX's) goes to the next sheet whatever the PDF does: never across
     // the gap between sheets.
     const pastEdge = drawn > (k + 1) * H - geo.bottomPx * 0.35
+    // Typed since the PDF: the sheet's own foot, not the PDF's page.
+    const typed = editedFrom !== null && u.pos >= editedFrom
     // A sheet begun that way stands for the PDF's next page: its start, when
     // it comes, starts no sheet of its own.
     if (u.forced && !first && sheetText && !(u.pdfStart && ranOn)) {
@@ -570,9 +578,9 @@ export function computeSpacers(view: EditorView, geo: PageGeometry, page: HTMLEl
       // left-hand one before it stays blank.
       if (u.odd && !pageStarts.length && (k + 1 + skip) % 2 === 1) skip += 1
       want = contentTop(k + 1 + skip) + u.gap
-    } else if (b > contentBottom(k) + 0.5 && t > contentTop(k) + 1 && !fitsSlack()
+    } else if (b > contentBottom(k) + 0.5 && t > contentTop(k) + 1 && (typed || !fitsSlack())
       // PDF paging: only near the paper's edge, not into the bottom margin.
-      && (pastEdge || (!pdfPages
+      && (pastEdge || typed || (!pdfPages
       // A sheet more than the PDF has before its next page start: no.
       && (!bounded || k + 1 < nextPage[i] - 1)))
       && !beforeBreak[i]) {
