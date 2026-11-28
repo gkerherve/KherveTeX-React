@@ -5,7 +5,7 @@ import { isExamCover, isQuestionsBlock, parseExamCover, parseQuestions } from '.
 import { examCoverLatex, examQuestionsLatex } from '../src/core/serializer.ts'
 import { examPaper } from '../src/core/exampleDocs/teaching.ts'
 
-const raws = examPaper().children.map(b => (b.type === 'RawLatex' ? b.text : ''))
+const raws = examPaper().children.flatMap(b => (b.type === 'RawLatex' ? [b.text] : []))
 const cover = raws[0]
 const questions = raws[1]
 

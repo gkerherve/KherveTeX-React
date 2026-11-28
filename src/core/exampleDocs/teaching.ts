@@ -1273,7 +1273,8 @@ export function researchProposal(): KDocument {
 
 // A short test in the exam class: questions with points, parts, a
 // points table and the solutions, which print when the class option
-// `answers` is set.
+// `answers` is set. Its title is a Title line, so the page shows it and it
+// is edited there (the settings' title alone printed in the PDF only).
 export function examPaper(): KDocument {
   const meta = _meta({
     title: 'Physics 101 — Midterm Test',
@@ -1293,6 +1294,7 @@ export function examPaper(): KDocument {
   return Document({
     meta,
     children: [
+      Title({ children: [Text({ text: 'Physics 101 — Midterm Test' })] }),
       RawLatex({
         text: '\\begin{center}\\fbox{\\fbox{\\parbox{0.85\\textwidth}{' +
         '\\centering Answer every question. Show your working: most of ' +

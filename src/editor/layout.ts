@@ -664,8 +664,9 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
       const top = hasChapters ? 0 : 1
       for (let k = top; k < counters.length; k++) counters[k] = 0
     }
-    // A table of contents right under the title keeps the room for the date.
-    if (state === S.RAW && i === afterDate && look.date && !out[dateLine]?.spans && tocBlock(text)) L.top = look.date.gap * pt
+    // A LaTeX block right under the title (a table of contents, an exam's
+    // cover) keeps the room for the date the title prints over it.
+    if (state === S.RAW && i === afterDate && look.date && !out[dateLine]?.spans) L.top = Math.max(L.top, look.date.gap * pt)
     L.breakBefore = startsSheet
     // Later rules (a break before it, a chapter) make it a break of the text.
     L.pdfBreak = pdfOnly && !textBreak
