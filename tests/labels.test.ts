@@ -13,7 +13,7 @@ describe('document labels', () => {
       rawLatex('\\begin{figure*}\\caption{Wide}\\label{fig:wide}\\end{figure*}'),
     ])
     expect(documentLabels(doc).map(l => [l.label, l.kind, l.number])).toEqual([
-      ['fig:xrd', 'figure', '1'], ['tab:sizes', 'table', '1'], ['eq:e', 'equation', '1'], ['fig:wide', 'figure', ''],
+      ['fig:xrd', 'figure', '1'], ['tab:sizes', 'table', '1'], ['eq:e', 'equation', '1'], ['fig:wide', 'figure', '2'],
     ])
   })
 
