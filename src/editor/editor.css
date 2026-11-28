@@ -418,14 +418,25 @@ body.kt-latex-source .kt-inline-raw-shown > .kt-raw-source {
   font-weight: 400;
   font-style: normal;
 }
-/* An empty line holds only the editor's placeholder line break; with the ¶
-   after it, the ¶ went onto a second line under the caret (and the empty
-   line stood twice as tall). The ¶ alone keeps the line, the caret
-   standing just before it, as in Word. */
-.kt-show-marks > p > br.ProseMirror-trailingBreak:only-child,
-.kt-show-marks > h2 > br.ProseMirror-trailingBreak:only-child,
-.kt-show-marks li > br.ProseMirror-trailingBreak:only-child,
-.kt-show-marks > div > br.ProseMirror-trailingBreak:only-child { display: none; }
+/* An empty line holds only the editor's placeholder line break, which
+   the cursor needs to stop on the line (Up and Down skipped empty lines
+   without it). A ¶ after it went onto a second line under the cursor and
+   made the line twice as tall, so on an empty line the ¶ is drawn at the
+   line's start, taking no room: the cursor stands just before it, as in
+   Word. */
+.kt-show-marks > p:not(.kt-numbered):has(> br.ProseMirror-trailingBreak:only-child)::after,
+.kt-show-marks > h2:not(.kt-numbered):has(> br.ProseMirror-trailingBreak:only-child)::after,
+.kt-show-marks li:not(.kt-numbered):has(> br.ProseMirror-trailingBreak:only-child)::after,
+.kt-show-marks > div:not(.kt-numbered):has(> br.ProseMirror-trailingBreak:only-child)::after { content: none; }
+.kt-show-marks > p:not(.kt-numbered):has(> br.ProseMirror-trailingBreak:only-child)::before,
+.kt-show-marks > h2:not(.kt-numbered):has(> br.ProseMirror-trailingBreak:only-child)::before,
+.kt-show-marks li:not(.kt-numbered):has(> br.ProseMirror-trailingBreak:only-child)::before,
+.kt-show-marks > div:is(.kt-title, .kt-author, .kt-abstract, .kt-keywords, .kt-theorem, .kt-affiliation, .kt-box, .kt-correspondence):not(.kt-numbered):has(> br.ProseMirror-trailingBreak:only-child)::before {
+  content: '¶'; position: absolute; color: #8a8a8a; font-weight: 400; font-style: normal; pointer-events: none;
+}
+/* The cursor on an empty line stands at the margin (the browser leaves the
+   indent out there): the ¶ with it. */
+.kt-show-marks > p:not(.kt-numbered):has(> br.ProseMirror-trailingBreak:only-child) { text-indent: 0 !important; }
 
 /* Two or three columns (column_count, or a class's own). Each sheet's
    share of the flow is one row of CSS columns; the rows are cut by
