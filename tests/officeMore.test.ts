@@ -1,7 +1,7 @@
 // The Office elements added in v616 on (core/office.ts): what they work out
 // and that each writes its LaTeX.
 import { describe, expect, it } from 'vitest'
-import { OFFICE_DEFAULTS, expensesTotal, markOf, officeLatex, officePackages, officeRender, orgLayout, timesheetTotals, type OfficeKind } from '../src/core/office.ts'
+import { LABEL_SHEETS, OFFICE_DEFAULTS, cardPages, expensesTotal, labelPages, markOf, officeLatex, officePackages, officeRender, orgLayout, timesheetTotals, type OfficeKind } from '../src/core/office.ts'
 
 const NEW: OfficeKind[] = ['quote', 'expenses', 'timesheet']
 
@@ -57,5 +57,30 @@ describe('Business: org chart, SWOT, comparison table', () => {
     expect(tex).toContain('\\checkmark')
     expect(tex).not.toContain('\\ding')
     expect(officePackages(new Set(['compare']))).toContain('amssymb')
+  })
+})
+
+describe('Mail: labels, envelope, cards', () => {
+  it('labels go a label an address, more sheets for more addresses', () => {
+    expect(labelPages(OFFICE_DEFAULTS.labels)).toHaveLength(1)
+    expect(labelPages(OFFICE_DEFAULTS.labels)[0]).toHaveLength(3)
+    const many = Array.from({ length: 30 }, (_, i) => `Person ${i}\nStreet`).join('\n\n')
+    expect(labelPages({ ...OFFICE_DEFAULTS.labels, addresses: many }).map(p => p.length)).toEqual([21, 9])
+    // Fill: the first address on every label of the sheet.
+    const fill = labelPages({ ...OFFICE_DEFAULTS.labels, fill: true, sheet: 'L7163' })
+    expect(fill[0]).toHaveLength(LABEL_SHEETS.L7163.cols * LABEL_SHEETS.L7163.rows)
+  })
+  it('cards fill a sheet of ten, each person in turn', () => {
+    const p = cardPages(OFFICE_DEFAULTS.cards)
+    expect(p[0]).toHaveLength(10)
+    expect(p[0].filter(r => r[0] === 'Jane Smith')).toHaveLength(5)
+    expect(cardPages({ ...OFFICE_DEFAULTS.cards, fill: false })[0]).toHaveLength(2)
+  })
+  it('each is a page of its own at its own paper size, the size restored after', () => {
+    const env = officeLatex('envelope', OFFICE_DEFAULTS.envelope)
+    expect(env).toContain('\\global\\pdfpagewidth=220mm')
+    expect(env).toContain('\\global\\pdfpagewidth=\\ktPW')
+    for (const k of ['labels', 'cards'] as const) expect(officeLatex(k, OFFICE_DEFAULTS[k])).toContain('remember picture,overlay')
+    expect(officePackages(new Set(['labels']))).toContain('tikz')
   })
 })

@@ -1,7 +1,7 @@
 // The optional Admin & Office, Accountants and Architect tabs
 // (core/office.ts): insert commands, the Edit… window of each element and
 // its tab's options.
-import { OFFICE_KINDS, type OfficeKind } from '../../core/office.ts'
+import { ENVELOPES, LABEL_SHEETS, OFFICE_KINDS, type OfficeKind } from '../../core/office.ts'
 import { LITHOLOGIES, PFD_TYPES } from '../../core/fieldsci.ts'
 import type { WidgetKind } from '../../core/widgets.ts'
 import * as C from '../../editor/commands.ts'
@@ -178,6 +178,34 @@ const SPECS: Record<OfficeKind, Spec> = {
     fields: d => [f('title', 'Title', d.title), f('options', 'Options compared (column names, separated by commas, up to 5)', d.options)],
     grids: d => [{ label: 'Features - type yes or no for a tick or a cross, or any text', cols: [{ name: 'Feature', width: 16 }, ...[1, 2, 3, 4, 5].map(i => ({ name: `Option ${i}`, width: 8 }))], rows: d.rows }],
     apply: (d, v, g) => { d.title = v.title; d.options = v.options; d.rows = g[0] },
+  },
+  labels: {
+    title: 'Address labels',
+    fields: d => [f('sheet', 'Label sheet (A4)', LABEL_SHEETS[d.sheet]?.name ?? LABEL_SHEETS.L7160.name, { type: 'select', options: Object.values(LABEL_SHEETS).map(x => x.name) }),
+      f('addresses', 'Addresses: one line each, a blank line between two addresses', d.addresses, { type: 'textarea' }),
+      f('fill', 'Fill the sheet with the first address (return-address labels)', d.fill, { type: 'check' }),
+      f('outline', 'Show the label edges (to check the layout; leave off to print on labels)', d.outline, { type: 'check' })],
+    grids: () => [],
+    apply: (d, v) => {
+      d.sheet = Object.keys(LABEL_SHEETS).find(k => LABEL_SHEETS[k].name === v.sheet) ?? 'L7160'
+      d.addresses = v.addresses; d.fill = v.fill === 'true'; d.outline = v.outline === 'true'
+    },
+  },
+  envelope: {
+    title: 'Envelope',
+    fields: d => [f('size', 'Envelope', ENVELOPES[d.size]?.name ?? ENVELOPES.DL.name, { type: 'select', options: Object.values(ENVELOPES).map(x => x.name) }),
+      f('to', 'To', d.to, { type: 'textarea' }), f('from', 'Return address (empty: none)', d.from, { type: 'textarea' })],
+    grids: () => [],
+    apply: (d, v) => { d.size = Object.keys(ENVELOPES).find(k => ENVELOPES[k].name === v.size) ?? 'DL'; d.to = v.to; d.from = v.from },
+  },
+  cards: {
+    title: 'Business cards & badges',
+    fields: d => [f('style', 'Print', d.style === 'badge' ? 'Name badges' : 'Business cards', { type: 'select', options: ['Business cards', 'Name badges'] }),
+      f('org', 'Organisation', d.org), f('address', 'Address and website (cards)', d.address),
+      f('fill', 'Fill the sheet: each card repeated (ten to an A4 sheet)', d.fill, { type: 'check' }),
+      f('outline', 'Cut lines around each card', d.outline, { type: 'check' })],
+    grids: d => [{ label: 'People - a card or badge each', cols: [{ name: 'Name', width: 14 }, { name: 'Role', width: 14 }, { name: 'Phone', width: 10 }, { name: 'Email', width: 16 }], rows: d.rows }],
+    apply: (d, v, g) => { d.style = v.style === 'Name badges' ? 'badge' : 'card'; d.org = v.org; d.address = v.address; d.fill = v.fill === 'true'; d.outline = v.outline === 'true'; d.rows = g[0] },
   },
   budget: {
     title: 'Budget vs actual', fields: d => [f('title', 'Title', d.title), f('currency', 'Currency sign', d.currency)],

@@ -35,6 +35,9 @@ const ABOUT: [OfficeKind, string, string, string][] = [
   ['orgchart', 'Who reports to whom, as boxes joined by lines', 'An organisation chart: each person with their role, their team spread out under them and joined by lines. In Edit… list the people and who each reports to; the chart lays itself out.', 'A TikZ drawing.'],
   ['swot', 'Strengths, weaknesses, opportunities, threats: four coloured boxes', 'A SWOT analysis - or any 2 × 2 grid (rename its four boxes): each box a coloured title and its items, one a line.', 'A TikZ drawing.'],
   ['compare', 'Options side by side with ticks and crosses', 'A comparison table: the options as columns (plans, products, suppliers), the features as rows; yes and no become a green tick and a red cross, anything else is shown as typed.', 'A booktabs table; amssymb\'s \\checkmark for the ticks.'],
+  ['labels', 'A sheet of address labels (Avery L7160 and others)', 'Address labels printed on a whole A4 sheet of labels, each address on its own label, laid out for the sheet you choose (Avery L7160, L7163, L7165, L7173, L7651); more addresses go on more sheets. Tick Fill the sheet for return-address labels. The sheet is a page of its own in the PDF: print it on the labels at actual size (100%).', 'A page of its own, each label placed with TikZ.'],
+  ['envelope', 'An addressed envelope, printed at the envelope\'s size', 'An envelope (DL, C5, C6 or US #10): the address where the window or the post office expects it and, if you want, your return address at the top left. It is a page of its own at the envelope\'s size in the PDF: feed the envelope into the printer and print that page.', 'A page of its own at the envelope size.'],
+  ['cards', 'Business cards or name badges, ten to an A4 sheet', 'Business cards (85 × 55 mm, ten to an A4 sheet) with name, role, phone, email, organisation and address, or name badges with the name large. One card a person, or tick Fill the sheet to repeat each card; cut lines show where to cut.', 'A page of its own, each card placed with TikZ.'],
   ['floorplan', 'A floor plan from rooms in metres, with doors and windows', 'A floor plan drawn from its rooms (name, position, width and depth in metres): thick walls, door swings, windows, the room names and areas, and the overall dimensions. Fitted to the page width.', 'A TikZ drawing.'],
   ['titleblock', 'The drawing\'s title block: project, number, scale, revision', 'An architect\'s title block: the practice, project, client, drawing title, drawing number, scale, date, drawn and checked by, and the revision.', 'A TikZ drawing.'],
   ['scalebar', 'A scale bar true to 1:50, 1:100... and a north arrow', 'A scale bar drawn true to the scale (1:50, 1:100, 1:200...) in metres, and a north arrow that can be turned.', 'A TikZ drawing.'],
@@ -74,6 +77,10 @@ export const OFFICE_COMMANDS: Command[] = [
     tooltip: 'Financial statement, invoice, quote, budget, expense claim, timesheet, loan schedule, KPI cards and waterfall chart',
     menu: (['fintable', 'invoice', 'quote', 'budget', 'expenses', 'timesheet', 'loan', 'kpi', 'waterfall'] as OfficeKind[])
       .map(k => ({ text: OFFICE_NAMES[k], command: `of_${k}`, icon: 'office', iconArg: k })) },
+  // Office ▸ Mail: labels, envelopes, cards (and the mail merge).
+  { id: 'of_mail', text: 'Mail', icon: 'office', iconArg: 'envelope', popup: 'instant',
+    tooltip: 'Address labels, envelopes, business cards and name badges',
+    menu: (['labels', 'envelope', 'cards'] as OfficeKind[]).map(k => ({ text: OFFICE_NAMES[k], command: `of_${k}`, icon: 'office', iconArg: k })) },
   // Office ▸ Business: the organisation and decisions.
   { id: 'of_business', text: 'Business', icon: 'office', iconArg: 'orgchart', popup: 'instant',
     tooltip: 'Org chart, SWOT matrix and comparison table',
@@ -91,6 +98,7 @@ export const OFFICE_COMMANDS: Command[] = [
 export const OFFICE_TIPS: Record<string, Tip> = {
   ...Object.fromEntries(ABOUT.map(([k, , what, latex]) => [`act_of_${k}`, T(OFFICE_NAMES[k], what + ELEMENT, latex)])),
   act_of_finance: T('Finance', 'The money elements in one menu: financial statement, invoice, quote or estimate, budget against actual, expense claim, timesheet, loan schedule, KPI cards and waterfall chart. Each adds itself up.'),
+  act_of_mail: T('Mail', 'Address labels on a sheet of labels, an addressed envelope at its own size, and business cards or name badges ten to a sheet.'),
   act_of_business: T('Business', 'An org chart (who reports to whom), a SWOT matrix (or any 2 × 2 grid) and a comparison table with ticks and crosses.'),
   act_of_brackets: T('Negatives in brackets', 'Shows negative figures as (1,234) as accountants do, instead of -1,234.'),
   act_of_sigdate: T('Date lines', 'A dated line under each signature.'),
@@ -112,7 +120,7 @@ export const ADMIN_TAB: RibbonTab = { name: 'Office', groups: [
   g('Letters', ['letterhead', 'signature', 'stamp']), g('Meetings', ['agenda', 'actions', 'calendar']), g('Forms', ['formfields', 'certificate']),
   { label: 'Plan', large: ['ins_timeline', 'ins_progress', 'ins_steps'] },
   { label: 'Safety & Lab', large: ['sci_notebook'], rows: [['sci_risk'], ['sci_signs']], text: true },
-  { label: 'Finance', large: ['of_finance', 'of_business'] },
+  { label: 'Finance', large: ['of_finance', 'of_business', 'of_mail'] },
 ] }
 // Science's Fields group: chemical engineering, architecture and earth
 // science, each a drop-down, to keep the tab short.

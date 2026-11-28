@@ -18,6 +18,8 @@ export const OFFICE_KINDS = [
   'fintable', 'invoice', 'budget', 'loan', 'kpi', 'waterfall', 'quote', 'expenses', 'timesheet',
   // Business
   'orgchart', 'swot', 'compare',
+  // Mail
+  'labels', 'envelope', 'cards',
   // Architect
   'floorplan', 'titleblock', 'scalebar', 'rooms', 'revisions',
   // Chemical Engineering, Earth Science (fieldsci.ts)
@@ -31,6 +33,7 @@ export const OFFICE_NAMES: Record<OfficeKind, string> = {
   fintable: 'Financial Statement', invoice: 'Invoice', budget: 'Budget vs Actual', loan: 'Loan Schedule',
   kpi: 'KPI Cards', waterfall: 'Waterfall Chart', quote: 'Quote / Estimate', expenses: 'Expense Claim', timesheet: 'Timesheet',
   orgchart: 'Org Chart', swot: 'SWOT Matrix', compare: 'Comparison Table',
+  labels: 'Address Labels', envelope: 'Envelope', cards: 'Business Cards & Badges',
   floorplan: 'Floor Plan', titleblock: 'Title Block', scalebar: 'Scale & North', rooms: 'Room Schedule', revisions: 'Revisions',
   ...FIELD_NAMES,
 }
@@ -66,6 +69,9 @@ export interface TimesheetData { name: string; period: string; rate: string; cur
 export interface OrgChartData { rows: string[][]; color: string }                                       // [name, role, reports to]
 export interface SwotData { titles: string[]; items: string[]; color: string }                         // four quadrants: title, one item a line
 export interface CompareData { title: string; options: string; rows: string[][]; color: string }       // options: column names; [feature, value per option]
+export interface LabelsData { sheet: string; addresses: string; fill: boolean; outline: boolean; color: string } // addresses: a blank line between two
+export interface EnvelopeData { size: string; from: string; to: string; color: string }
+export interface CardsData { style: 'card' | 'badge'; org: string; address: string; fill: boolean; outline: boolean; rows: string[][]; color: string } // [name, role, phone, email]
 export interface RoomsData { rows: string[][]; color: string }                                         // [room, width, depth, floor, notes]
 export interface RevisionsData { rows: string[][]; color: string }                                     // [rev, date, description, by]
 
@@ -75,6 +81,7 @@ export interface OfficeData extends FieldData {
   fintable: FinTableData; invoice: InvoiceData; budget: BudgetData; loan: LoanData; kpi: KpiData; waterfall: WaterfallData
   quote: QuoteData; expenses: ExpensesData; timesheet: TimesheetData
   orgchart: OrgChartData; swot: SwotData; compare: CompareData
+  labels: LabelsData; envelope: EnvelopeData; cards: CardsData
   floorplan: FloorPlanData; titleblock: TitleBlockData; scalebar: ScaleBarData; rooms: RoomsData; revisions: RevisionsData
 }
 
@@ -131,6 +138,11 @@ export const OFFICE_DEFAULTS: OfficeData = {
   compare: { title: 'Plans compared', options: 'Basic, Standard, Premium', color: '1F6FB5', rows: [
     ['Price per month', '£9', '£19', '£39'], ['Users', '1', '5', 'Unlimited'], ['Cloud storage', '10 GB', '100 GB', '1 TB'],
     ['Email support', 'yes', 'yes', 'yes'], ['Phone support', 'no', 'yes', 'yes'], ['Custom domain', 'no', 'no', 'yes']] },
+  labels: { sheet: 'L7160', fill: false, outline: true, color: '333333', addresses:
+    'Harbourside Developments\n3 Quay Road\nBristol BS1 5TT\n\nDr Ana Costa\n14 Elm Grove\nBath BA1 2PQ\n\nMr Leo Brandt\nFlat 2, 9 Park Row\nLeeds LS1 5HD' },
+  envelope: { size: 'DL', color: '333333', from: 'Northbridge Consulting Ltd\n12 Harbour Street\nBristol BS1 4QA', to: 'Harbourside Developments\n3 Quay Road\nBristol BS1 5TT' },
+  cards: { style: 'card', org: 'Northbridge Consulting Ltd', address: '12 Harbour Street, Bristol BS1 4QA · northbridge.example', fill: true, outline: true, color: '1F6FB5', rows: [
+    ['Jane Smith', 'Managing Director', '0117 496 0123', 'jane@northbridge.example'], ['Omar Haddad', 'Finance Director', '0117 496 0124', 'omar@northbridge.example']] },
   floorplan: { dims: true, areas: true, color: '333333',
     rooms: [['Living room', '0', '0', '5', '4'], ['Kitchen', '5', '0', '3.5', '4'], ['Bedroom', '0', '4', '4', '3.2'], ['Bathroom', '4', '4', '2', '3.2'], ['Hall', '6', '4', '2.5', '3.2']],
     openings: [['Door', '6.5', '0', '0.9', 'h'], ['Window', '1.5', '0', '1.8', 'h'], ['Window', '8.5', '1', '1.4', 'v'], ['Door', '6', '4.8', '0.8', 'v'], ['Door', '4.5', '4', '0.8', 'h'], ['Window', '1', '7.2', '1.6', 'h']] },
@@ -921,6 +933,157 @@ function compareTable(d: CompareData): TableSpec {
   }
 }
 
+// ------------------------------------------------------------ mail
+
+// Sheets of labels (A4, Avery's layouts, mm): columns, rows, label size,
+// the top-left label's corner and the pitch to the next one.
+export const LABEL_SHEETS: Record<string, { name: string; cols: number; rows: number; w: number; h: number; left: number; top: number; dx: number; dy: number }> = {
+  L7160: { name: 'L7160: 21 a sheet (3 × 7), 63.5 × 38.1 mm', cols: 3, rows: 7, w: 63.5, h: 38.1, left: 7.2, top: 15.1, dx: 66.0, dy: 38.1 },
+  L7163: { name: 'L7163: 14 a sheet (2 × 7), 99.1 × 38.1 mm', cols: 2, rows: 7, w: 99.1, h: 38.1, left: 4.65, top: 15.1, dx: 101.6, dy: 38.1 },
+  L7165: { name: 'L7165: 8 a sheet (2 × 4), 99.1 × 67.7 mm', cols: 2, rows: 4, w: 99.1, h: 67.7, left: 4.65, top: 13.1, dx: 101.6, dy: 67.7 },
+  L7173: { name: 'L7173: 10 a sheet (2 × 5), 99.1 × 57 mm', cols: 2, rows: 5, w: 99.1, h: 57, left: 4.65, top: 6, dx: 101.6, dy: 57 },
+  L7651: { name: 'L7651: 65 a sheet (5 × 13), 38.1 × 21.2 mm', cols: 5, rows: 13, w: 38.1, h: 21.2, left: 4.75, top: 10.7, dx: 40.6, dy: 21.2 },
+}
+// Envelopes (mm): size, and where the address goes from the top left.
+export const ENVELOPES: Record<string, { name: string; w: number; h: number; x: number; y: number }> = {
+  DL: { name: 'DL, 220 × 110 mm', w: 220, h: 110, x: 100, y: 50 },
+  C5: { name: 'C5, 229 × 162 mm (A5 flat)', w: 229, h: 162, x: 110, y: 80 },
+  C6: { name: 'C6, 162 × 114 mm (A4 folded twice)', w: 162, h: 114, x: 70, y: 55 },
+  US10: { name: 'US #10, 241 × 105 mm', w: 241.3, h: 104.8, x: 110, y: 45 },
+}
+const CARD = { cols: 2, rows: 5, w: 85, h: 55, left: 20, top: 11, dx: 85, dy: 55 }
+const A4: [number, number] = [210, 297]
+
+const mm = (n: number) => `${Math.round(n * 100) / 100}mm`
+// A block of text set at (x, y) mm from the page's top left.
+const at = (x: number, y: number, w: number, body: string, opts = '') =>
+  `\\node[anchor=north west,align=left,inner sep=0pt,text width=${mm(w)}${opts}] at ([xshift=${mm(x)},yshift=-${mm(y)}]current page.north west) {\\hyphenpenalty=10000 ${body}};`
+
+// Pages of their own at a paper size of their own: an overlay on each
+// (TikZ's current page), the document's own size back after them.
+function ownPages(wmm: number, hmm: number, pages: string[][]): string {
+  const out = ['\\clearpage', '\\begingroup',
+    '\\edef\\ktPW{\\the\\pdfpagewidth}\\edef\\ktPH{\\the\\pdfpageheight}\\edef\\ktW{\\the\\paperwidth}\\edef\\ktH{\\the\\paperheight}',
+    `\\global\\pdfpagewidth=${mm(wmm)}\\global\\pdfpageheight=${mm(hmm)}\\global\\paperwidth=${mm(wmm)}\\global\\paperheight=${mm(hmm)}`]
+  pages.forEach((nodes, i) => {
+    if (i) out.push('\\clearpage')
+    out.push('\\thispagestyle{empty}\\noindent\\begin{tikzpicture}[remember picture,overlay]', ...nodes, '\\end{tikzpicture}\\null')
+  })
+  out.push('\\clearpage', '\\global\\pdfpagewidth=\\ktPW\\global\\pdfpageheight=\\ktPH\\global\\paperwidth=\\ktW\\global\\paperheight=\\ktH', '\\endgroup')
+  return out.join('\n')
+}
+
+const texLines = (ls: string[]) => ls.map(tex).join('\\\\')
+const blocks = (s: string) => s.split(/\n\s*\n/).map(b => lines(b)).filter(b => b.length)
+
+// The labels, a sheet a page: each address in turn (or the first one on
+// every label), more sheets when there are more addresses.
+export function labelPages(d: LabelsData): string[][][] {
+  const S = LABEL_SHEETS[d.sheet] ?? LABEL_SHEETS.L7160
+  const per = S.cols * S.rows
+  let all = blocks(d.addresses)
+  if (d.fill && all.length) all = Array.from({ length: per }, () => all[0])
+  const pages: string[][][] = []
+  for (let i = 0; i < Math.max(1, all.length); i += per) pages.push(all.slice(i, i + per))
+  return pages
+}
+
+function labelsLatex(d: LabelsData): string {
+  const S = LABEL_SHEETS[d.sheet] ?? LABEL_SHEETS.L7160
+  const pad = Math.min(5, S.h * 0.12), font = S.h < 30 ? '\\scriptsize' : '\\small'
+  return ownPages(A4[0], A4[1], labelPages(d).map(sheet => sheet.flatMap((addr, i) => {
+    const c = i % S.cols, r = Math.floor(i / S.cols), x = S.left + c * S.dx, y = S.top + r * S.dy
+    const box = d.outline ? [`\\draw[gray!40,line width=0.3pt,rounded corners=1.5mm] ([xshift=${mm(x)},yshift=-${mm(y)}]current page.north west) rectangle ++(${mm(S.w)},-${mm(S.h)});`] : []
+    return [...box, at(x + pad, y + pad, S.w - 2 * pad, texLines(addr), `,font=${font}`)]
+  })))
+}
+
+function labelsDrawing(d: LabelsData): Drawing {
+  const S = LABEL_SHEETS[d.sheet] ?? LABEL_SHEETS.L7160
+  const sheets = labelPages(d), W = A4[0] / 10, H = A4[1] / 10
+  const shapes: Shape[] = [{ t: 'rect', x: 0, y: 0, w: W, h: H, fill: 'FFFFFF', stroke: 'BBBBBB', lw: 0.5 }]
+  const size = S.h < 30 ? 5.5 : 7.5
+  for (let i = 0; i < S.cols * S.rows; i++) {
+    const c = i % S.cols, r = Math.floor(i / S.cols), x = (S.left + c * S.dx) / 10, top = H - (S.top + r * S.dy) / 10
+    shapes.push({ t: 'rect', x, y: top - S.h / 10, w: S.w / 10, h: S.h / 10, stroke: 'C8C8C8', lw: 0.4, r: 0.15 })
+    const addr = sheets[0][i]
+    if (addr) addr.slice(0, 5).forEach((l, k) => shapes.push(text(x + 0.35, top - 0.45 - k * (size / 20), clip(l, Math.floor(S.w / 2.2)), { anchor: 'west', size, color: INK })))
+  }
+  if (sheets.length > 1) shapes.push(text(W / 2, -0.5, `${sheets.length} sheets`, { size: 8, color: GREY }))
+  return { w: W, h: H, shapes }
+}
+
+function envelopeLatex(d: EnvelopeData): string {
+  const E = ENVELOPES[d.size] ?? ENVELOPES.DL
+  const from = lines(d.from), to = lines(d.to)
+  return ownPages(E.w, E.h, [[
+    ...(from.length ? [at(12, 10, 80, texLines(from), ',font=\\footnotesize')] : []),
+    at(E.x, E.y, E.w - E.x - 12, texLines(to)),
+  ]])
+}
+
+function envelopeDrawing(d: EnvelopeData): Drawing {
+  const E = ENVELOPES[d.size] ?? ENVELOPES.DL
+  const W = E.w / 10, H = E.h / 10
+  const shapes: Shape[] = [{ t: 'rect', x: 0, y: 0, w: W, h: H, fill: 'FFFFFF', stroke: '999999', lw: 0.6 },
+    { t: 'line', pts: [[0, H], [W / 2, H * 0.55], [W, H]], stroke: 'DDDDDD', lw: 0.5 }]
+  lines(d.from).forEach((l, k) => shapes.push(text(1.2, H - 1.2 - k * 0.42, l, { anchor: 'west', size: 7.5, color: GREY })))
+  lines(d.to).forEach((l, k) => shapes.push(text(E.x / 10, H - E.y / 10 - 0.2 - k * 0.55, l, { anchor: 'west', size: 10, color: INK })))
+  return { w: W, h: H, shapes }
+}
+
+// Business cards (85 x 55 mm, ten to an A4 sheet) or name badges: one a
+// person, or each person's repeated to fill the sheet.
+export function cardPages(d: CardsData): string[][][] {
+  const per = CARD.cols * CARD.rows
+  let all = d.rows.filter(r => (r[0] ?? '').trim())
+  // Filling the sheet: each person's card repeated in turn.
+  if (d.fill && all.length && all.length < per) { const each = Math.floor(per / all.length); all = all.flatMap(r => Array.from({ length: each }, () => r)) }
+  const pages: string[][][] = []
+  for (let i = 0; i < Math.max(1, all.length); i += per) pages.push(all.slice(i, i + per))
+  return pages
+}
+
+function cardsLatex(d: CardsData): string {
+  const C = hex(d.color)
+  return ownPages(A4[0], A4[1], cardPages(d).map(sheet => sheet.flatMap((r, i) => {
+    const c = i % CARD.cols, row = Math.floor(i / CARD.cols), x = CARD.left + c * CARD.dx, y = CARD.top + row * CARD.dy
+    const corner = `([xshift=${mm(x)},yshift=-${mm(y)}]current page.north west)`
+    const out = d.outline ? [`\\draw[gray!35,line width=0.3pt] ${corner} rectangle ++(${mm(CARD.w)},-${mm(CARD.h)});`] : []
+    out.push(`\\fill[kOc] ${corner} rectangle ++(${mm(CARD.w)},-2mm);`)
+    if (d.style === 'badge') {
+      out.push(at(x + 6, y + 14, CARD.w - 12, `\\centering{\\LARGE\\bfseries ${tex(r[0] ?? '')}}\\\\[2mm]{\\large ${tex(r[1] ?? '')}}\\\\[4mm]{\\small\\color{kOc}${tex(d.org)}}`))
+    } else {
+      out.push(at(x + 6, y + 8, CARD.w - 12, `{\\large\\bfseries ${tex(r[0] ?? '')}}\\\\{\\small ${tex(r[1] ?? '')}}`),
+        at(x + 6, y + 27, CARD.w - 12, `{\\small\\bfseries\\color{kOc}${tex(d.org)}}\\\\{\\footnotesize ${texLines([r[2] ?? '', r[3] ?? ''].filter(Boolean))}}\\\\{\\scriptsize\\color{gray}${tex(d.address)}}`))
+    }
+    return out
+  }))).replace('\\begingroup', `\\begingroup\\definecolor{kOc}{HTML}{${C}}`)
+}
+
+function cardsDrawing(d: CardsData): Drawing {
+  const C = hex(d.color), W = A4[0] / 10, H = A4[1] / 10
+  const sheet = cardPages(d)[0]
+  const shapes: Shape[] = [{ t: 'rect', x: 0, y: 0, w: W, h: H, fill: 'FFFFFF', stroke: 'BBBBBB', lw: 0.5 }]
+  for (let i = 0; i < CARD.cols * CARD.rows; i++) {
+    const c = i % CARD.cols, row = Math.floor(i / CARD.cols), x = (CARD.left + c * CARD.dx) / 10, top = H - (CARD.top + row * CARD.dy) / 10
+    shapes.push({ t: 'rect', x, y: top - CARD.h / 10, w: CARD.w / 10, h: CARD.h / 10, stroke: 'D0D0D0', lw: 0.4 },
+      { t: 'rect', x, y: top - 0.2, w: CARD.w / 10, h: 0.2, fill: C })
+    const r = sheet[i]
+    if (!r) continue
+    if (d.style === 'badge') {
+      shapes.push(text(x + CARD.w / 20, top - 2.0, r[0] ?? '', { size: 13, bold: true, color: INK }), text(x + CARD.w / 20, top - 2.9, r[1] ?? '', { size: 9, color: INK }),
+        text(x + CARD.w / 20, top - 3.9, d.org, { size: 8, color: C }))
+    } else {
+      shapes.push(text(x + 0.6, top - 1.1, r[0] ?? '', { anchor: 'west', size: 10, bold: true, color: INK }), text(x + 0.6, top - 1.6, r[1] ?? '', { anchor: 'west', size: 8, color: INK }),
+        text(x + 0.6, top - 3.0, d.org, { anchor: 'west', size: 8, bold: true, color: C }),
+        text(x + 0.6, top - 3.45, [r[2], r[3]].filter(Boolean).join('  ·  '), { anchor: 'west', size: 6.5, color: INK }),
+        text(x + 0.6, top - 3.95, clip(d.address, 60), { anchor: 'west', size: 5.5, color: GREY }))
+    }
+  }
+  return { w: W, h: H, shapes }
+}
+
 // ------------------------------------------------------------ dispatcher
 
 export interface OfficeOut { table?: TableSpec; drawing?: Drawing; latex?: string }
@@ -937,6 +1100,9 @@ export function officeRender(kind: OfficeKind, data: unknown): OfficeOut {
     case 'orgchart': return { drawing: orgChartDrawing(d) }
     case 'swot': return { drawing: swotDrawing(d) }
     case 'compare': return { table: compareTable(d) }
+    case 'labels': return { drawing: labelsDrawing(d), latex: labelsLatex(d) }
+    case 'envelope': return { drawing: envelopeDrawing(d), latex: envelopeLatex(d) }
+    case 'cards': return { drawing: cardsDrawing(d), latex: cardsLatex(d) }
     case 'budget': return { table: budgetTable(d) }
     case 'loan': return { table: loanTable(d) }
     case 'agenda': return { table: agendaTable(d) }
@@ -977,7 +1143,7 @@ export function officePackages(kinds: Set<string>): string[] {
   if (!used.length) return pk
   pk.push('xcolor')
   if (used.some(k => officeRender(k, OFFICE_DEFAULTS[k]).table)) pk.push('booktabs', 'array', 'colortbl')
-  if (used.some(k => { const o = officeRender(k, OFFICE_DEFAULTS[k]); return o.drawing && !o.latex })) pk.push('tikz')
+  if (used.some(k => { const o = officeRender(k, OFFICE_DEFAULTS[k]); return o.drawing && !o.latex }) || ['labels', 'envelope', 'cards'].some(k => kinds.has(k))) pk.push('tikz')
   if (kinds.has('formfields')) pk.push('hyperref')
   if (kinds.has('compare')) pk.push('amssymb', 'amsmath')
   pk.push(...fieldPackages(kinds).pkgs)
