@@ -5,8 +5,9 @@ import { baseKeymap, chainCommands, deleteSelection, joinBackward, joinForward, 
   selectNodeBackward, selectNodeForward } from 'prosemirror-commands'
 import { redo, undo } from 'prosemirror-history'
 import { keymap } from 'prosemirror-keymap'
-import { AllSelection, type Plugin } from 'prosemirror-state'
-import { addRowAfter, goToNextCell } from 'prosemirror-tables'
+import { AllSelection, Plugin as PMPlugin, TextSelection, type EditorState, type Plugin, type Transaction } from 'prosemirror-state'
+import type { EditorView } from 'prosemirror-view'
+import { addRowAfter, goToNextCell, TableMap } from 'prosemirror-tables'
 import { liftListItem, paragraphAfterCallout, type Command } from './commands.ts'
 import { isCallout } from '../core/model.ts'
 import { schema, STYLED_TEXT } from './schema.ts'
@@ -140,6 +141,99 @@ const leaveCallout: Command = (state, dispatch) => {
   return paragraphAfterCallout(state, dispatch)
 }
 
+// The arrow keys in a table, cell by cell as in Word: Up and Down go to
+// the row above or below (the caret kept across, where it can), Left and
+// Right at the edge of a cell's text to the cell before or after it,
+// wrapping round the rows; past the table's edge, to the text before or
+// after it (an empty line made when there is none). prosemirror-tables'
+// own arrows expect a cell to hold paragraphs, and with a cell holding its
+// text they fell through to a gap cursor between two cells: the caret
+// drifted along the row and the table jumped.
+type Dir = 'up' | 'down' | 'left' | 'right'
+const cellArrow = (dir: Dir) => (state: EditorState, dispatch?: (tr: Transaction) => void, view?: EditorView): boolean => {
+  const sel = state.selection
+  if (!view || !sel.empty) return false
+  const $p = sel.$from
+  if ($p.parent.type !== N.table_cell || $p.depth < 3) return false
+  if (!view.endOfTextblock(dir)) return false
+  const table = $p.node(-2)
+  const tableStart = $p.start(-2)
+  const tablePos = $p.before(-2)
+  const map = TableMap.get(table)
+  const rect = map.findCell($p.before() - tableStart)
+  const at = (row: number, col: number) => (row >= 0 && row < map.height && col >= 0 && col < map.width ? map.map[row * map.width + col] : null)
+  let target: number | null = null
+  if (dir === 'down') target = at(rect.bottom, rect.left)
+  else if (dir === 'up') target = at(rect.top - 1, rect.left)
+  else if (dir === 'right') target = at(rect.top, rect.right) ?? at(rect.bottom, 0)
+  else target = at(rect.top, rect.left - 1) ?? at(rect.top - 1, map.width - 1)
+  if (!dispatch) return true
+  if (target !== null) {
+    const cellPos = tableStart + target
+    const cell = state.doc.nodeAt(cellPos)!
+    let pos = dir === 'left' || dir === 'up' ? cellPos + 1 + cell.content.size : cellPos + 1
+    // Up and Down keep the caret's place across the line.
+    if (dir === 'up' || dir === 'down') {
+      const dom = view.nodeDOM(cellPos) as HTMLElement | null
+      const x = view.coordsAtPos(sel.head).left
+      if (dom) {
+        const r = dom.getBoundingClientRect()
+        const hit = view.posAtCoords({ left: Math.min(Math.max(x, r.left + 2), r.right - 2), top: dir === 'down' ? r.top + 4 : r.bottom - 4 })
+        if (hit && hit.pos > cellPos && hit.pos < cellPos + cell.nodeSize) pos = hit.pos
+      }
+    }
+    dispatch(state.tr.setSelection(TextSelection.create(state.doc, pos)).scrollIntoView())
+    return true
+  }
+  // Out of the table: the text before or after it.
+  const back = dir === 'up' || dir === 'left'
+  const edge = back ? tablePos : tablePos + table.nodeSize
+  const $e = state.doc.resolve(edge)
+  const nb = back ? $e.nodeBefore : $e.nodeAfter
+  if (nb && nb.isTextblock) {
+    dispatch(state.tr.setSelection(TextSelection.create(state.doc, back ? edge - 1 : edge + 1)).scrollIntoView())
+    return true
+  }
+  const tr = state.tr.insert(edge, N.paragraph.create({ alignment: 'justify' }))
+  tr.setSelection(TextSelection.create(tr.doc, edge + 1))
+  dispatch(tr.scrollIntoView())
+  return true
+}
+
+// From the text just before or after a table, into it: Down onto its
+// first row, Up onto its last (the cell under the caret), Right into its
+// first cell, Left into its last.
+const intoTable = (dir: Dir) => (state: EditorState, dispatch?: (tr: Transaction) => void, view?: EditorView): boolean => {
+  const sel = state.selection
+  if (!view || !sel.empty) return false
+  const $p = sel.$from
+  if ($p.depth !== 1 || !$p.parent.isTextblock || !view.endOfTextblock(dir)) return false
+  const back = dir === 'up' || dir === 'left'
+  const edge = back ? $p.before() : $p.after()
+  const $e = state.doc.resolve(edge)
+  const table = back ? $e.nodeBefore : $e.nodeAfter
+  if (!table || table.type !== N.table) return false
+  if (!dispatch) return true
+  const tablePos = back ? edge - table.nodeSize : edge
+  const map = TableMap.get(table)
+  const row = back ? map.height - 1 : 0
+  let col = dir === 'left' ? map.width - 1 : 0
+  if (dir === 'up' || dir === 'down') {
+    // The column under the caret.
+    const x = view.coordsAtPos(sel.head).left
+    for (let c = 0; c < map.width; c++) {
+      const dom = view.nodeDOM(tablePos + 1 + map.map[row * map.width + c]) as HTMLElement | null
+      const r = dom?.getBoundingClientRect()
+      if (r && x >= r.left) col = c
+    }
+  }
+  const cellPos = tablePos + 1 + map.map[row * map.width + col]
+  const cell = state.doc.nodeAt(cellPos)!
+  const pos = dir === 'left' || dir === 'up' ? cellPos + 1 + cell.content.size : cellPos + 1
+  dispatch(state.tr.setSelection(TextSelection.create(state.doc, pos)).scrollIntoView())
+  return true
+}
+
 export interface Shortcuts {
   // A ribbon command by id (bold, find, link...).
   run(id: string): boolean
@@ -154,6 +248,10 @@ export function keyCommands(sc: Shortcuts): Record<string, Command> {
     Backspace: chainCommands(deleteSelection, cellEdge(-1), listBackspace, joinBackward, selectNodeBackward),
     Delete: chainCommands(deleteSelection, cellEdge(1), joinForward, selectNodeForward),
     Tab: chainCommands(tableTab, insertTab),
+    ArrowUp: chainCommands(cellArrow('up'), intoTable('up')),
+    ArrowDown: chainCommands(cellArrow('down'), intoTable('down')),
+    ArrowLeft: chainCommands(cellArrow('left'), intoTable('left')),
+    ArrowRight: chainCommands(cellArrow('right'), intoTable('right')),
     'Shift-Tab': goToNextCell(-1),
     'Mod-z': undo,
     'Mod-y': redo,
@@ -181,6 +279,23 @@ export function keyCommands(sc: Shortcuts): Record<string, Command> {
   return keys
 }
 
+// A gap cursor never stands inside a table (between two cells, or two
+// rows): a click or a key that puts one there puts the caret in the
+// nearest cell instead. Drawn there, it pushed the cells about.
+function noGapInTable(): Plugin {
+  return new PMPlugin({
+    appendTransaction: (_trs, _old, state) => {
+      const sel = state.selection
+      if (sel.toJSON().type !== 'gapcursor') return null
+      const $p = sel.$from
+      let inTable = false
+      for (let d = $p.depth; d >= 0; d--) if ($p.node(d).type === N.table || $p.node(d).type === N.table_row) inTable = true
+      if (!inTable) return null
+      return state.tr.setSelection(TextSelection.near($p, -1))
+    },
+  })
+}
+
 export function editorKeymaps(sc: Shortcuts): Plugin[] {
-  return [keymap(keyCommands(sc)), keymap(baseKeymap)]
+  return [keymap(keyCommands(sc)), keymap(baseKeymap), noGapInTable()]
 }
