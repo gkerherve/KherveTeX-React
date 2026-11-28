@@ -884,6 +884,7 @@ export class EditorController implements ViewHost {
     // The lengths figures, tables and captions are set with, as LaTeX's.
     const sp = this.layout.spacing
     f.setProperty('--kt-line', `${sp.linePx}px`)
+    f.setProperty('--kt-float-line', `${sp.floatLinePx}px`)
     f.setProperty('--kt-capskip', `${sp.capSkipPx}px`)
     // Columns: one balanced run of CSS columns, the title spanning them.
     this.flowEl.classList.toggle('kt-cols', g.cols > 1)

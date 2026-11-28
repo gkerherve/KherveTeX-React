@@ -294,7 +294,7 @@ body.kt-latex-source .kt-inline-raw-shown > .kt-raw-source {
 .kt-figure-row { padding: 0 8px; text-align: center; }
 .kt-figure-row.kt-figure-image { line-height: 0; }
 .kt-figure-row.kt-figure-image .kt-figure-missing { line-height: normal; }
-.kt-figure-row.kt-figure-caption { padding-top: var(--kt-capskip, 13.3px); line-height: var(--kt-line, normal); }
+.kt-figure-row.kt-figure-caption { padding-top: var(--kt-capskip, 13.3px); line-height: var(--kt-float-line, var(--kt-line, normal)); }
 .kt-figure[data-align='left'] .kt-figure-row { text-align: left; }
 .kt-figure[data-align='right'] .kt-figure-row { text-align: right; }
 .kt-figure-image img { max-width: 100%; vertical-align: top; }
@@ -354,9 +354,10 @@ body.kt-latex-source .kt-inline-raw-shown > .kt-raw-source {
   border-spacing: 0;
 }
 .kt-table td {
-  /* A tabular row is one line of the body (\arraystretch 1), \tabcolsep each side. */
+  /* A tabular row is one line of the body (\arraystretch 1), \tabcolsep each
+     side; single-spaced whatever the line spacing, as LaTeX sets a float. */
   padding: 0 8px;
-  line-height: var(--kt-line, normal);
+  line-height: var(--kt-float-line, var(--kt-line, normal));
   vertical-align: top;
   min-width: 1em;
   position: relative;
@@ -368,7 +369,7 @@ body.kt-latex-source .kt-inline-raw-shown > .kt-raw-source {
 .kt-table-wrap[data-caption]::after {
   content: attr(data-caption);
   padding-top: var(--kt-capskip, 13.3px);
-  line-height: var(--kt-line, normal);
+  line-height: var(--kt-float-line, var(--kt-line, normal));
   text-align: center;
   max-width: 100%;
 }

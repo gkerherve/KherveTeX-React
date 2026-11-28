@@ -8,7 +8,7 @@ import { algorithmRows } from '../src/core/science.ts'
 import { pdfTypography } from '../src/app/pageAnchors.ts'
 import { autoTableAlignment, breaksTables, classKeepsOwnText, serializeDocument, tableIsLong } from '../src/core/serializer.ts'
 import { docToPM } from '../src/editor/convert.ts'
-import { anchorTargets, layoutDocument, PT_PX } from '../src/editor/layout.ts'
+import { anchorTargets, displayRowGaps, layoutDocument, PT_PX } from '../src/editor/layout.ts'
 
 const doc = (blocks: M.Block[], meta: Partial<M.DocMeta> = {}) => M.document(blocks, M.docMeta({ title: '', ...meta }))
 const wide = (rows: number) => M.table({
@@ -109,6 +109,78 @@ describe('LaTeX spacing in the page view', () => {
     expect(at(12).intextPx).toBeCloseTo(14 * PT_PX, 5)
     expect(at(10).intextPx).toBeCloseTo(12 * PT_PX, 5)
     expect(at(12).capSkipPx).toBeCloseTo(10 * PT_PX, 5)
+  })
+})
+
+// A thesis is rarely set with the class's defaults: one-and-a-half line
+// spacing, a space between paragraphs in place of the indent. LaTeX then
+// puts that space before every paragraph (a heading, the text under it, a
+// display, the text after a figure) and stretches every line it sets.
+describe('line spacing and spaced paragraphs around headings, equations and figures', () => {
+  const P = (s: string) => M.paragraph([M.text(s)])
+  const lay = (blocks: M.Block[], meta: Partial<M.DocMeta> = {}) => {
+    const m = M.docMeta({ title: '', ...meta })
+    return layoutDocument(docToPM(M.document([P('Before.'), ...blocks, P('After.')], m)), m)
+  }
+  const spaced = { paragraph_indent: false }
+  const oneHalf = { line_spacing: 1.5 }
+  // 0.8em at 12pt.
+  const parskip = 0.8 * 12 * PT_PX
+
+  it('spaced paragraphs: the space stands before a heading and before the text under it', () => {
+    const a = lay([M.section(2, [M.text('A heading')])]), b = lay([M.section(2, [M.text('A heading')])], spaced)
+    // (the paragraph before already ends with its own space in both)
+    expect(b.blocks[1].gap - a.blocks[1].gap).toBeGreaterThan(parskip - 1)
+    expect(b.blocks[2].gap - a.blocks[2].gap).toBeCloseTo(parskip, 0)
+  })
+  it('spaced paragraphs: around an equation, and after a figure or table', () => {
+    const eq = [M.mathBlock('E = mc^2', false)]
+    const a = lay(eq), b = lay(eq, spaced)
+    expect(b.blocks[1].gap - a.blocks[1].gap).toBeCloseTo(parskip, 0)
+    expect(b.blocks[2].gap - a.blocks[2].gap).toBeCloseTo(parskip, 0)
+    const table = [M.table({ rows: [['a', 'b'], ['1', '2']], caption: 'T' } as never)]
+    const c = lay(table), d = lay(table, spaced)
+    expect(d.blocks[2].gap - c.blocks[2].gap).toBeCloseTo(parskip, 0)
+    // Above it only \intextsep, as before.
+    expect(d.blocks[1].gap).toBeCloseTo(c.blocks[1].gap, 0)
+  })
+  it('spaced paragraphs: an empty line is a bare line, the space comes before the text after it', () => {
+    const L = lay([P(''), P('')], spaced)
+    expect(L.blocks[1].gap).toBe(0)
+    expect(L.blocks[2].gap).toBe(0)
+    expect(L.blocks[3].gap).toBeCloseTo(parskip, 0)
+  })
+  it('one-and-a-half spacing: a heading\'s own line is stretched too', () => {
+    const a = lay([M.section(2, [M.text('A heading')])]), b = lay([M.section(2, [M.text('A heading')])], oneHalf)
+    expect(b.blocks[1].gap).toBeGreaterThan(a.blocks[1].gap)
+    expect(b.blocks[2].gap).toBeGreaterThan(a.blocks[2].gap)
+  })
+  it('one-and-a-half spacing: the lines of a table and of a caption stay single', () => {
+    const a = lay([]), b = lay([], oneHalf)
+    expect(b.spacing.linePx).toBeGreaterThan(a.spacing.linePx * 1.2)
+    expect(b.spacing.floatLinePx).toBeCloseTo(a.spacing.linePx, 3)
+    expect(a.spacing.floatLinePx).toBeCloseTo(a.spacing.linePx, 3)
+  })
+  it('one-and-a-half spacing: a short equation takes more room, a matrix more for each row, a tall fraction little', () => {
+    const grow = (latex: string) => {
+      const a = lay([M.mathBlock(latex, false)]), b = lay([M.mathBlock(latex, false)], oneHalf)
+      return b.blocks[1].gap - a.blocks[1].gap + b.blocks[2].gap - a.blocks[2].gap
+    }
+    const short = grow('E = mc^2'), tall = grow('\\frac{a}{b} = \\sum_{n=1}^{\\infty} n'), rows = grow('\\begin{pmatrix} a \\\\ b \\\\ c \\end{pmatrix}')
+    expect(short).toBeGreaterThan(8)
+    expect(tall).toBeGreaterThan(0)
+    expect(tall).toBeLessThan(short / 2)
+    expect(rows).toBeGreaterThan(short + 6)
+  })
+  it('counts the row gaps of a display down its tallest part', () => {
+    expect(displayRowGaps('E = mc^2')).toBe(0)
+    expect(displayRowGaps('\\begin{pmatrix} a & b \\\\ c & d \\\\ e & f \\end{pmatrix} \\begin{pmatrix} x \\\\ y \\\\ z \\end{pmatrix}')).toBe(2)
+    expect(displayRowGaps('\\begin{aligned} a &= b \\\\ &= c \\\\ &= d \\\\ &= e \\end{aligned}')).toBe(3)
+    expect(displayRowGaps('\\begin{aligned} A &= \\begin{pmatrix} 1 \\\\ 2 \\\\ 3 \\end{pmatrix} \\\\ B &= 2 \\end{aligned}')).toBe(3)
+  })
+  it('the defaults are untouched', () => {
+    const L = lay([M.section(2, [M.text('A heading')]), M.mathBlock('E = mc^2', false)])
+    expect(L.blocks[3].gap).toBeCloseTo(0.8 * 12 * PT_PX, 1)
   })
 })
 

@@ -214,7 +214,9 @@ export interface DocLayout {
   toc: TocLook
   // LaTeX's lengths the drawn blocks are set with (px): the body's line,
   // \\intextsep around a figure or table, \\abovecaptionskip.
-  spacing: { linePx: number; intextPx: number; capSkipPx: number }
+  // linePx: a line of the body; floatLinePx: a line in a figure or table
+  // (their rows and captions stay single-spaced whatever the line spacing).
+  spacing: { linePx: number; floatLinePx: number; intextPx: number; capSkipPx: number }
 }
 
 export interface TocLook { titleChar: CharStyle; titleTop: number; titleBelow: number; rowPx: number; rowGap: number; chapterGap: number }
@@ -305,6 +307,27 @@ function collect(doc: PMNode): LBlock[] {
 }
 
 const NUMBERABLE_ENV_RE = /\\begin\{((?:align|gather|multline|flalign|alignat|eqnarray)\*?)\}/
+
+// The gaps between the rows of a display, down its tallest part: 0 for a
+// one-line equation, 2 for a three-row matrix or cases, the rows of an
+// aligned plus those of the tallest matrix inside it.
+export function displayRowGaps(latex: string): number {
+  const stack: { rows: number; inner: number }[] = [{ rows: 0, inner: 0 }]
+  const re = /\\begin\{[^}]*\}|\\end\{[^}]*\}|\\\\/g
+  let m: RegExpExecArray | null
+  while ((m = re.exec(latex))) {
+    const top = stack[stack.length - 1]
+    if (m[0] === '\\\\') top.rows++
+    else if (m[0].startsWith('\\begin')) stack.push({ rows: 0, inner: 0 })
+    else if (stack.length > 1) {
+      const done = stack.pop()!
+      const parent = stack[stack.length - 1]
+      parent.inner = Math.max(parent.inner, done.rows + done.inner)
+    }
+  }
+  while (stack.length > 1) { const done = stack.pop()!; const parent = stack[stack.length - 1]; parent.inner = Math.max(parent.inner, done.rows + done.inner) }
+  return stack[0].rows + stack[0].inner
+}
 
 export function mathBlockIsNumbered(latex: string, numbered: boolean): boolean {
   const m = NUMBERABLE_ENV_RE.exec(latex)
@@ -464,6 +487,14 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
   const listSep = (level: number) => LIST_SEP[Math.max(0, Math.min(2, level || 0))]
   // The space between paragraphs outside a list (\\parskip).
   const parskipPx = indentMode ? (body.parskip || 0) * pt : extrasParskip ?? 0.8 * emPx
+  // What the document's own settings add around a block, beyond the
+  // distances measured in its class (single-spaced, paragraphs indented):
+  // the space between paragraphs, which LaTeX puts before every paragraph
+  // - a heading, the text under it, a display, the text after a figure -
+  // and the line spacing, which stretches a heading's own line and the
+  // line a block is set from as it does the body's (\baselinestretch).
+  const parExtra = indentMode ? 0 : parskipPx / pt
+  const lineExtra = stretch - 1
 
   // ---- _title_page_breaks ----
   const titleBreaks = new Set<number>()
@@ -552,7 +583,9 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
     out.push(L)
     if (b.isTable) {
       // A figure or table float set in the text: \\intextsep above and below.
-      L.top = L.bottom = intextPx
+      L.top = intextPx
+      // The text after it is a new paragraph: its \parskip too.
+      L.bottom = intextPx + parExtra * pt
       // After a page break, on a new sheet, as a paragraph would be.
       if (geometry.cols <= 1 && isBreakAt(i - 1) && onSheet) L.breakBefore = true
       continue
@@ -570,7 +603,10 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
       const next = blocks[i + 1]
       const goesOn = !!next && !next.isTable && next.state === S.THEOREM && !next.node.attrs.start
       const kind: string = node.attrs.kind || 'theorem'
-      const sep = isCallout(kind) ? 9 : kind === 'proof' ? 4 : (listSep(0)[0] + partopsep) * pt + parskipPx
+      // A callout's title bar is one single-spaced line, and its text
+      // starts and ends on a line's own height: with a line spacing the
+      // box is two stretches shorter than its lines drawn stretched.
+      const sep = isCallout(kind) ? Math.max(0, 9 - lineExtra * body.leading * pt) : kind === 'proof' ? 4 + parExtra * pt : (listSep(0)[0] + partopsep) * pt + parskipPx
       L.top = node.attrs.start ? sep : 0
       L.bottom = goesOn ? 0 : sep
     } else if (state === S.BOX) {
@@ -579,7 +615,7 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
       // takes hardly more than its lines.
       L.align = 'left'
       L.top = 2
-      L.bottom = 0
+      L.bottom = parExtra * pt
     } else if (state === S.MATH_BLOCK) L.align = 'center'
     else if (state === S.TITLE || state === S.AUTHOR || state === S.AFFILIATION || state === S.CORRESPONDENCE) L.align = 'center'
     else if (state === S.RAW) {
@@ -654,8 +690,21 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
     }
     if (state === S.MATH_BLOCK) {
       // \abovedisplayskip / \belowdisplayskip: 12pt at 12pt.
-      L.top = 0.8 * emPx
-      L.bottom = 0.8 * emPx
+      // A display is a paragraph of its own: the \parskip before it and
+      // before the text after it, and the line it hangs from and the line
+      // after it are a stretched line apart.
+      // With a line spacing, setspace stretches the display skips by it
+      // too (about the type size each), a short equation hangs a
+      // stretched line under the text and the text after it a stretched
+      // line lower, and the rows of a matrix, an aligned or a cases stand
+      // a stretched line apart. A tall one-line equation (a fraction, a
+      // sum with limits) already fills its line: only part of that.
+      const latex: string = node.attrs.latex || ''
+      const gaps = displayRowGaps(latex)
+      const tall = gaps === 0 && /\\(?:[dt]?frac|i*int|oint|sum|prod|binom|big[a-z]+|left)(?![A-Za-z])/.test(latex)
+      const grow = lineExtra * (tall ? body.size : body.leading * (1 + gaps) + 2 * body.size) / 2
+      L.top = 0.8 * emPx + (parExtra + grow) * pt
+      L.bottom = 0.8 * emPx + (parExtra + grow) * pt
     }
     const key = styleKey(state)
     const nextIsBody = (() => {
@@ -785,7 +834,7 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
         const lead = styleLead(key)
         const prevLine = out[i - 1].lineHeight
         const under = (1 - BASELINE_AT) * (typeof prevLine === 'number' ? prevLine / pt : styleLead(pk!))
-        after.set(i, (ps.below - body.leading + lead - under - BASELINE_AT * lead) * pt)
+        after.set(i, (ps.below - body.leading + lead - under - BASELINE_AT * lead + parExtra + lineExtra * lead) * pt)
       }
     }
     if (text.trim() || state !== S.PARAGRAPH) {
@@ -799,6 +848,11 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
   // ignored.
   for (let i = 0; i < out.length; i++) {
     out[i].gap = i === 0 ? 0 : after.get(i) ?? Math.max(out[i].top, out[i - 1].bottom)
+    // An empty line between spaced paragraphs is a bare line (\null), not
+    // a paragraph: no \parskip before it, only before the text after it.
+    const b = blocks[i], p = blocks[i - 1]
+    if (i > 0 && !indentMode && !b.isTable && b.state === S.PARAGRAPH && !b.item && !b.text.trim()
+      && !p.isTable && p.state === S.PARAGRAPH && !p.item && !after.has(i)) out[i].gap = 0
   }
 
   const fields: Record<string, string> = {}
@@ -822,7 +876,7 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
   }
   return {
     look, geometry, blocks: out, heads, bodyChar, fields, toc,
-    spacing: { linePx: bodyLinePx, intextPx, capSkipPx: 10 * pt },
+    spacing: { linePx: bodyLinePx, floatLinePx: body.leading * pt, intextPx, capSkipPx: 10 * pt },
     bibTitle: { title: classChapters ? 'Bibliography' : 'References', titleChar: styleChar('h1') },
   }
 
@@ -901,7 +955,8 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
     }
     if (key === 'h1' && look.chapter_label) {
       const lab = look.chapter_label
-      up = lab.gap ?? 0
+      // The title is a paragraph under the "Chapter N" line.
+      up = (lab.gap ?? 0) + parExtra + lineExtra * lead
       const parts = number.split(/\s+/)
       const t = number ? `${lab.text} ${parts[parts.length - 1]}`.trim() : ''
       if (t) labels.push(labelEntry(lab, t, up * pt, !!lab.centred))
@@ -912,7 +967,12 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
       // Only the title page and a chapter's opening page set their first
       // line low; any other heading starting a page sits at the top.
       const opensLow = key === 'title' || key === 'author' || (key === 'h1' && classChapters)
-      const drop = opensLow && spec.top ? spec.top - topPx / pt : BASELINE_AT * lead
+      // A chapter's opening: its "Chapter N" line and its title are each
+      // a paragraph on a stretched line.
+      const chapterLabel = key === 'h1' && classChapters && look.chapter_label
+      const opening = key === 'h1' && classChapters
+        ? parExtra + lineExtra * lead + (chapterLabel ? parExtra + lineExtra * (look.chapter_label!.size ?? spec.size) * 1.2 : 0) : 0
+      const drop = opensLow && spec.top ? spec.top - topPx / pt + opening : BASELINE_AT * lead
       if (firstBlock) {
         // Qt ignores the first block's top margin. One line can take the
         // drop as line height, which sets its baseline just as low.
@@ -936,11 +996,14 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
       L.top = Math.max(0, drop - BASELINE_AT * lead) * pt
     } else {
       // May be negative under a first line grown tall (see above).
-      L.top = (above - (1 - BASELINE_AT) * prevLeadPt - BASELINE_AT * lead) * pt
+      const own = key.startsWith('h') ? parExtra + lineExtra * lead : 0
+      L.top = (above + own - (1 - BASELINE_AT) * prevLeadPt - BASELINE_AT * lead) * pt
     }
     const below = spec.below
     if (key.startsWith('h') && below !== null && below !== undefined && !spec.run_in) {
-      L.bottom = Math.max(0, below - (1 - BASELINE_AT) * lead - BASELINE_AT * bodyLead) * pt
+      // The text under it: a paragraph, on a stretched line (the page
+      // view's taller line already sets its letters part of the way down).
+      L.bottom = Math.max(0, below + parExtra + (1 - BASELINE_AT) * lineExtra * bodyLead - (1 - BASELINE_AT) * lead - BASELINE_AT * bodyLead) * pt
     } else if (key.startsWith('h') && runInNext) {
       // Up by just enough that the next line shares this baseline.
       L.bottom = runInPull(lead) * pt
