@@ -189,6 +189,27 @@ pre.kt-nc-start::before { content: 'Not compiled'; position: absolute; left: 6px
   text-indent: 0;
   cursor: default;
 }
+.kt-math-block { position: relative; }
+.kt-math-body { display: flex; align-items: center; justify-content: center; }
+/* Its grip, (1) and × (views.ts MathBlockView), in the margins, on hover. */
+.kt-eq-grip, .kt-eq-num, .kt-eq-close { display: none; }
+.kt-math-block:hover > .kt-eq-grip, .kt-math-block:hover > .kt-eq-num, .kt-math-block:hover > .kt-eq-close,
+.ProseMirror-selectednode.kt-math-block > .kt-eq-grip, .ProseMirror-selectednode.kt-math-block > .kt-eq-num,
+.ProseMirror-selectednode.kt-math-block > .kt-eq-close { display: block; }
+.kt-eq-grip {
+  position: absolute; left: -26px; top: 50%; transform: translateY(-50%); width: 16px; height: 20px; border-radius: 3px;
+  font: 700 12px/20px system-ui, sans-serif; letter-spacing: -3px; text-align: center; color: #7a7a7a; text-indent: 0;
+  background: #fff; border: 1px solid #c8c8c8; cursor: grab; user-select: none; z-index: 3;
+}
+.kt-math-block > .kt-eq-close { top: 50%; right: -64px; transform: translateY(-50%); width: 22px; height: 20px; font: 16px/17px Arial, sans-serif; text-indent: 0; }
+.kt-eq-num {
+  position: absolute; top: 50%; right: -34px; transform: translateY(-50%); height: 20px; padding: 0 4px; z-index: 3;
+  font: 600 11px/18px system-ui, sans-serif; color: #9aa7b8; background: #fff; border: 1px dashed #c8c8c8; border-radius: 3px; cursor: pointer; text-indent: 0;
+}
+.kt-eq-num.on { color: #1b4f8f; background: #eef4fc; border: 1px solid #8fb0dd; }
+.kt-eq-num:hover { border-color: #6d93cf; }
+body.kt-moving .kt-eq-grip, body.kt-moving .kt-eq-num, body.kt-moving .kt-eq-close { display: none !important; }
+@media print { .kt-eq-grip, .kt-eq-num, .kt-eq-close { display: none !important; } }
 .kt-math-block[data-eqno]::after {
   content: attr(data-eqno);
   position: absolute;

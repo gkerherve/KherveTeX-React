@@ -92,23 +92,62 @@ class MathBlockView implements NodeView {
   private shown = ''
   private node: PMNode
   private host: ViewHost
-  constructor(node: PMNode, host: ViewHost, getPos: () => number | undefined) {
+  private math: HTMLElement
+  private num: HTMLButtonElement
+  constructor(node: PMNode, host: ViewHost, getPos: () => number | undefined, view: EditorView) {
     this.node = node
     this.host = host
     this.dom = document.createElement('div')
     this.dom.className = 'kt-block kt-math-block'
+    this.math = document.createElement('div')
+    this.math.className = 'kt-math-body'
+    // As an element's: a grip in the margin to move it, × to remove it,
+    // and (1) to number it or not, shown on hover.
+    const grip = document.createElement('span')
+    grip.className = 'kt-eq-grip'
+    grip.textContent = '⋮⋮'
+    grip.title = 'Drag to move the equation'
+    this.num = document.createElement('button')
+    this.num.type = 'button'
+    this.num.className = 'kt-eq-num'
+    this.num.textContent = '(1)'
+    const x = document.createElement('button')
+    x.type = 'button'
+    x.className = 'kt-widget-close kt-eq-close'
+    x.textContent = '\u00d7'
+    x.title = 'Remove the equation (Undo brings it back)'
+    for (const h of [grip, this.num, x]) h.contentEditable = 'false'
+    this.dom.append(this.math, grip, this.num, x)
+    const at = (fn: (p: number) => void) => (e: Event) => { e.preventDefault(); e.stopPropagation(); const p = getPos(); if (p !== undefined) fn(p) }
+    grip.addEventListener('mousedown', at(p => view.dom.dispatchEvent(new CustomEvent('kt-move-start', { detail: { pos: p } }))))
+    x.addEventListener('mousedown', at(p => {
+      const st = view.state
+      const tr = st.tr.delete(p, p + this.node.nodeSize)
+      if (!tr.doc.childCount) tr.insert(0, st.schema.nodes.paragraph.create())
+      tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(p, tr.doc.content.size))))
+      view.dispatch(tr.scrollIntoView())
+      view.focus()
+    }))
+    this.num.addEventListener('mousedown', at(p => {
+      view.dispatch(view.state.tr.setNodeMarkup(p, null, { ...this.node.attrs, numbered: !this.node.attrs.numbered }))
+      view.focus()
+    }))
     this.render()
     this.dom.addEventListener('dblclick', e => {
+      if ((e.target as HTMLElement).closest('.kt-eq-grip, .kt-eq-num, .kt-eq-close')) return
       e.preventDefault()
       const p = getPos()
       if (p !== undefined) host.onMathDoubleClick(p, true)
     })
   }
   render() {
+    const on = !!this.node.attrs.numbered
+    this.num.classList.toggle('on', on)
+    this.num.title = on ? 'Numbered: click for no number' : 'Not numbered: click to number it'
     const key = `${this.node.attrs.latex}|${this.host.bodyPx()}`
     if (key === this.shown) return
-    this.dom.replaceChildren(mathEl(this.node.attrs.latex, true, this.host.bodyPx()))
-    this.dom.title = this.node.attrs.latex
+    this.math.replaceChildren(mathEl(this.node.attrs.latex, true, this.host.bodyPx()))
+    this.math.title = this.node.attrs.latex
     this.shown = key
   }
   update(node: PMNode) {
@@ -847,8 +886,8 @@ export function nodeViews(host: ViewHost, atoms: Set<{ render(): void }>) {
   }
   return {
     math_inline: (node: PMNode, view: EditorView, getPos: () => number | undefined) => new MathInlineView(node, host, view, getPos),
-    math_block: (node: PMNode, _v: EditorView, getPos: () => number | undefined) =>
-      new MathBlockView(node, host, getPos),
+    math_block: (node: PMNode, view: EditorView, getPos: () => number | undefined) =>
+      new MathBlockView(node, host, getPos, view),
     figure: (node: PMNode, view: EditorView, getPos: () => number | undefined) => {
       // Registered so a loaded or redrawn image shows at once.
       const v = new FigureView(node, host, getPos, view)

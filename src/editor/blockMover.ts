@@ -46,7 +46,7 @@ export function blockUnits(state: EditorState): Unit[] {
     // Insert ▸ Elements (checklists, progress bars, timelines...) move too.
     // A page break, an exam's questions or cover.
     const element = node.type.name === 'raw_latex' && isAtomicRaw(node, state)
-    units.push({ from: pos, to: end, movable: box || element || node.type.name === 'table' })
+    units.push({ from: pos, to: end, movable: box || element || node.type.name === 'table' || node.type.name === 'math_block' })
   })
   return units
 }
@@ -114,8 +114,8 @@ export function blockMoverPlugin(): Plugin {
       const onMove = (e: MouseEvent) => {
         if (drag || !view.editable) return
         const at = view.posAtCoords({ left: e.clientX, top: e.clientY })
-        // (A table shows its own grip: views.ts TableView.)
-        const u = at ? blockUnits(view.state).find(x => x.movable && at.pos >= x.from && at.pos <= x.to && view.state.doc.nodeAt(x.from)?.type.name !== 'table') : undefined
+        // (A table and an equation show their own grip: views.ts.)
+        const u = at ? blockUnits(view.state).find(x => x.movable && at.pos >= x.from && at.pos <= x.to && !['table', 'math_block'].includes(view.state.doc.nodeAt(x.from)?.type.name ?? '')) : undefined
         if (u) {
           clearTimeout(hideTimer)
           hover = u
