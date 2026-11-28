@@ -207,6 +207,17 @@ const SPECS: Record<OfficeKind, Spec> = {
     grids: d => [{ label: 'People - a card or badge each', cols: [{ name: 'Name', width: 14 }, { name: 'Role', width: 14 }, { name: 'Phone', width: 10 }, { name: 'Email', width: 16 }], rows: d.rows }],
     apply: (d, v, g) => { d.style = v.style === 'Name badges' ? 'badge' : 'card'; d.org = v.org; d.address = v.address; d.fill = v.fill === 'true'; d.outline = v.outline === 'true'; d.rows = g[0] },
   },
+  mailmerge: {
+    title: 'Mail merge',
+    fields: d => [f('fields', 'Fields (names, separated by commas, up to 6)', d.fields, { help: 'Type a field in your text as {{Name}}: in the PDF it becomes each recipient\'s value. Changed the names? OK, then open Edit… again to see the new columns.' }),
+      f('newpage', 'Each copy on a new page (letters); off: one after another (labels, lists)', d.newpage, { type: 'check' })],
+    grids: d => {
+      const names = String(d.fields).split(',').map((x: string) => x.trim()).filter(Boolean).slice(0, 6)
+      return [{ label: 'Recipients - one a row', help: 'Use | to break a value onto a new line (an address: 3 Quay Road | Bristol BS1 5TT).',
+        cols: (names.length ? names : ['Field 1']).map((name: string) => ({ name, width: 12 })), rows: d.rows }]
+    },
+    apply: (d, v, g) => { d.fields = v.fields; d.newpage = v.newpage === 'true'; d.rows = g[0] },
+  },
   budget: {
     title: 'Budget vs actual', fields: d => [f('title', 'Title', d.title), f('currency', 'Currency sign', d.currency)],
     grids: d => [{ label: 'Categories - variance, % used and totals are worked out', cols: [{ name: 'Category', width: 18 }, { name: 'Budget', ...MONEY }, { name: 'Actual', ...MONEY }], rows: d.rows }],

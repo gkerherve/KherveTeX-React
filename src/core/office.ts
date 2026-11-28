@@ -19,7 +19,7 @@ export const OFFICE_KINDS = [
   // Business
   'orgchart', 'swot', 'compare',
   // Mail
-  'labels', 'envelope', 'cards',
+  'labels', 'envelope', 'cards', 'mailmerge',
   // Architect
   'floorplan', 'titleblock', 'scalebar', 'rooms', 'revisions',
   // Chemical Engineering, Earth Science (fieldsci.ts)
@@ -33,7 +33,7 @@ export const OFFICE_NAMES: Record<OfficeKind, string> = {
   fintable: 'Financial Statement', invoice: 'Invoice', budget: 'Budget vs Actual', loan: 'Loan Schedule',
   kpi: 'KPI Cards', waterfall: 'Waterfall Chart', quote: 'Quote / Estimate', expenses: 'Expense Claim', timesheet: 'Timesheet',
   orgchart: 'Org Chart', swot: 'SWOT Matrix', compare: 'Comparison Table',
-  labels: 'Address Labels', envelope: 'Envelope', cards: 'Business Cards & Badges',
+  labels: 'Address Labels', envelope: 'Envelope', cards: 'Business Cards & Badges', mailmerge: 'Mail Merge',
   floorplan: 'Floor Plan', titleblock: 'Title Block', scalebar: 'Scale & North', rooms: 'Room Schedule', revisions: 'Revisions',
   ...FIELD_NAMES,
 }
@@ -72,6 +72,7 @@ export interface CompareData { title: string; options: string; rows: string[][];
 export interface LabelsData { sheet: string; addresses: string; fill: boolean; outline: boolean; color: string } // addresses: a blank line between two
 export interface EnvelopeData { size: string; from: string; to: string; color: string }
 export interface CardsData { style: 'card' | 'badge'; org: string; address: string; fill: boolean; outline: boolean; rows: string[][]; color: string } // [name, role, phone, email]
+export interface MailMergeData { fields: string; rows: string[][]; newpage: boolean; color: string } // fields: names, separated by commas
 export interface RoomsData { rows: string[][]; color: string }                                         // [room, width, depth, floor, notes]
 export interface RevisionsData { rows: string[][]; color: string }                                     // [rev, date, description, by]
 
@@ -81,7 +82,7 @@ export interface OfficeData extends FieldData {
   fintable: FinTableData; invoice: InvoiceData; budget: BudgetData; loan: LoanData; kpi: KpiData; waterfall: WaterfallData
   quote: QuoteData; expenses: ExpensesData; timesheet: TimesheetData
   orgchart: OrgChartData; swot: SwotData; compare: CompareData
-  labels: LabelsData; envelope: EnvelopeData; cards: CardsData
+  labels: LabelsData; envelope: EnvelopeData; cards: CardsData; mailmerge: MailMergeData
   floorplan: FloorPlanData; titleblock: TitleBlockData; scalebar: ScaleBarData; rooms: RoomsData; revisions: RevisionsData
 }
 
@@ -143,6 +144,9 @@ export const OFFICE_DEFAULTS: OfficeData = {
   envelope: { size: 'DL', color: '333333', from: 'Northbridge Consulting Ltd\n12 Harbour Street\nBristol BS1 4QA', to: 'Harbourside Developments\n3 Quay Road\nBristol BS1 5TT' },
   cards: { style: 'card', org: 'Northbridge Consulting Ltd', address: '12 Harbour Street, Bristol BS1 4QA · northbridge.example', fill: true, outline: true, color: '1F6FB5', rows: [
     ['Jane Smith', 'Managing Director', '0117 496 0123', 'jane@northbridge.example'], ['Omar Haddad', 'Finance Director', '0117 496 0124', 'omar@northbridge.example']] },
+  mailmerge: { fields: 'Name, Address, Amount', newpage: true, color: '1F6FB5', rows: [
+    ['Dr Ana Costa', '14 Elm Grove | Bath BA1 2PQ', '£120'], ['Mr Leo Brandt', 'Flat 2, 9 Park Row | Leeds LS1 5HD', '£85'],
+    ['Ms Priya Shah', '7 Mill Lane | York YO1 7HU', '£240']] },
   floorplan: { dims: true, areas: true, color: '333333',
     rooms: [['Living room', '0', '0', '5', '4'], ['Kitchen', '5', '0', '3.5', '4'], ['Bedroom', '0', '4', '4', '3.2'], ['Bathroom', '4', '4', '2', '3.2'], ['Hall', '6', '4', '2.5', '3.2']],
     openings: [['Door', '6.5', '0', '0.9', 'h'], ['Window', '1.5', '0', '1.8', 'h'], ['Window', '8.5', '1', '1.4', 'v'], ['Door', '6', '4.8', '0.8', 'v'], ['Door', '4.5', '4', '0.8', 'h'], ['Window', '1', '7.2', '1.6', 'h']] },
@@ -1084,6 +1088,24 @@ function cardsDrawing(d: CardsData): Drawing {
   return { w: W, h: H, shapes }
 }
 
+// The mail merge: the recipients, and a mark where the merged part of the
+// document begins (serializer.ts repeats what follows it for each one).
+export const MERGE_MARK = '%kTeX-mail-merge\n'
+export const mergeFields = (d: MailMergeData) => d.fields.split(',').map(f => f.trim()).filter(Boolean)
+export const mergeRows = (d: MailMergeData) => d.rows.filter(r => r.some(c => (c ?? '').trim()))
+
+function mailMergeDrawing(d: MailMergeData): Drawing {
+  const C = hex(d.color), f = mergeFields(d), rows = mergeRows(d), W = 16
+  const shown = rows.slice(0, 4)
+  const H = 1.6 + shown.length * 0.45 + (rows.length > shown.length ? 0.45 : 0)
+  const shapes: Shape[] = [{ t: 'rect', x: 0, y: 0, w: W, h: H, fill: 'F7FAFE', stroke: C, lw: 0.8, r: 0.15 },
+    text(0.35, H - 0.45, `Mail merge: ${rows.length} recipient${rows.length === 1 ? '' : 's'}`, { anchor: 'west', size: 10, bold: true, color: C }),
+    text(0.35, H - 0.95, `Everything after this prints once for each, ${d.newpage ? 'each on a new page' : 'one after another'}. Fields: ${f.map(x => `{{${x}}}`).join(' ')}`, { anchor: 'west', size: 7.5, color: GREY })]
+  shown.forEach((r, i) => shapes.push(text(0.35, H - 1.45 - i * 0.45, clip(r.map(c => (c ?? '').replace(/\s*\|\s*/g, ', ')).filter(Boolean).join('  ·  '), 110), { anchor: 'west', size: 8, color: INK })))
+  if (rows.length > shown.length) shapes.push(text(0.35, H - 1.45 - shown.length * 0.45, `… and ${rows.length - shown.length} more`, { anchor: 'west', size: 8, color: GREY }))
+  return { w: W, h: H, shapes }
+}
+
 // ------------------------------------------------------------ dispatcher
 
 export interface OfficeOut { table?: TableSpec; drawing?: Drawing; latex?: string }
@@ -1103,6 +1125,7 @@ export function officeRender(kind: OfficeKind, data: unknown): OfficeOut {
     case 'labels': return { drawing: labelsDrawing(d), latex: labelsLatex(d) }
     case 'envelope': return { drawing: envelopeDrawing(d), latex: envelopeLatex(d) }
     case 'cards': return { drawing: cardsDrawing(d), latex: cardsLatex(d) }
+    case 'mailmerge': return { drawing: mailMergeDrawing(d), latex: MERGE_MARK }
     case 'budget': return { table: budgetTable(d) }
     case 'loan': return { table: loanTable(d) }
     case 'agenda': return { table: agendaTable(d) }

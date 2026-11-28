@@ -3,7 +3,8 @@
 // byte-identical to the Python app's (tests/serializer.parity.test.ts).
 
 import { skippedNumbering } from './numbering.ts'
-import { rawTexts, widgetPreamble } from './widgets.ts'
+import { parseWidget, rawTexts, widgetPreamble } from './widgets.ts'
+import { MERGE_MARK, mergeFields, mergeRows, type MailMergeData } from './office.ts'
 import { FANCY_RULE_GREY, parseFancy, tint } from './fancyTable.ts'
 import { designPreamble } from './design.ts'
 import { inkPreamble, placeInk } from './ink.ts'
@@ -1832,7 +1833,7 @@ export function serializeDocument(doc: Document): string {
   }
 
   if (hasMetadata && !hasTitleBlock && !emittedMaketitle) parts.unshift('\\maketitle\n')
-  let body = parts.join('')
+  let body = mailMerge(parts.join(''), doc)
   if ((m.column_count ?? 1) >= 3) body = wrapMulticols(body, m.column_count)
   if (clsLower === 'tikzposter') {
     // A poster is a canvas: text only typesets inside a \block.
@@ -2284,4 +2285,30 @@ export function examCoverLatex(c: import('./exam.ts').ExamCover): string {
 // then a line holding only "}"): the title, as LaTeX.
 export function posterBlockOpen(title: string): string {
   return `\\block{${title}}{`
+}
+
+// ---------- mail merge (Office ▸ Mail ▸ Mail merge) ----------
+
+// Everything after the Mail merge element, once for each recipient, each
+// {{Field}} in it (in the text, escaped, or in LaTeX written by hand)
+// filled in with that recipient's value; " | " in a value breaks the line.
+export function mailMerge(body: string, doc: Document): string {
+  const at = body.indexOf(MERGE_MARK)
+  if (at < 0) return body
+  const raw = doc.children.find(b => b.type === 'RawLatex' && parseWidget(b.text)?.kind === 'mailmerge') as { text: string } | undefined
+  const w = raw ? parseWidget(raw.text) : null
+  if (!w) return body.replace(MERGE_MARK, '')
+  const d = w.data as MailMergeData
+  const names = mergeFields(d).map(n => n.toLowerCase())
+  const rows = mergeRows(d)
+  const head = body.slice(0, at), part = body.slice(at + MERGE_MARK.length)
+  if (!rows.length) return head + part
+  const value = (r: string[], key: string): string | null => {
+    const i = names.indexOf(key.trim().toLowerCase())
+    return i < 0 ? null : (r[i] ?? '').split(/\s*\|\s*/).map(escapeText).join('\\\\')
+  }
+  const fill = (r: string[]) => part
+    .replace(/\\\{\\\{([^{}\\]+?)\\\}\\\}/g, (m0, k: string) => value(r, k) ?? m0)
+    .replace(/\{\{([^{}]+?)\}\}/g, (m0, k: string) => value(r, k) ?? m0)
+  return head + rows.map(fill).join(d.newpage ? '\\clearpage\n' : '\\par\\bigskip\n')
 }

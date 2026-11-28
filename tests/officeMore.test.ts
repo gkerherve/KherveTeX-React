@@ -84,3 +84,30 @@ describe('Mail: labels, envelope, cards', () => {
     expect(officePackages(new Set(['labels']))).toContain('tikz')
   })
 })
+
+describe('Mail merge (serializer.ts mailMerge)', () => {
+  it('repeats what follows the element for each recipient, fields filled in', async () => {
+    const M = await import('../src/core/model.ts')
+    const { serializeDocument } = await import('../src/core/serializer.ts')
+    const { widgetText, DEFAULTS } = await import('../src/core/widgets.ts')
+    const P = (t: string) => M.paragraph([M.text(t)])
+    const doc = (newpage: boolean) => M.document([P('Once.'), M.rawLatex(widgetText('mailmerge', { ...DEFAULTS.mailmerge, newpage })),
+      P('Dear {{name}}, you owe {{Amount}} at {{Address}}. {{Other}}'), M.rawLatex('\\textbf{{{Name}}}')], M.docMeta({ title: '' }))
+    const tex = serializeDocument(doc(true))
+    expect(tex.match(/Once\./g)).toHaveLength(1)
+    expect(tex).toContain('Dear Dr Ana Costa, you owe £120 at 14 Elm Grove\\\\Bath BA1 2PQ.')
+    expect(tex).toContain('Dear Ms Priya Shah')
+    expect(tex).toContain('\\textbf{Mr Leo Brandt}')
+    expect(tex.match(/\\clearpage/g)).toHaveLength(2)
+    expect(tex).toContain('\\{\\{Other\\}\\}')
+    expect(tex).not.toContain('%kTeX-mail-merge')
+    expect(serializeDocument(doc(false))).not.toContain('\\clearpage')
+  })
+  it('a value with LaTeX characters is escaped', async () => {
+    const M = await import('../src/core/model.ts')
+    const { mailMerge } = await import('../src/core/serializer.ts')
+    const { widgetText, DEFAULTS } = await import('../src/core/widgets.ts')
+    const d = M.document([M.rawLatex(widgetText('mailmerge', { ...DEFAULTS.mailmerge, rows: [['A & B', '', '50%']] }))])
+    expect(mailMerge('%kTeX-mail-merge\n{{Name}} {{Amount}}', d)).toBe('A \\& B 50\\%')
+  })
+})
