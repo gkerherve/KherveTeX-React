@@ -560,9 +560,9 @@ const cmds: Command[] = [
     tooltip: 'Open the linked Overleaf project in your browser' },
   { id: 'overleaf_link', text: '&Link to Overleaf project…',
     tooltip: 'Choose which Overleaf project this document goes to, or change the Git token' },
-  { id: 'save_as_template', text: 'Save as &Template…',
+  { id: 'save_as_template', text: 'Save as &Template…', icon: 'save_template_icon',
     tooltip: 'Keep this document as a starting point for new ones' },
-  { id: 'tour', text: 'Take the guided &tour',
+  { id: 'tour', text: 'Take the guided &tour', icon: 'tour_icon',
     tooltip: 'A multi-page document that shows what kTeX does' },
   { id: 'github', text: '&GitHub…', icon: 'github',
     tooltip: 'Sign in to GitHub, publish this document there or connect it to one of your repositories, and open a document from GitHub' },
@@ -1051,13 +1051,13 @@ const cmds: Command[] = [
 
   // Examples tab: one drop-down of page previews per gallery category.
   ...GALLERY.filter(([cat]) => cat !== 'Start').map(([cat, cls, items]): Command => ({
-    id: `gallery_${slug(cat)}`, text: cat.replace('&', '&&'), icon: 'class_thumbnail', iconArg: cls,
+    id: `gallery_${slug(cat)}`, text: cat.replace('&', '&&'), icon: 'gallery_icon', iconArg: slug(cat),
     popup: 'instant', iconW: 26, iconH: 33, tooltip: `${cat}: ${items.length} examples`,
     menu: items.map((label): MenuItem => ({
       text: label, icon: 'class_thumbnail', iconArg: cls, command: `example:${label}`,
       ...(isBetaExample(label) ? { detail: BETA_DETAIL } : {}) })),
   })),
-  { id: 'gallery_mine', text: 'My templates', icon: 'class_thumbnail', iconArg: 'article',
+  { id: 'gallery_mine', text: 'My templates', icon: 'gallery_icon', iconArg: 'mine',
     popup: 'instant', iconW: 26, iconH: 33, tooltip: 'My templates',
     menu: [{ text: '(no saved templates)', disabled: true }] },
 ]

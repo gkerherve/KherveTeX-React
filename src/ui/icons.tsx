@@ -1581,6 +1581,125 @@ const BOOKISH = new Set(['book', 'report', 'memoir', 'scrbook', 'scrreprt',
 
 // A miniature first page showing the class's layout, like the page
 // previews in Word's template picker. Drawn on a 52 x 66 canvas.
+// Examples tab: one picture per gallery category (arg: its slug), on the
+// class thumbnails' 52 x 66 canvas, so each button says what it holds.
+export function GalleryIcon({ arg = 'articles', size,
+  width = size ? Math.round(size * 52 / 66) : 52, height = size ?? 66 }: IconProps) {
+  const ink = 'var(--thumb-ink)'
+  const t = (x1: number, y1: number, x2: number, y2: number, c = ink, w = 1.2) =>
+    <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={c} strokeWidth={w} strokeLinecap='round' />
+  const page = (x = 6, y = 3, w = 40, h = 60) =>
+    <rect x={x} y={y} width={w} height={h} rx={1.5} fill={PAPER} stroke={INK} strokeWidth={1.6} />
+  const text = (x: number, y: number, w: number, n: number, step = 4) =>
+    Array.from({ length: n }, (_, k) => t(x, y + k * step, x + (k === n - 1 ? w * 0.6 : w), y + k * step))
+  let body: ReactNode
+  switch (arg) {
+    case 'boxes_elements':
+      body = <>{page()}
+        <rect x={11} y={9} width={30} height={14} rx={1.5} fill={TINT} stroke={BLUE} strokeWidth={1.4} />
+        <rect x={11} y={9} width={30} height={4} fill={BLUE} />
+        {text(14, 17, 24, 2)}
+        <rect x={11} y={28} width={30} height={12} rx={1.5} fill='#fdecea' stroke={RED} strokeWidth={1.4} />
+        {text(14, 32, 24, 2)}
+        <rect x={11} y={45} width={30} height={4} rx={2} fill='none' stroke={GREEN} strokeWidth={1.2} />
+        <rect x={11} y={45} width={19} height={4} rx={2} fill={GREEN} />
+        {text(11, 55, 30, 2)}</>
+      break
+    case 'articles':
+      body = <>{page()}
+        {t(16, 10, 36, 10, INK, 2.2)}{t(20, 14, 32, 14)}
+        {text(11, 21, 13, 9)}{text(28, 21, 13, 9)}</>
+      break
+    case 'journals':
+      body = <>{page()}
+        <rect x={6} y={3} width={40} height={9} fill={BLUE} />
+        <text x={26} y={10} textAnchor='middle' fontFamily={SERIF} fontStyle='italic' fontWeight={700} fontSize={7} fill='#fff'>Journal</text>
+        {t(13, 17, 39, 17, INK, 1.8)}
+        <rect x={11} y={21} width={30} height={8} fill={TINT} stroke='none' />
+        {text(13, 23.5, 26, 2, 3)}
+        {text(11, 34, 13, 7)}{text(28, 34, 13, 7)}</>
+      break
+    case 'theses_books':
+      body = <>
+        <path d='M10 8 h30 a2 2 0 0 1 2 2 v46 a2 2 0 0 1 -2 2 h-30 z' fill={BLUE} stroke={INK} strokeWidth={1.6} />
+        <rect x={7} y={8} width={6} height={50} rx={1.5} fill={INK} />
+        <rect x={13} y={58} width={29} height={4} fill={PAPER} stroke={INK} strokeWidth={1.2} />
+        <rect x={17} y={18} width={21} height={13} fill={PAPER} stroke='none' />
+        {t(20, 22, 35, 22, INK, 1.6)}{t(22, 27, 33, 27)}
+        {t(18, 44, 37, 44, '#fff', 1.2)}{t(21, 48, 34, 48, '#fff', 1.2)}</>
+      break
+    case 'teaching':
+      body = <>{page()}
+        {t(14, 10, 38, 10, INK, 2)}
+        {[0, 1, 2].map(k => <g key={k}>
+          <text x={10} y={23 + k * 14} fontFamily={SANS} fontWeight={700} fontSize={6} fill={INK}>{k + 1}.</text>
+          {t(16, 21 + k * 14, 40, 21 + k * 14)}{t(16, 25 + k * 14, 32, 25 + k * 14)}
+        </g>)}
+        <path d='M30 50 l4 5 l9 -12' fill='none' stroke={RED} strokeWidth={2.6} strokeLinecap='round' strokeLinejoin='round' /></>
+      break
+    case 'science':
+      body = <>
+        <path d='M20 6 h12 M22 6 v18 l-12 26 a4 4 0 0 0 3.6 6 h24.8 a4 4 0 0 0 3.6 -6 l-12 -26 v-18' fill={PAPER} stroke={INK} strokeWidth={1.8} strokeLinejoin='round' />
+        <path d='M14.5 40 h23 l5.6 12 a2.4 2.4 0 0 1 -2.2 3.4 h-29.8 a2.4 2.4 0 0 1 -2.2 -3.4 z' fill={GREEN} opacity={0.85} />
+        <circle cx={22} cy={47} r={1.8} fill='#fff' /><circle cx={29} cy={51} r={1.3} fill='#fff' /><circle cx={33} cy={45} r={1.1} fill='#fff' />
+        {t(24, 15, 28, 15)}{t(24, 20, 28, 20)}</>
+      break
+    case 'letters_cv':
+      body = <>
+        <rect x={4} y={18} width={44} height={30} rx={2} fill={PAPER} stroke={INK} strokeWidth={1.8} />
+        <path d='M5 19.5 L26 36 L47 19.5' fill='none' stroke={INK} strokeWidth={1.6} strokeLinejoin='round' />
+        <path d='M5 46.5 L20 32 M47 46.5 L32 32' stroke={INK} strokeWidth={1.2} />
+        <rect x={37} y={22} width={7} height={8} fill={RED} /></>
+      break
+    case 'slides_posters':
+      body = <>
+        {t(26, 10, 26, 14, INK, 1.6)}
+        <rect x={3} y={14} width={46} height={30} rx={1.5} fill={PAPER} stroke={INK} strokeWidth={1.8} />
+        <rect x={3} y={14} width={46} height={6} fill={BLUE} />
+        <rect x={9} y={26} width={14} height={12} fill={TINT} stroke={BLUE} strokeWidth={1} />
+        {text(27, 27, 17, 3, 4)}
+        {t(26, 44, 18, 60, INK, 1.8)}{t(26, 44, 34, 60, INK, 1.8)}</>
+      break
+    case 'planning':
+      body = <>
+        <rect x={4} y={10} width={44} height={46} rx={2} fill={PAPER} stroke={INK} strokeWidth={1.8} />
+        <rect x={4} y={10} width={44} height={10} fill={RED} />
+        {t(14, 6, 14, 14, INK, 2.4)}{t(38, 6, 38, 14, INK, 2.4)}
+        {[0, 1, 2, 3].map(r => [0, 1, 2, 3, 4].map(c =>
+          <rect key={`${r}${c}`} x={8 + c * 8} y={24 + r * 7.5} width={5} height={4.5} fill={r === 1 && c === 2 ? BLUE : TINT} />))}</>
+      break
+    case 'mine':
+      body = <>{page()}
+        {text(11, 12, 30, 4)}
+        <path d='M26 31 l3.5 7.2 7.9 1.1 -5.7 5.6 1.4 7.9 -7.1 -3.8 -7.1 3.8 1.4 -7.9 -5.7 -5.6 7.9 -1.1 z' fill='#f2b01e' stroke={INK} strokeWidth={1.2} strokeLinejoin='round' /></>
+      break
+    default:
+      body = <>{page()}{text(11, 10, 30, 12)}</>
+  }
+  return <svg className='kicon' width={width} height={height} viewBox='0 0 52 66' aria-hidden='true'>{body}</svg>
+}
+
+// Examples ▸ Save as Template: the page kept, a star on it.
+function SaveTemplateIcon(p: IconProps) {
+  return <Svg {...p}>
+    <path d='M5 2.5 h10 l4 4 v15 h-14 z' fill={PAPER} stroke={INK} strokeWidth={1.5} strokeLinejoin='round' />
+    {L(8, 7, 13, 7, INK, 1)}{L(8, 9.5, 15, 9.5, INK, 1)}
+    <path d='M12 11.5 l1.6 3.3 3.6 .5 -2.6 2.5 .6 3.6 -3.2 -1.7 -3.2 1.7 .6 -3.6 -2.6 -2.5 3.6 -.5 z' fill='#f2b01e' stroke={INK} strokeWidth={0.9} strokeLinejoin='round' />
+  </Svg>
+}
+
+// Examples ▸ Take the guided tour: a compass.
+function TourIcon(p: IconProps) {
+  return <Svg {...p}>
+    <circle cx={12} cy={12} r={9.5} fill={PAPER} stroke={INK} strokeWidth={1.5} />
+    <polygon points='12,4.5 14.6,12 12,19.5 9.4,12' fill='none' stroke='none' />
+    <polygon points='15.8,8.2 13.2,13.2 8.2,15.8 10.8,10.8' fill={TINT} stroke={INK} strokeWidth={1} strokeLinejoin='round' />
+    <polygon points='15.8,8.2 13.2,13.2 10.8,10.8' fill={RED} />
+    <circle cx={12} cy={12} r={1.1} fill={INK} />
+    {L(12, 2.5, 12, 4.2, INK, 1.2)}{L(12, 19.8, 12, 21.5, INK, 1.2)}{L(2.5, 12, 4.2, 12, INK, 1.2)}{L(19.8, 12, 21.5, 12, INK, 1.2)}
+  </Svg>
+}
+
 export function ClassThumbnail({ arg = 'article', size,
   width = size ? Math.round(size * 52 / 66) : 52, height = size ?? 66 }: IconProps) {
   const c = arg.toLowerCase()
@@ -1971,7 +2090,7 @@ export const ICONS: Record<string, (p: IconProps) => ReactElement> = {
   keyboard_icon: KeyboardIcon, welcome_icon: WelcomeIcon,
   update_icon: UpdateIcon, about_icon: AboutIcon, style_tile: StyleTile,
   numbered_heading_tile: NumberedHeadingTile,
-  class_thumbnail: ClassThumbnail, color_swatch: ColorSwatch,
+  class_thumbnail: ClassThumbnail, gallery_icon: GalleryIcon, tour_icon: TourIcon, save_template_icon: SaveTemplateIcon, color_swatch: ColorSwatch,
   app_icon: AppIcon, paint_tool: PaintTool,
   eq_fractions: EqFractions, eq_sums: EqSums, eq_integrals: EqIntegrals,
   eq_scripts: EqScripts, eq_derivatives: EqDerivatives, eq_greek: EqGreek,
