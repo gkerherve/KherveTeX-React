@@ -42,6 +42,11 @@
   cursor: default;
 }
 
+/* Closed up when the tabs do not all fit (Ribbon.tsx TabBar): 12 px less
+   a tab, then 18 px less and a hair smaller. */
+.rb-tabs-c1 .rb-tab { margin: 0; padding-left: 6px; padding-right: 6px; }
+.rb-tabs-c2 .rb-tab { margin: 0; padding-left: 3px; padding-right: 3px; font-size: 12.5px; }
+
 .rb-tab:hover { background: var(--hover-blue); }
 
 .rb-tab.on {

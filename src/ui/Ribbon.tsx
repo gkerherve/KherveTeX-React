@@ -774,19 +774,31 @@ function TabBar({ tabs, current, onPick, onFold }: {
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const [overflow, setOverflow] = useState(false)
+  // Too many tabs for the window (a table's two tabs open, a narrow
+  // window): the tabs close up in two steps, so all of them stay in view,
+  // before the scroll arrows are needed. Each step takes this many px off
+  // every tab (ribbon.css .rb-tabs-c1 / .rb-tabs-c2).
+  const [tight, setTight] = useState(0)
+  const SAVE = [0, 12, 18]
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
-    const check = () => setOverflow(el.scrollWidth > el.clientWidth + 1)
+    const check = () => {
+      const need = el.scrollWidth, room = el.clientWidth, n = tabs.length
+      if (need > room + 1 && tight < 2) { setTight(tight + 1); return }
+      // Room again for the looser spacing (with what it would add).
+      if (tight > 0 && need + (SAVE[tight] - SAVE[tight - 1]) * n <= room) { setTight(tight - 1); return }
+      setOverflow(need > room + 1)
+    }
     check()
     const ro = new ResizeObserver(check)
     ro.observe(el)
     return () => ro.disconnect()
-  }, [tabs])
+  }, [tabs, tight])
   const scroll = (dx: number) => ref.current?.scrollBy({ left: dx, behavior: 'smooth' })
   return (
     <>
-      <div ref={ref} className='rb-tabs' role='tablist'>
+      <div ref={ref} className={'rb-tabs' + (tight ? ` rb-tabs-c${tight}` : '')} role='tablist'>
         {tabs.map(t => (
           <button type='button' key={t.name} role='tab' aria-selected={t.name === current}
             className={'rb-tab' + (t.name === current ? ' on' : '') + (t.context ? ' ctx' : '')}
