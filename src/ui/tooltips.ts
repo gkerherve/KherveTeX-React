@@ -83,6 +83,7 @@ export const TIPS: Record<string, Tip> = {
   act_pagebreak: { title: 'Page break', what: 'Starts a new page at the cursor, like Ctrl+Enter in Word.', latex: 'Becomes \\newpage.' },
   act_show_date: { title: 'Date', what: 'Shows or hides the date under the title. Click again to bring it back.', latex: 'Off writes \\date{}; on lets \\maketitle print \\today.' },
   act_poster_block: { title: 'Poster block', what: 'In a tikzposter poster, adds a block (a box with a title bar) after the one the cursor is in. Click its title on the page to rename it; hover it for a grip to move it and × to remove it.', latex: 'Becomes \\block{Title}{...}.' },
+  act_submission_check: { title: 'Check before submitting', what: 'Lists what an examiner or a journal would trip over: references to labels that do not exist, citations missing from the bibliography, labelled figures and tables the text never refers to, lines that run into the margin and references LaTeX could not resolve (these two from the last compile). Click an issue to go to it.', latex: '' },
   act_hrule: { title: 'Horizontal line', what: 'Inserts a thin line across the page to separate sections.', latex: 'Becomes \\hrulefill.' },
   act_help_guide: { title: 'Help', what: 'Opens the kTeX user guide: how to write, insert equations, figures, tables and references, and how the PDF is made.', latex: '' },
   act_shortcuts: { title: 'Keyboard Shortcuts', what: 'Lists every keyboard shortcut, most of them the same as Word\'s.', latex: '' },

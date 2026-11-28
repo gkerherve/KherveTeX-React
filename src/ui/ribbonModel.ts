@@ -543,6 +543,7 @@ const cmds: Command[] = [
   { id: 'theme_light', text: 'Light', checkable: true, group: 'theme', checked: true },
   { id: 'theme_dark', text: 'Dark', checkable: true, group: 'theme' },
   { id: 'spell_check', text: 'Check &spelling', icon: 'spell_check', checkable: true, checked: true },
+  { id: 'submission_check', text: 'Check before submitting', icon: 'element', iconArg: 'checklist' },
   { id: 'spelling_list', text: 'Spelling &list', icon: 'spelling_list', shortcut: 'F7', checkable: true },
 
   // Git
@@ -1206,7 +1207,7 @@ export const RIBBON_TABS: RibbonTab[] = [
     { label: 'Captions', large: ['caption', 'crossref', 'captions'] },
   ] },
   { name: 'Review', groups: [
-    { label: 'Proofing', large: ['spell_check', 'spelling_list'] },
+    { label: 'Proofing', large: ['spell_check', 'spelling_list', 'submission_check'] },
     { label: 'Comments', large: ['comment'], rows: [['prev_change'], ['next_change']], text: true },
     { label: 'Tracking', large: ['track_changes'], rows: [['markup_view'], ['markup_options']], text: true },
     { label: 'Changes', large: ['accept_comment', 'reject_comment', 'review_log'] },

@@ -133,3 +133,15 @@
 .rl-head { font-size: 11px; color: #777; font-weight: 600; position: sticky; top: 0; background: #fff; }
 .kt-findbar-count { min-width: 74px; font-size: 11px; color: #555; text-align: center; }
 .kt-findbar-count.none { color: #b3261e; }
+
+/* Review ▸ Check before submitting (SubmissionCheckDialog.tsx). */
+.dlg-subcheck { width: min(620px, 92vw); }
+.sc-body { max-height: 65vh; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+.sc-note { margin: 0; font-size: 12px; color: #6b5200; background: #fff8e1; border: 1px solid #f0d98c; border-radius: 3px; padding: 5px 8px; }
+.sc-ok { margin: 0; font-size: 13px; color: #2e6b2e; }
+.sc-group ul { margin: 4px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
+.sc-head { font-size: 12px; font-weight: 600; color: #333; }
+.sc-count { display: inline-block; min-width: 1.4em; padding: 0 5px; margin-left: 4px; border-radius: 8px; background: #e6ecf5; color: #2b579a; font-size: 11px; text-align: center; }
+.sc-item { display: block; width: 100%; text-align: left; font: inherit; font-size: 12.5px; color: #222; padding: 3px 6px; border: 1px solid transparent; border-radius: 3px; background: none; }
+.sc-go { cursor: pointer; }
+.sc-go:hover { background: #eef3fa; border-color: #c5d5ea; }
