@@ -5,13 +5,13 @@
 // compiled PDF (app/rawPictures.ts) once there is one, and a block that
 // prints nothing (\appendix, \vspace) takes no room on the page.
 import type { Node as PMNode } from 'prosemirror-model'
-import { Plugin, PluginKey, TextSelection, type EditorState } from 'prosemirror-state'
+import { NodeSelection, Plugin, PluginKey, TextSelection, type EditorState } from 'prosemirror-state'
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view'
 import type { DocMeta } from '../core/model.ts'
 import { parseWidget } from '../core/widgets.ts'
 import { renderMath } from '../math/render.ts'
 import { tocBlock } from './toc.ts'
-import { isExamCover, parseQuestions, type ExamQuestion } from '../core/exam.ts'
+import { isExamCover, isQuestionsBlock, parseQuestions, type ExamQuestion } from '../core/exam.ts'
 
 // ---------------------------------------------------------- small parser
 
@@ -470,7 +470,7 @@ function verbatimDecos(doc: PMNode): Decoration[] {
 
 // The app's Edit window for a letter (app/actions/letter.ts); without it a
 // click shows the LaTeX.
-export const rawLookHooks: { letter: (() => void) | null } = { letter: null }
+export const rawLookHooks: { letter: (() => void) | null; exam: ((pos: number) => void) | null } = { letter: null, exam: null }
 
 // `meta`: the document's settings (the letter's sender, its class).
 export function rawLookPlugin(meta: (state: EditorState) => DocMeta | null, fontPx: () => number): Plugin {
@@ -490,6 +490,10 @@ export function rawLookPlugin(meta: (state: EditorState) => DocMeta | null, font
     // How many times each block's text has come up (the same LaTeX twice
     // is two pictures).
     const seen = new Map<string, number>()
+    // An exam cover's table of marks is drawn from the questions: redrawn
+    // when they change.
+    let marks = ''
+    if (cls === 'exam') state.doc.forEach(n => { if (n.type.name === 'raw_latex' && /\\begin\{questions\}/.test(n.textContent)) marks += n.textContent })
     state.doc.forEach((node, pos) => {
       if (node.type.name !== 'raw_latex') return
       const text = node.textContent
@@ -499,7 +503,10 @@ export function rawLookPlugin(meta: (state: EditorState) => DocMeta | null, font
       if (wanted) seen.set(key, nth + 1)
       // Being edited (the caret moved or clicked into it): the code. A
       // document just opened, its caret at the start, keeps the drawing.
-      if (editing && from <= pos + node.nodeSize - 1 && to >= pos + 1) return
+      // An exam's questions and cover are objects (atomicRaw.ts): a click
+      // selects them, their Edit window changes them; never shown as code.
+      const exam = cls === 'exam' && (isQuestionsBlock(text) || isExamCover(text))
+      if (!exam && editing && from <= pos + node.nodeSize - 1 && to >= pos + 1) return
       const px = fontPx()
       const look = native ? rawLookOf(node, state.doc, m, px) : null
       if (look) {
@@ -509,6 +516,50 @@ export function rawLookPlugin(meta: (state: EditorState) => DocMeta | null, font
           el.classList.add('kt-widget')
           el.contentEditable = 'false'
           const isLetter = el.classList.contains('kt-rl-letter')
+          if (exam) {
+            const name = isQuestionsBlock(text) ? 'Exam questions' : 'Exam cover'
+            el.title = `${name}: click to select, double-click to edit${rawLookHooks.exam ? '' : ' its LaTeX'}`
+            const at = () => {
+              const p = view.posAtDOM(el, 0)
+              const before = view.state.doc.resolve(p).nodeBefore
+              return before ? p - before.nodeSize : -1
+            }
+            const tag = div('kt-widget-tag')
+            tag.textContent = name
+            const x = document.createElement('button')
+            x.type = 'button'
+            x.className = 'kt-widget-close'
+            x.textContent = '\u00d7'
+            x.title = `Remove the ${name.toLowerCase()}`
+            x.addEventListener('mousedown', e => {
+              e.preventDefault()
+              e.stopPropagation()
+              const p = at()
+              const n = p >= 0 ? view.state.doc.nodeAt(p) : null
+              if (!n) return
+              const tr = view.state.tr.delete(p, p + n.nodeSize)
+              tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(p, tr.doc.content.size))))
+              view.dispatch(tr.scrollIntoView())
+              view.focus()
+            })
+            el.prepend(tag)
+            el.appendChild(x)
+            el.addEventListener('mousedown', e => {
+              e.preventDefault()
+              const p = at()
+              if (p < 0) return
+              view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, p)))
+              view.focus()
+            })
+            el.addEventListener('dblclick', e => {
+              e.preventDefault()
+              const p = at()
+              if (p < 0) return
+              if (rawLookHooks.exam) rawLookHooks.exam(p)
+              else toCode(view, p)
+            })
+            return el
+          }
           el.title = isLetter && rawLookHooks.letter ? 'Click to edit the letter (its LaTeX is in the Code view)' : 'Click to edit its LaTeX'
           el.addEventListener('mousedown', e => {
             e.preventDefault()
@@ -517,7 +568,7 @@ export function rawLookPlugin(meta: (state: EditorState) => DocMeta | null, font
             toCode(view, pos)
           })
           return el
-        }, { side: -1, ignoreSelection: true, key: `rl:${pos}:${cls}:${px}:${m.preamble_extras ?? ''}:${node.textContent}` }))
+        }, { side: -1, ignoreSelection: true, key: `rl:${pos}:${cls}:${px}:${m.preamble_extras ?? ''}:${node.textContent}${/\\gradetable/.test(node.textContent) ? marks : ''}` }))
         return
       }
       // Prints nothing: no room on the page (a \vspace its space), a

@@ -4,6 +4,7 @@
 // footnotes, cross-references, raw LaTeX blocks, theorems, highlights and
 // comments.
 import './letter.ts'
+import './exam.ts'
 import { NodeSelection, TextSelection } from 'prosemirror-state'
 import { information } from '../../platform/MessageBox'
 import { redo, undo } from 'prosemirror-history'

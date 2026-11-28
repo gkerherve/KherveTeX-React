@@ -2244,3 +2244,38 @@ export function serializeProjectMaster(proj: Project, chapterDocs: Document[] | 
   return `${documentclassLine(m)}\n${packages}\n${classSetup}${preambleMeta}`
     + `\\begin{document}\n${body}${bibLines}\\end{document}\n`
 }
+
+// ---------- the exam class's blocks (core/exam.ts reads them back) ----------
+
+// \begin{questions} ... \end{questions}: each question with its points,
+// its parts, the solutions (printed with the class option `answers`) and
+// the empty answer box under it.
+export function examQuestionsLatex(qs: readonly import('./exam.ts').ExamQuestion[]): string {
+  const pts = (n: number) => (n > 0 ? `[${n}]` : '')
+  const sol = (s: string) => (s.trim() ? `\\begin{solution}${s.trim()}\\end{solution}\n` : '')
+  let out = '\\begin{questions}\n'
+  for (const q of qs) {
+    out += `\\question${pts(q.points)} ${q.text.trim()}\n`
+    if (q.parts.length) {
+      out += '\\begin{parts}\n'
+      for (const p of q.parts) out += `\\part${pts(p.points)} ${p.text.trim()}\n` + sol(p.solution)
+      out += '\\end{parts}\n'
+    }
+    out += sol(q.solution)
+    if (q.box.trim()) out += `\\makeemptybox{${q.box.trim()}}\n`
+  }
+  return out + '\\end{questions}'
+}
+
+// The cover above the questions: the note in one or two frames, a line
+// for the name, the table of marks.
+export function examCoverLatex(c: import('./exam.ts').ExamCover): string {
+  const parts: string[] = []
+  if (c.note.trim()) {
+    const box = `\\parbox{0.85\\textwidth}{\\centering ${c.note.trim()}}`
+    parts.push(`\\begin{center}\\fbox{${c.double ? `\\fbox{${box}}` : box}}\\end{center}`)
+  }
+  if (c.name.trim()) parts.push(`\\makebox[\\textwidth]{${c.name.trim()}:\\enspace\\hrulefill}`)
+  if (c.grades) parts.push('\\begin{center}\\gradetable[h][questions]\\end{center}')
+  return parts.join('\n\\vspace{0.5em}\n')
+}
