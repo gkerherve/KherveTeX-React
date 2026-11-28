@@ -1207,3 +1207,11 @@ body.kt-latex-source .kt-verb-hide { display: inline; color: #8a8a8a; }
 .kt-flow pre.kt-sel-block + .kt-widget, .kt-flow pre.kt-sel-block + .kt-toc { background-color: color-mix(in srgb, Highlight 55%, transparent) !important; }
 .kt-flow .kt-sel-block .kt-math-svg, .kt-flow .kt-sel-block img { background-color: color-mix(in srgb, Highlight 55%, transparent); }
 .kt-flow .kt-sel-block.kt-theorem { box-shadow: inset 0 0 0 999px color-mix(in srgb, Highlight 35%, transparent); }
+
+/* kTeX's own text cursor (caret.ts): the browser's hidden in the page,
+   kept in text boxes on it (a poster block's title, a widget's field). */
+.kt-flow.kt-own-caret { caret-color: transparent; }
+.kt-flow.kt-own-caret input, .kt-flow.kt-own-caret textarea, .kt-flow.kt-own-caret [contenteditable='true'] { caret-color: auto; }
+.kt-caret { position: fixed; z-index: 30; pointer-events: none; border-radius: 0.5px; }
+.kt-caret-blink { animation: kt-caret-blink 1.06s steps(1, end) infinite; animation-delay: 0.5s; }
+@keyframes kt-caret-blink { 0%, 50% { opacity: 1; } 50.01%, 100% { opacity: 0; } }

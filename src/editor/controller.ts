@@ -26,6 +26,7 @@ import { runAction } from '../app/actions.ts'
 import { blockMoverPlugin } from './blockMover.ts'
 import { pageBreakPlugin } from './pageBreakView.ts'
 import { spaceMarksPlugin } from './spaceMarks.ts'
+import { caretPlugin } from './caret.ts'
 import type { EquationEditing } from '../app/actions/math.ts'
 import type { PageEditing } from '../app/actions/page.ts'
 import type { PageFurniture, PdfTypography } from '../app/pageAnchors.ts'
@@ -388,7 +389,7 @@ export class EditorController implements ViewHost {
       bibliographyPlugin(), moderncvPlugin(), posterPlugin(), pageBreakPlugin(), spaceMarksPlugin(), pagesPlugin(), spellPlugin(), spellCurrentPlugin(),
       autoBibliographyPlugin(() => extraBib, () => { void runAction('manage_references') }),
       ...editorKeymaps({ run: id => { void runAction(id); return true } }),
-      history(), tableEditing(), gapCursor(), dropCursor(), trackPlugin(), autocorrectPlugin(), blockMoverPlugin(),
+      history(), tableEditing(), gapCursor(), dropCursor(), trackPlugin(), autocorrectPlugin(), blockMoverPlugin(), caretPlugin(),
     ]
   }
 
