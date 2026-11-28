@@ -554,7 +554,8 @@ export function tableCellStyles(node: PMNode): { offset: number; style: string }
       }
       const bottomRow = r + cell.attrs.rowspan - 1
       const top = r === 0 ? heavy : 0
-      const bottom = bottomRow >= last ? heavy : (r === 0 && last > 0 ? thin : style === 'grid' ? 0.8 : 0)
+      // The rule under the first row only under a header row (as printed).
+      const bottom = bottomRow >= last ? heavy : (r === 0 && last > 0 && header ? thin : style === 'grid' ? 0.8 : 0)
       const left = vrules[c] ? 0.8 : 0
       const right = vrules[Math.min(ncols, c + cell.attrs.colspan)] ? 0.8 : 0
       const shade: string | null = cell.attrs.shade
@@ -585,7 +586,7 @@ export function tableCellStyles(node: PMNode): { offset: number; style: string }
         // booktabs leaves room around its rules (\belowrulesep 0.65ex under
         // \toprule and \midrule, \aboverulesep 0.4ex over \midrule and
         // \bottomrule): a tabular's \hline leaves none.
-        + (booktabs && !fancy ? `padding-top:${r <= 1 ? 0.28 : 0}em;padding-bottom:${(r === 0 && last > 0) || bottomRow >= last ? 0.17 : 0}em;` : '')
+        + (booktabs && !fancy ? `padding-top:${r === 0 || (r === 1 && header) ? 0.28 : 0}em;padding-bottom:${(r === 0 && last > 0 && header) || bottomRow >= last ? 0.17 : 0}em;` : '')
       // Header row bold; unedited cells show their LaTeX's bold / italic.
       // Bold or italic only when all of the cell's text is (a Word form's
       // cell with a bold heading over plain text is not bold).

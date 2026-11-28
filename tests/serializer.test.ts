@@ -448,13 +448,20 @@ describe('test_serializer.py', () => {
 
   it('test_booktabs_table_serializes_rules_and_package', () => {
     const out = serializeDocument(document([
-      table({ rows: [['A', 'B'], ['1', '2']], caption: 'c', style: 'booktabs' }),
+      table({ rows: [['A', 'B'], ['1', '2']], caption: 'c', style: 'booktabs', header: true }),
     ]))
     expect(out).toContain('\\toprule')
     expect(out).toContain('\\midrule')
     expect(out).toContain('\\bottomrule')
     expect(out).not.toContain('\\hline')
     expect(out).toContain('\\usepackage{booktabs}')
+  })
+
+  it('a table without a header row has no rule under its first row (v623)', () => {
+    const out = serializeDocument(document([table({ rows: [['A', 'B'], ['1', '2']], caption: 'c', style: 'booktabs' })]))
+    expect(out).toContain('\\toprule')
+    expect(out).not.toContain('\\midrule')
+    expect(out).toContain('\\bottomrule')
   })
 
   it('test_plain_table_keeps_hline_and_no_booktabs', () => {

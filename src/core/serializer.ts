@@ -813,7 +813,8 @@ function serializeTable(node: Table, floatH = true, breakTables = false): string
     if (fancy && i === 0 && (fancyHead === 'banded' || fancyHead === 'header')) rowStr = `\\rowcolor[HTML]{${fancy.color}}` + rowStr
     if (fancy?.kind === 'banded' && i > 0 && i % 2 === 0) rowStr = `\\rowcolor[HTML]{${tint(fancy.color, 12)}}` + rowStr
     if (fancy?.kind === 'header' && i > 0 && i < node.rows.length - 1) rowStr += ' ' + hr(FANCY_RULE_GREY, 0.4)
-    if (i === 0 && node.rows.length > 1 && midRule) {
+    // The rule under the first row marks it as the header: none without one.
+    if (i === 0 && node.rows.length > 1 && midRule && node.header) {
       rowStr += ' ' + midRule
     } else if (grid && i < node.rows.length - 1) {
       rowStr += ' ' + gridRule(i, cols, covered)
