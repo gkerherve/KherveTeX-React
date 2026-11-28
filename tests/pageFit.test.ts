@@ -312,3 +312,13 @@ describe('algorithm lines', () => {
     expect(rows.map(r => r.text)).toEqual(['if x', 'a = 1', 'else', 'a = 2', 'end if'])
   })
 })
+
+describe('justified text set a little tighter (plugins.ts)', () => {
+  it('narrows the spaces of justified body paragraphs and list items only', async () => {
+    const { justifySpacing } = await import('../src/editor/plugins.ts')
+    expect(justifySpacing('paragraph', 'justify')).toBe('word-spacing:-0.05em;')
+    expect(justifySpacing('list_item', 'justify')).toBe('word-spacing:-0.05em;')
+    expect(justifySpacing('paragraph', 'left')).toBe('')
+    for (const n of ['section', 'title', 'theorem', 'raw_latex', 'abstract']) expect(justifySpacing(n, 'justify')).toBe('')
+  })
+})

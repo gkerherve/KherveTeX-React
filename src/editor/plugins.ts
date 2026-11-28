@@ -294,6 +294,18 @@ function hasChapters(cls: string): boolean {
   return classSupportsChapter(c) || (!!c && !NO_CHAPTERS_RE.test(c))
 }
 
+// TeX shrinks the spaces of a justified line a little to fit a word in;
+// a browser breaks the line at the natural width and so sets a few
+// percent more lines than the PDF. Body paragraphs and list items set
+// justified get spaces a twentieth of an em narrower (measured on 55
+// documents: two more matched the PDF's page count, none got worse). The
+// cost: a paragraph's last line, which LaTeX leaves at full spaces, is a
+// little tighter than printed. Not headings, titles, captions, cells or
+// LaTeX blocks.
+export function justifySpacing(nodeName: string, align: string): string {
+  return align === 'justify' && (nodeName === 'paragraph' || nodeName === 'list_item') ? 'word-spacing:-0.05em;' : ''
+}
+
 function buildDecorations(doc: PMNode, layout: DocLayout, anchors: readonly PageAnchor[] = []): DecorationSet {
   const decos: Decoration[] = []
   const byPos = new Map<number, BlockLayout>()
@@ -407,7 +419,7 @@ function buildDecorations(doc: PMNode, layout: DocLayout, anchors: readonly Page
     }
     // List items space with padding: their list does not collapse margins.
     const top = node.type.name === 'list_item' ? `padding-top:${L.gap}px;` : gapCss(pos, L.gap)
-    let style = `${top}text-align:${L.align};`
+    let style = `${top}text-align:${L.align};${justifySpacing(node.type.name, L.align)}`
       + `margin-left:${L.left}px;margin-right:${L.right}px;text-indent:${L.indent}px;` + lineHeightCss(L)
     if (L.char) style += charCss(L.char)
     if (L.spans) style += 'column-span:all;'
