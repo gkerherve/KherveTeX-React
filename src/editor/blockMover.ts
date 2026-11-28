@@ -5,6 +5,7 @@
 import { NodeSelection, Plugin, TextSelection, type EditorState } from 'prosemirror-state'
 import type { EditorView } from 'prosemirror-view'
 import { parseWidget } from '../core/widgets.ts'
+import { isCallout } from '../core/model.ts'
 import { isAtomicRaw, posterBlockFoot, posterBlockHead } from './atomicRaw.ts'
 
 // A drag started from a block's own handle (a page break's, a poster
@@ -95,10 +96,17 @@ export function blockMoverPlugin(): Plugin {
       grip.title = 'Drag to move'
       grip.textContent = '⋮⋮'
       grip.hidden = true
+      // A theorem, lemma, proof…: a × at its top right removes it with its
+      // text (Undo brings it back). A coloured box has its own × (plugins.ts).
+      const close = document.createElement('button')
+      close.type = 'button'
+      close.className = 'kt-move-close'
+      close.textContent = '\u00d7'
+      close.hidden = true
       const line = document.createElement('div')
       line.className = 'kt-move-line'
       line.hidden = true
-      document.body.append(grip, line)
+      document.body.append(grip, close, line)
 
       let hover: Unit | null = null
       let drag: { unit: Unit; target: number | null } | null = null
@@ -110,7 +118,16 @@ export function blockMoverPlugin(): Plugin {
         grip.style.left = `${r.left - 22}px`
         grip.style.top = `${r.top + 1}px`
         grip.hidden = false
+        const n = view.state.doc.nodeAt(u.from)
+        if (n?.type.name === 'theorem' && !isCallout(n.attrs.kind)) {
+          const name = String(n.attrs.kind)
+          close.title = `Remove this ${name} and its text (Undo brings it back)`
+          close.style.left = `${r.right + 6}px`
+          close.style.top = `${r.top + 1}px`
+          close.hidden = false
+        } else close.hidden = true
       }
+      const hide = () => { hover = null; grip.hidden = true; close.hidden = true }
       const onMove = (e: MouseEvent) => {
         if (drag || !view.editable) return
         const at = view.posAtCoords({ left: e.clientX, top: e.clientY })
@@ -123,10 +140,10 @@ export function blockMoverPlugin(): Plugin {
         } else if (hover) {
           // A moment to reach the grip in the margin.
           clearTimeout(hideTimer)
-          hideTimer = window.setTimeout(() => { if (!drag) { hover = null; grip.hidden = true } }, 400)
+          hideTimer = window.setTimeout(() => { if (!drag) hide() }, 400)
         }
       }
-      const onScroll = () => { if (!drag) { hover = null; grip.hidden = true } }
+      const onScroll = () => { if (!drag) hide() }
 
       // The boundary nearest the mouse: before a unit, or at the very end.
       // In columns (a poster, a two-column page) the column under the mouse
@@ -178,6 +195,7 @@ export function blockMoverPlugin(): Plugin {
         document.body.classList.remove('kt-moving')
         line.hidden = true
         grip.hidden = true
+        close.hidden = true
         const d = drag
         drag = null
         hover = null
@@ -190,11 +208,25 @@ export function blockMoverPlugin(): Plugin {
         if (e.button !== 0 || !hover) return
         e.preventDefault()
         drag = { unit: hover, target: null }
+        close.hidden = true
         document.body.classList.add('kt-moving')
         window.addEventListener('mousemove', dragMove, true)
         window.addEventListener('mouseup', dragEnd, true)
       })
       grip.addEventListener('mouseenter', () => clearTimeout(hideTimer))
+      close.addEventListener('mouseenter', () => clearTimeout(hideTimer))
+      close.addEventListener('mousedown', e => {
+        if (e.button !== 0 || !hover) return
+        e.preventDefault()
+        e.stopPropagation()
+        const { from, to } = hover
+        hide()
+        const tr = view.state.tr.delete(from, to)
+        if (!tr.doc.childCount) tr.insert(0, view.state.schema.nodes.paragraph.create())
+        tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(from, tr.doc.content.size))))
+        view.dispatch(tr.scrollIntoView())
+        view.focus()
+      })
       // A block's own handle (a page break's, a poster block's title bar).
       const onStart = (e: Event) => {
         const pos = (e as CustomEvent<{ pos: number }>).detail?.pos
@@ -213,12 +245,15 @@ export function blockMoverPlugin(): Plugin {
       const sc = scrollerOf(view.dom)
       sc?.addEventListener('scroll', onScroll)
       return {
-        update() { if (!drag && hover) { hover = null; grip.hidden = true } },
+        // The text changed under it: the grip and × go until the next hover
+        // (not for a selection or the page being laid out again).
+        update(v, prev) { if (!drag && hover && v.state.doc !== prev.doc) hide() },
         destroy() {
           view.dom.removeEventListener(MOVE_EVENT, onStart)
           host.removeEventListener('mousemove', onMove)
           sc?.removeEventListener('scroll', onScroll)
           grip.remove()
+          close.remove()
           line.remove()
         },
       }

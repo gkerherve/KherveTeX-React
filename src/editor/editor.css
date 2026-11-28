@@ -918,6 +918,21 @@ body.kt-moving .kt-pb-line { pointer-events: none; }
   user-select: none;
 }
 .kt-move-grip:hover { color: #1F6FB5; border-color: #1F6FB5; }
+/* A theorem's × (blockMover.ts), at its top right. */
+.kt-move-close {
+  position: fixed;
+  z-index: 40;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 3px;
+  font: 16px/18px Arial, sans-serif;
+  color: #555;
+  background: #fff;
+  border: 1px solid #c8c8c8;
+  cursor: pointer;
+}
+.kt-move-close:hover { background: #fde7e7; color: #b71c1c; border-color: #e0a0a0; }
 .kt-move-line {
   position: fixed;
   z-index: 40;
