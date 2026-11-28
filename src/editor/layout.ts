@@ -19,6 +19,13 @@ import { baselineskipPt, pdfFont, type ScreenFont } from './latexFonts.ts'
 // top (Latin Modern's ascent over its line height).
 import { tocBlock } from './toc.ts'
 import { parseWidget } from '../core/widgets.ts'
+// 1 -> A, 26 -> Z, 27 -> AA (LaTeX's \\Alph stops at Z).
+function letterOf(n: number): string {
+  let out = ''
+  for (let k = n; k > 0; k = Math.floor((k - 1) / 26)) out = String.fromCharCode(65 + ((k - 1) % 26)) + out
+  return out || '0'
+}
+
 export const PAGE_BREAK_RE = /^\s*\\(?:newpage|clearpage|pagebreak|cleardoublepage)\s*$/
 export const BASELINE_AT = 0.79
 export const PX_PER_CM = 96 / 2.54
@@ -546,6 +553,10 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
   // project's second document was "Chapter 1" again, its sections 1.1.
   const counters = classChapters ? [offset[0] + (offset[1] ?? 0), ...offset.slice(2), 0] : [...offset]
   let eq = 0, thm = 0
+  // After \appendix: the top level restarts and is lettered (A, B, C),
+  // a chapter called "Appendix A" (the contents list does the same, toc.ts).
+  let appendix = false
+  const APPENDIX_RE = /^\s*\\appendix\b/
   let prevState: number | null = null
   let prevLead = body.leading
   const out: BlockLayout[] = []
@@ -648,6 +659,11 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
     if (geometry.cols <= 1 && isBreakAt(i - 1) && onSheet) startsSheet = true
     const textBreak = geometry.cols <= 1 && isBreakAt(i - 1) && onSheet
     if (state === S.RAW && PAGE_BREAK_RE.test(text)) { L.top = 0; L.bottom = 0 }
+    if (state === S.RAW && APPENDIX_RE.test(text)) {
+      appendix = true
+      const top = hasChapters ? 0 : 1
+      for (let k = top; k < counters.length; k++) counters[k] = 0
+    }
     // A table of contents right under the title keeps the room for the date.
     if (state === S.RAW && i === afterDate && look.date && !out[dateLine]?.spans && tocBlock(text)) L.top = look.date.gap * pt
     L.breakBefore = startsSheet
@@ -668,8 +684,11 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
       counters[level] += 1
       for (let k = level + 1; k < counters.length; k++) counters[k] = 0
       const start = hasChapters ? 0 : 1
-      number = counters.slice(start, level + 1).join('.')
+      const parts = counters.slice(start, level + 1).map(String)
+      if (appendix && parts.length) parts[0] = letterOf(counters[start])
+      number = parts.join('.')
       const chapterNumber = number
+      const chapterWord = appendix ? 'Appendix' : 'Chapter'
       const key = styleKey(state)!
       const spec = look[key] ?? ({} as StyleSpec)
       const aboveChapter = level === 0 && !!look.chapter_label
@@ -677,16 +696,16 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
       if ((level <= 1 || state <= 2) && text.trim()) {
         heads.push({
           pos: b.pos, isChapter: level === 0,
-          text: (level === 0 ? `Chapter ${chapterNumber}. ` : number ? `${number} ` : '') + text.trim(),
+          text: (level === 0 ? `${chapterWord} ${chapterNumber}. ` : number ? `${number} ` : '') + text.trim(),
           level: Math.max(1, state >= 1 && state <= 5 ? state : 1),
           title: text.trim(), number: level !== 0 ? number.replace(/\.+$/, '') : chapterNumber,
         })
       }
-      if (aboveChapter) number = `Chapter ${chapterNumber}`
+      if (aboveChapter) number = `${chapterWord} ${chapterNumber}`
     }
     if (state === S.MATH_BLOCK && mathBlockIsNumbered(node.attrs.latex, node.attrs.numbered)) {
       eq += 1
-      L.equationNumber = hasChapters ? `(${counters[0]}.${eq})` : `(${eq})`
+      L.equationNumber = hasChapters ? `(${appendix ? letterOf(counters[0]) : counters[0]}.${eq})` : `(${eq})`
     }
     if (state === S.MATH_BLOCK) {
       // \abovedisplayskip / \belowdisplayskip: 12pt at 12pt.
@@ -737,7 +756,7 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
       if (L.spans) L.padBottom = d.gap * pt
     }
     L.above = labels
-    const onOwnLine = key === 'h1' && !!look.chapter_label && number.startsWith('Chapter ')
+    const onOwnLine = key === 'h1' && !!look.chapter_label && /^(?:Chapter|Appendix) /.test(number)
     if (!onOwnLine && number) {
       L.number = number
       L.numberStyle = 'heading'
@@ -958,7 +977,9 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
       // The title is a paragraph under the "Chapter N" line.
       up = (lab.gap ?? 0) + parExtra + lineExtra * lead
       const parts = number.split(/\s+/)
-      const t = number ? `${lab.text} ${parts[parts.length - 1]}`.trim() : ''
+      // After \appendix, "Appendix A" (\appendixname) in place of "Chapter".
+      const word = number.startsWith('Appendix ') && /^Chapter$/i.test(lab.text.trim()) ? 'Appendix' : lab.text
+      const t = number ? `${word} ${parts[parts.length - 1]}`.trim() : ''
       if (t) labels.push(labelEntry(lab, t, up * pt, !!lab.centred))
     }
     if (underTitle && above !== null && look.date) above += look.date.gap

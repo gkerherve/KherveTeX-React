@@ -322,3 +322,35 @@ describe('justified text set a little tighter (plugins.ts)', () => {
     for (const n of ['section', 'title', 'theorem', 'raw_latex', 'abstract']) expect(justifySpacing(n, 'justify')).toBe('')
   })
 })
+
+describe('appendices lettered as LaTeX letters them (layout.ts)', () => {
+  const R = (t: string) => M.rawLatex(t)
+  const P = (t: string) => M.paragraph([M.text(t)])
+  it('a chapter after \\appendix is "Appendix A", its sections A.1', () => {
+    const meta = M.docMeta({ title: '', documentclass: 'report' })
+    const pm = docToPM(M.document([
+      M.section(1, [M.text('Intro')]), P('Text.'), M.section(1, [M.text('Method')]), P('Text.'),
+      R('\\appendix'), M.section(1, [M.text('Proofs')]), M.section(2, [M.text('First proof')]), P('Text.'),
+    ], meta))
+    const L = layoutDocument(pm, meta)
+    const at = (name: string) => {
+      let pos = -1
+      pm.forEach((n, p) => { if (n.textContent === name) pos = p })
+      return L.blocks.find(b => b.pos === pos)!
+    }
+    const labelOf = (b: { above: { text: string }[]; number: string }) => b.above.map(a => a.text).join(' ') || b.number
+    expect(labelOf(at('Method'))).toBe('Chapter 2')
+    expect(labelOf(at('Proofs'))).toBe('Appendix A')
+    expect(at('First proof').number.trim()).toBe('A.1')
+  })
+  it('in a class without chapters the sections are A, B', () => {
+    const meta = M.docMeta({ title: '', documentclass: 'article' })
+    const pm = docToPM(M.document([M.section(1, [M.text('Intro')]), R('\\appendix'), M.section(1, [M.text('Data')]), M.section(2, [M.text('Sub')]), M.section(1, [M.text('Code')])], meta))
+    const L = layoutDocument(pm, meta)
+    const num = (name: string) => { let pos = -1; pm.forEach((n, p) => { if (n.textContent === name) pos = p }); return L.blocks.find(b => b.pos === pos)!.number.trim() }
+    expect(num('Intro')).toBe('1')
+    expect(num('Data')).toBe('A')
+    expect(num('Sub')).toBe('A.1')
+    expect(num('Code')).toBe('B')
+  })
+})
