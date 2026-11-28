@@ -418,6 +418,14 @@ body.kt-latex-source .kt-inline-raw-shown > .kt-raw-source {
   font-weight: 400;
   font-style: normal;
 }
+/* An empty line holds only the editor's placeholder line break; with the ¶
+   after it, the ¶ went onto a second line under the caret (and the empty
+   line stood twice as tall). The ¶ alone keeps the line, the caret
+   standing just before it, as in Word. */
+.kt-show-marks > p > br.ProseMirror-trailingBreak:only-child,
+.kt-show-marks > h2 > br.ProseMirror-trailingBreak:only-child,
+.kt-show-marks li > br.ProseMirror-trailingBreak:only-child,
+.kt-show-marks > div > br.ProseMirror-trailingBreak:only-child { display: none; }
 
 /* Two or three columns (column_count, or a class's own). Each sheet's
    share of the flow is one row of CSS columns; the rows are cut by
