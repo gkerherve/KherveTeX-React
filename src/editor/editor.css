@@ -619,7 +619,26 @@ body.kt-latex-source .kt-inline-raw-shown > .kt-raw-source {
   font-family: 'KTeX LMRoman10', 'Latin Modern Roman', serif; font-weight: 700;
   font-size: var(--kt-tp-head-size); line-height: 1; color: #fff; cursor: text;
 }
-.kt-raw.kt-tp-head-source { margin-top: var(--kt-tp-gap) !important; }
+/* Its grip, × and title edited in place (posterView.ts): sized with the
+   poster (pt), which the page view shows scaled down. */
+.kt-tp-head-title { position: relative; cursor: pointer; user-select: none; }
+.kt-tp-head-text { cursor: text; padding: 0 60pt; }
+.kt-tp-head-text:hover { text-decoration: underline dotted rgba(255, 255, 255, .7); }
+.kt-tp-grip {
+  position: absolute; left: 14pt; top: 50%; transform: translateY(-50%); display: none; width: 34pt; height: 50pt;
+  border-radius: 6pt; background: rgba(255, 255, 255, .92); color: #555; cursor: grab;
+  font: 700 26pt/50pt system-ui, sans-serif; letter-spacing: -6pt; text-align: center;
+}
+.kt-flow .kt-tp-head-title .kt-tp-close {
+  top: 50%; right: 14pt; transform: translateY(-50%); width: 44pt; height: 44pt; font: 34pt/40pt Arial, sans-serif; border-radius: 6pt;
+}
+.kt-tp-head-title:hover .kt-tp-grip, .kt-tp-head-title:hover .kt-tp-close,
+.kt-tp-head.ProseMirror-selectednode .kt-tp-grip, .kt-tp-head.ProseMirror-selectednode .kt-tp-close { display: block; }
+.kt-raw.kt-tp-head.ProseMirror-selectednode { outline: 6pt solid #6d93cf; outline-offset: 2pt; }
+.kt-tp-head-input {
+  width: 75%; font: inherit; font-size: var(--kt-tp-head-size); line-height: 1.2; text-align: center;
+  color: #000; background: #fff; border: 2pt solid #6d93cf; border-radius: 6pt; padding: 4pt 10pt;
+}
 .kt-tp-body {
   background: #fff;
   border-left: var(--kt-tp-border) solid var(--kt-tp-two);
@@ -636,7 +655,6 @@ body.kt-latex-source .kt-inline-raw-shown > .kt-raw-source {
   border: var(--kt-tp-border) solid var(--kt-tp-two); border-top: none;
   border-radius: 0 0 14pt 14pt;
 }
-.kt-raw.kt-tp-foot.kt-tp-foot-source { height: auto; font-size: 13.33px; line-height: normal; color: #b71c1c; }
 
 /* \fbox{\parbox{0.95\linewidth}{...}}: a framed paragraph, drawn as the PDF
    draws it, a thin black frame at 95% of the line. */

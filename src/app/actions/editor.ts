@@ -5,6 +5,7 @@
 // comments.
 import './letter.ts'
 import './exam.ts'
+import './poster.ts'
 import { NodeSelection, TextSelection } from 'prosemirror-state'
 import { information } from '../../platform/MessageBox'
 import { redo, undo } from 'prosemirror-history'

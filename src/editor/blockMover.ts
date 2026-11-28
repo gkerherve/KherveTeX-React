@@ -128,20 +128,26 @@ export function blockMoverPlugin(): Plugin {
       const onScroll = () => { if (!drag) { hover = null; grip.hidden = true } }
 
       // The boundary nearest the mouse: before a unit, or at the very end.
-      const nearest = (y: number, moving: Unit): { pos: number; y: number } | null => {
-        let best: { pos: number; y: number } | null = null
+      // In columns (a poster, a two-column page) the column under the mouse
+      // first: a boundary in another column is only taken when none is.
+      type Cand = { pos: number; y: number; left: number; width: number }
+      const nearest = (x: number, y: number, moving: Unit): Cand | null => {
+        let best: Cand | null = null
+        let bestD = Infinity
         const units = blockUnits(view.state)
-        const cands: { pos: number; y: number }[] = []
+        const cands: Cand[] = []
         for (const u of units) {
           const r = rectOf(view, u.from)
-          if (r) cands.push({ pos: u.from, y: r.top - 2 })
+          if (r && (r.width > 0 || r.height > 0)) cands.push({ pos: u.from, y: r.top - 2, left: r.left, width: r.width })
         }
         const last = units[units.length - 1]
         const lr = last && rectOf(view, last.from)
-        if (lr) cands.push({ pos: view.state.doc.content.size, y: lr.bottom + 2 })
+        if (lr) cands.push({ pos: view.state.doc.content.size, y: lr.bottom + 2, left: lr.left, width: lr.width })
         for (const c of cands) {
           if (c.pos >= moving.from && c.pos <= moving.to) continue
-          if (!best || Math.abs(c.y - y) < Math.abs(best.y - y)) best = c
+          const off = x < c.left - 30 || x > c.left + c.width + 30 ? 100000 : 0
+          const d = Math.abs(c.y - y) + off
+          if (d < bestD) { best = c; bestD = d }
         }
         return best
       }
@@ -155,12 +161,11 @@ export function blockMoverPlugin(): Plugin {
           if (e.clientY < r.top + 40) sc.scrollTop -= 14
           else if (e.clientY > r.bottom - 40) sc.scrollTop += 14
         }
-        const b = nearest(e.clientY, drag.unit)
+        const b = nearest(e.clientX, e.clientY, drag.unit)
         drag.target = b?.pos ?? null
         if (b) {
-          const f = view.dom.getBoundingClientRect()
-          line.style.left = `${f.left}px`
-          line.style.width = `${f.width}px`
+          line.style.left = `${b.left}px`
+          line.style.width = `${b.width}px`
           line.style.top = `${b.y}px`
           line.hidden = false
         } else line.hidden = true

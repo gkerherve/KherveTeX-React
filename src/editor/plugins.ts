@@ -13,7 +13,7 @@ import { parseWidget } from '../core/widgets.ts'
 import { deleteBlockAt, selectBlockAt, updateWidget } from './widgetCommands.ts'
 import { deleteCalloutAt } from './commands.ts'
 import { widgetElement } from './widgetView.ts'
-import { isAtomicRaw, isPageBreak } from './atomicRaw.ts'
+import { atomicRange, isAtomicRaw, isPageBreak } from './atomicRaw.ts'
 
 // A double-click on an element: the app opens its edit dialog.
 export const WIDGET_EDIT_EVENT = 'kt-widget-edit'
@@ -151,8 +151,17 @@ export function widgetGuardPlugin(): Plugin {
         const end = w.pos + w.node.nodeSize
         const doc = view.state.doc
         switch (ev.key) {
-          case 'Backspace': case 'Delete':
-            deleteBlockAt(w.pos)(view.state, view.dispatch); return true
+          case 'Backspace': case 'Delete': {
+            // A poster block goes whole, its text and closing brace too.
+            const r = atomicRange(view.state.doc, w.pos)
+            if (r && r.to - r.from > w.node.nodeSize) {
+              const tr = view.state.tr.delete(r.from, r.to)
+              if (!tr.doc.childCount) tr.insert(0, para(view.state))
+              tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(r.from, tr.doc.content.size))))
+              view.dispatch(tr.scrollIntoView())
+            } else deleteBlockAt(w.pos)(view.state, view.dispatch)
+            return true
+          }
           case 'Enter':
             return openAt(view, end)
           case 'ArrowDown': case 'ArrowRight': {

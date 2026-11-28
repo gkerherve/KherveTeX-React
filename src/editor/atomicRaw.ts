@@ -31,7 +31,24 @@ export function isExamBlock(n: PMNode | null | undefined, state: EditorState | n
 
 export function isAtomicRaw(n: PMNode | null | undefined, state: EditorState | null): boolean {
   if (!n || n.type.name !== 'raw_latex') return false
-  return !!parseWidget(n.textContent) || isPageBreak(n) || isExamBlock(n, state)
+  if (parseWidget(n.textContent) || isPageBreak(n) || isExamBlock(n, state)) return true
+  // A poster block's title line and closing brace.
+  return (posterBlockHead(n) || posterBlockFoot(n)) && docClass(state) === 'tikzposter'
+}
+
+// What removing the object at `pos` takes away: a poster block whole
+// (from its title line or its closing brace), else the block itself.
+export function atomicRange(doc: PMNode, pos: number): { from: number; to: number } | null {
+  const n = doc.nodeAt(pos)
+  if (!n) return null
+  if (posterBlockHead(n)) return posterBlockRange(doc, pos) ?? { from: pos, to: pos + n.nodeSize }
+  if (posterBlockFoot(n)) {
+    let head = -1
+    doc.forEach((b, p) => { if (p < pos && posterBlockHead(b)) head = p })
+    const r = head >= 0 ? posterBlockRange(doc, head) : null
+    if (r && r.to === pos + n.nodeSize) return r
+  }
+  return { from: pos, to: pos + n.nodeSize }
 }
 
 export const POSTER_BLOCK_RE = /^\s*\\block\s*\{([\s\S]*)\}\s*\{\s*$/

@@ -2279,3 +2279,9 @@ export function examCoverLatex(c: import('./exam.ts').ExamCover): string {
   if (c.grades) parts.push('\\begin{center}\\gradetable[h][questions]\\end{center}')
   return parts.join('\n\\vspace{0.5em}\n')
 }
+
+// A tikzposter block's first line (its text follows as ordinary blocks,
+// then a line holding only "}"): the title, as LaTeX.
+export function posterBlockOpen(title: string): string {
+  return `\\block{${title}}{`
+}

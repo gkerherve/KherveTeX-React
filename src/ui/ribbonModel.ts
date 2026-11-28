@@ -516,6 +516,7 @@ const cmds: Command[] = [
   { id: 'hrule', text: 'Horizontal rule', icon: 'horizontal_rule' },
   { id: 'show_date', text: 'Date', icon: 'title_date', checkable: true, checked: true },
   { id: 'multicol', text: '&Multi-column region (2)...' },
+  { id: 'poster_block', text: 'Poster block', icon: 'callout' },
   { id: 'callout', text: 'Box', icon: 'callout', popup: 'split',
     menu: CALLOUT_MENU.map(([k, name]) => ({ text: k === 'custom' ? 'Custom name and colour…' : name, command: `box_insert_${k}` })) },
   { id: 'theorem', text: 'Theorem', icon: 'theorem', popup: 'split',

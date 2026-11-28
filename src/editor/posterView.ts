@@ -15,12 +15,15 @@
 // The markers stay the RawLatex they are; one holding the caret shows its
 // LaTeX. Measured from tectonic's PDFs of the gallery's posters.
 import type { Node as PMNode } from 'prosemirror-model'
-import { Plugin, PluginKey, TextSelection, type EditorState } from 'prosemirror-state'
+import { NodeSelection, Plugin, PluginKey, TextSelection, type EditorState } from 'prosemirror-state'
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view'
 import type { DocMeta } from '../core/model.ts'
 import type { Look } from './classLooks.ts'
 import { latexToHtml } from './cvView.ts'
 import { layoutKey } from './plugins.ts'
+import { atomicRange } from './atomicRaw.ts'
+import { startMove } from './blockMover.ts'
+import { posterBlockOpen } from '../core/serializer.ts'
 
 export const posterKey = new PluginKey('kt-poster')
 
@@ -258,6 +261,103 @@ function tabularHtml(text: string): string | null {
 }
 
 const BLOCK_RE = /^\s*\\block\s*\{([\s\S]*)\}\s*\{\s*$/
+
+// The title line of the block the element `el` stands in.
+function headAt(view: EditorView, el: HTMLElement): number {
+  const $p = view.state.doc.resolve(view.posAtDOM(el, 0))
+  return $p.depth >= 1 ? $p.before(1) : -1
+}
+
+// Braces balanced (a title must not close the block early).
+function balanced(s: string): boolean {
+  let d = 0
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] === '\\') { i++; continue }
+    if (s[i] === '{') d++
+    else if (s[i] === '}' && --d < 0) return false
+  }
+  return d === 0
+}
+
+// A poster block's title bar: its title (a click edits it in place),
+// a grip on the left to drag the block elsewhere, × on the right to
+// remove it with its text. A click on the bar selects the block.
+function blockBar(view: EditorView, title: string): HTMLElement {
+  const el = document.createElement('div')
+  el.className = 'kt-tp-head-title'
+  el.contentEditable = 'false'
+  el.title = 'Poster block: click the title to rename it, drag ⋮⋮ to move it, × removes it'
+  const text = document.createElement('span')
+  text.className = 'kt-tp-head-text'
+  text.innerHTML = title.trim() ? latexToHtml(title, '#fff') : '<i>Untitled block</i>'
+  text.title = 'Click to rename the block'
+  const grip = document.createElement('span')
+  grip.className = 'kt-tp-grip'
+  grip.textContent = '⋮⋮'
+  grip.title = 'Drag to move the block'
+  const x = document.createElement('button')
+  x.type = 'button'
+  x.className = 'kt-widget-close kt-tp-close'
+  x.textContent = '\u00d7'
+  x.title = 'Remove the block and its text'
+  el.append(grip, text, x)
+  const stop = (e: Event) => { e.preventDefault(); e.stopPropagation() }
+  grip.addEventListener('mousedown', e => {
+    stop(e)
+    const at = headAt(view, el)
+    if (at >= 0) startMove(view, at)
+  })
+  x.addEventListener('mousedown', e => {
+    stop(e)
+    const at = headAt(view, el)
+    const r = at >= 0 ? atomicRange(view.state.doc, at) : null
+    if (!r) return
+    const tr = view.state.tr.delete(r.from, r.to)
+    if (!tr.doc.childCount) tr.insert(0, view.state.schema.nodes.paragraph.create())
+    tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(r.from, tr.doc.content.size))))
+    view.dispatch(tr.scrollIntoView())
+    view.focus()
+  })
+  el.addEventListener('mousedown', e => {
+    if (e.target instanceof HTMLInputElement) return
+    stop(e)
+    const at = headAt(view, el)
+    if (at >= 0) view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, at)))
+    view.focus()
+  })
+  text.addEventListener('mousedown', e => {
+    stop(e)
+    const input = document.createElement('input')
+    input.className = 'kt-tp-head-input'
+    input.value = title
+    input.setAttribute('aria-label', 'Block title')
+    let done = false
+    const finish = (save: boolean) => {
+      if (done) return
+      done = true
+      const at = headAt(view, el)
+      const next = input.value.replace(/\s*\n\s*/g, ' ')
+      if (save && at >= 0 && next !== title && balanced(next)) {
+        const node = view.state.doc.nodeAt(at)
+        if (node) view.dispatch(view.state.tr.replaceWith(at + 1, at + node.nodeSize - 1, view.state.schema.text(posterBlockOpen(next))))
+      } else {
+        input.replaceWith(text)
+      }
+      view.focus()
+    }
+    input.addEventListener('keydown', ev => {
+      ev.stopPropagation()
+      if (ev.key === 'Enter') { ev.preventDefault(); finish(true) }
+      else if (ev.key === 'Escape') { ev.preventDefault(); finish(false) }
+    })
+    input.addEventListener('blur', () => finish(true))
+    input.addEventListener('mousedown', ev => ev.stopPropagation())
+    text.replaceWith(input)
+    input.focus()
+    input.select()
+  })
+  return el
+}
 const MARK_RE = /^\s*(?:\\begin\{columns\}|\\column\s*\{[^}]*\}|\\end\{columns\}|\\begin\{multicols\}\{\d+\}|\\end\{multicols\}|\\(?:veryHuge|VeryHuge|VERYHuge|Huge|huge|LARGE|Large|large|normalsize)\b|\\raggedright\b|\\centering\b|\s)+\s*$/
 
 export function posterPlugin(): Plugin {
@@ -320,18 +420,16 @@ export function posterPlugin(): Plugin {
             inBlock = true
             const style = vars + brk + span
             breakNext = false
-            if (holds(pos, node)) {
-              decos.push(Decoration.node(pos, pos + node.nodeSize, { class: 'kt-tp-head-source', style }))
-              return
-            }
+            // An object, as a box is: its title edited on the bar, a grip
+            // to move it, × to remove it; never its LaTeX.
             decos.push(Decoration.node(pos, pos + node.nodeSize, { class: 'kt-tp-head', style }))
-            decos.push(Decoration.widget(pos + 1, () => widget(latexToHtml(head[1], '#fff'), 'kt-tp-head-title', pos + 1, view),
-              { key: `tp-head:${head[1]}`, side: -1 }))
+            decos.push(Decoration.widget(pos + 1, v => blockBar(v, head[1]),
+              { key: `tp-head:${head[1]}`, side: -1, ignoreSelection: true, stopEvent: () => true }))
             return
           }
           if (/^\s*\}\s*$/.test(text) && inBlock) {
             inBlock = false
-            decos.push(Decoration.node(pos, pos + node.nodeSize, { class: holds(pos, node) ? 'kt-tp-foot kt-tp-foot-source' : 'kt-tp-foot', style: vars + span }))
+            decos.push(Decoration.node(pos, pos + node.nodeSize, { class: 'kt-tp-foot', style: vars + span }))
             return
           }
         }
