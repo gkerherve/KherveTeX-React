@@ -21,9 +21,9 @@ import type { DocMeta } from '../core/model.ts'
 import type { Look } from './classLooks.ts'
 import { latexToHtml } from './cvView.ts'
 import { layoutKey } from './plugins.ts'
-import { atomicRange } from './atomicRaw.ts'
+import { atomicRange, parsePosterHead, POSTER_FREE_RE, type PosterHead } from './atomicRaw.ts'
 import { startMove } from './blockMover.ts'
-import { posterBlockOpen } from '../core/serializer.ts'
+import { posterBlockOpen, posterFreeOpen } from '../core/serializer.ts'
 
 export const posterKey = new PluginKey('kt-poster')
 
@@ -103,6 +103,14 @@ function rawTexts(doc: PMNode): string[] {
   return out
 }
 
+// A poster whose blocks are placed freely (\kTblock): one sheet, its
+// blocks drawn where they stand, no columns.
+export function isFreePoster(doc: PMNode | null): boolean {
+  let free = false
+  doc?.forEach(n => { if (!free && n.type.name === 'raw_latex' && POSTER_FREE_RE.test(n.textContent)) free = true })
+  return free
+}
+
 export function posterLook(look: Look, meta: DocMeta, doc: PMNode | null): Look {
   const cls = posterClass(meta)
   if (!cls) return look
@@ -121,7 +129,7 @@ export function posterLook(look: Look, meta: DocMeta, doc: PMNode | null): Look 
     g.left = g.right = TP.margin
     g.top = TP.titleTop
     g.bottom = TP.margin
-    const start = raws.findIndex(t => /\\begin\{columns\}/.test(t))
+    const start = isFreePoster(doc) ? -1 : raws.findIndex(t => /\\begin\{columns\}/.test(t))
     if (start >= 0) {
       let n = 0
       for (const t of raws.slice(start)) {
@@ -260,8 +268,6 @@ function tabularHtml(text: string): string | null {
     + (after ? `<div class="kt-poster-caption">${latexToHtml(after, '#000')}</div>` : '')
 }
 
-const BLOCK_RE = /^\s*\\block\s*\{([\s\S]*)\}\s*\{\s*$/
-
 // The title line of the block the element `el` stands in.
 function headAt(view: EditorView, el: HTMLElement): number {
   const $p = view.state.doc.resolve(view.posAtDOM(el, 0))
@@ -280,32 +286,157 @@ function balanced(s: string): boolean {
 }
 
 // A poster block's title bar: its title (a click edits it in place),
-// a grip on the left to drag the block elsewhere, × on the right to
-// remove it with its text. A click on the bar selects the block.
-function blockBar(view: EditorView, title: string): HTMLElement {
+// × on the right to remove it with its text; a click on the bar selects
+// the block. A block in columns has a grip to drag it between blocks; a
+// block placed freely is dragged by its bar anywhere on the sheet, made
+// wider or narrower by the handle at the bar's right end, and given a
+// colour of its own by the swatch.
+export const PX_PER_CM = 96 / 2.54
+const SNAP_CM = 0.5
+const BLOCK_COLORS: [string, string][] = [['', 'Theme'], ['1F6FB5', 'Blue'], ['00838F', 'Teal'], ['2E7D32', 'Green'], ['E65100', 'Orange'],
+  ['C62828', 'Red'], ['AD1457', 'Pink'], ['6A1B9A', 'Purple'], ['455A64', 'Slate'], ['212121', 'Black']]
+
+// The DOM of every top-level node of the block whose title line is at `at`.
+function blockDoms(view: EditorView, at: number): HTMLElement[] {
+  const r = atomicRange(view.state.doc, at)
+  if (!r) return []
+  const out: HTMLElement[] = []
+  view.state.doc.forEach((_n, p) => {
+    if (p >= r.from && p < r.to) { const d = view.nodeDOM(p); if (d instanceof HTMLElement) out.push(d) }
+  })
+  return out
+}
+
+function rewriteHead(view: EditorView, at: number, h: PosterHead): void {
+  const node = view.state.doc.nodeAt(at)
+  if (!node) return
+  const text = h.free ? posterFreeOpen(h) : posterBlockOpen(h.title)
+  if (text !== node.textContent) view.dispatch(view.state.tr.replaceWith(at + 1, at + node.nodeSize - 1, view.state.schema.text(text)))
+}
+
+function blockBar(view: EditorView, head: PosterHead, sheet: { wCm: number; hCm: number }): HTMLElement {
+  const title = head.title
   const el = document.createElement('div')
-  el.className = 'kt-tp-head-title'
+  el.className = 'kt-tp-head-title' + (head.free ? ' kt-tp-free' : '')
   el.contentEditable = 'false'
-  el.title = 'Poster block: click the title to rename it, drag ⋮⋮ to move it, × removes it'
+  el.title = head.free
+    ? 'Poster block: drag the bar to move it, the right-hand handle to widen it; click the title to rename it, the swatch for its colour, × removes it'
+    : 'Poster block: click the title to rename it, drag ⋮⋮ to move it, × removes it'
   const text = document.createElement('span')
   text.className = 'kt-tp-head-text'
   text.innerHTML = title.trim() ? latexToHtml(title, '#fff') : '<i>Untitled block</i>'
   text.title = 'Click to rename the block'
-  const grip = document.createElement('span')
-  grip.className = 'kt-tp-grip'
-  grip.textContent = '⋮⋮'
-  grip.title = 'Drag to move the block'
   const x = document.createElement('button')
   x.type = 'button'
   x.className = 'kt-widget-close kt-tp-close'
-  x.textContent = '\u00d7'
+  x.textContent = '×'
   x.title = 'Remove the block and its text'
-  el.append(grip, text, x)
   const stop = (e: Event) => { e.preventDefault(); e.stopPropagation() }
-  grip.addEventListener('mousedown', e => {
+  const parts: HTMLElement[] = [text, x]
+  if (!head.free) {
+    const grip = document.createElement('span')
+    grip.className = 'kt-tp-grip'
+    grip.textContent = '⋮⋮'
+    grip.title = 'Drag to move the block'
+    grip.addEventListener('mousedown', e => { stop(e); const at = headAt(view, el); if (at >= 0) startMove(view, at) })
+    parts.unshift(grip)
+  } else {
+    // Its colour: a swatch opening the palette.
+    const sw = document.createElement('button')
+    sw.type = 'button'
+    sw.className = 'kt-tp-swatch'
+    sw.title = 'The block\'s colour'
+    sw.style.background = head.color ? '#' + head.color : 'var(--kt-tp-two)'
+    sw.addEventListener('mousedown', e => {
+      stop(e)
+      document.querySelector('.kt-tp-palette')?.remove()
+      const pal = document.createElement('div')
+      pal.className = 'kt-tp-palette'
+      const r = sw.getBoundingClientRect()
+      pal.style.left = `${r.left}px`
+      pal.style.top = `${r.bottom + 4}px`
+      for (const [hex, name] of BLOCK_COLORS) {
+        const b = document.createElement('button')
+        b.type = 'button'
+        b.title = name
+        b.className = 'kt-tp-pal-item' + (hex === head.color ? ' on' : '')
+        b.style.background = hex ? '#' + hex : 'linear-gradient(135deg, #ccccff 50%, #fff 50%)'
+        b.addEventListener('mousedown', ev => {
+          stop(ev)
+          pal.remove()
+          const at = headAt(view, el)
+          if (at >= 0) rewriteHead(view, at, { ...head, color: hex })
+          view.focus()
+        })
+        pal.appendChild(b)
+      }
+      document.body.appendChild(pal)
+      const away = (ev: MouseEvent) => { if (!pal.contains(ev.target as Node)) { pal.remove(); window.removeEventListener('mousedown', away, true) } }
+      window.addEventListener('mousedown', away, true)
+    })
+    // Wider or narrower: the handle at the bar's right end.
+    const size = document.createElement('span')
+    size.className = 'kt-tp-resize'
+    size.title = 'Drag to make the block wider or narrower'
+    size.addEventListener('mousedown', e => {
+      stop(e)
+      const at = headAt(view, el)
+      if (at < 0) return
+      const doms = blockDoms(view, at)
+      const flow = view.dom as HTMLElement
+      const zoom = flow.getBoundingClientRect().width / (flow.offsetWidth || 1) || 1
+      const x0 = e.clientX
+      let w = head.w
+      const move = (ev: MouseEvent) => {
+        w = Math.max(6, Math.min(sheet.wCm - head.x, head.w + (ev.clientX - x0) / zoom / PX_PER_CM))
+        for (const d of doms) d.style.width = `${w * PX_PER_CM}px`
+      }
+      const up = () => {
+        window.removeEventListener('mousemove', move, true)
+        window.removeEventListener('mouseup', up, true)
+        for (const d of doms) d.style.width = ''
+        rewriteHead(view, at, { ...head, w: Math.round(w / SNAP_CM) * SNAP_CM })
+      }
+      window.addEventListener('mousemove', move, true)
+      window.addEventListener('mouseup', up, true)
+    })
+    parts.unshift(sw)
+    parts.push(size)
+  }
+  el.append(...parts)
+  el.addEventListener('mousedown', e => {
+    if (e.target instanceof HTMLInputElement) return
     stop(e)
     const at = headAt(view, el)
-    if (at >= 0) startMove(view, at)
+    if (at < 0) return
+    const select = () => { view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, at))); view.focus() }
+    if (!head.free) { select(); return }
+    // Placed freely: the bar drags the block anywhere on the sheet (half-cm steps).
+    const doms = blockDoms(view, at)
+    const flow = view.dom as HTMLElement
+    const zoom = flow.getBoundingClientRect().width / (flow.offsetWidth || 1) || 1
+    const sx = e.clientX, sy = e.clientY
+    let dx = 0, dy = 0, moved = false
+    document.body.classList.add('kt-moving')
+    const move = (ev: MouseEvent) => {
+      dx = (ev.clientX - sx) / zoom
+      dy = (ev.clientY - sy) / zoom
+      if (Math.abs(dx) + Math.abs(dy) > 3) moved = true
+      for (const d of doms) d.style.translate = `${dx}px ${dy}px`
+    }
+    const up = () => {
+      window.removeEventListener('mousemove', move, true)
+      window.removeEventListener('mouseup', up, true)
+      document.body.classList.remove('kt-moving')
+      for (const d of doms) d.style.translate = ''
+      if (!moved) { select(); return }
+      const snap = (v: number) => Math.round(v / SNAP_CM) * SNAP_CM
+      const nx = Math.max(0, Math.min(sheet.wCm - head.w, snap(head.x + dx / PX_PER_CM)))
+      const ny = Math.max(0, Math.min(sheet.hCm - 2, snap(head.y + dy / PX_PER_CM)))
+      rewriteHead(view, at, { ...head, x: nx, y: ny })
+    }
+    window.addEventListener('mousemove', move, true)
+    window.addEventListener('mouseup', up, true)
   })
   x.addEventListener('mousedown', e => {
     stop(e)
@@ -316,13 +447,6 @@ function blockBar(view: EditorView, title: string): HTMLElement {
     if (!tr.doc.childCount) tr.insert(0, view.state.schema.nodes.paragraph.create())
     tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(r.from, tr.doc.content.size))))
     view.dispatch(tr.scrollIntoView())
-    view.focus()
-  })
-  el.addEventListener('mousedown', e => {
-    if (e.target instanceof HTMLInputElement) return
-    stop(e)
-    const at = headAt(view, el)
-    if (at >= 0) view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, at)))
     view.focus()
   })
   text.addEventListener('mousedown', e => {
@@ -337,12 +461,8 @@ function blockBar(view: EditorView, title: string): HTMLElement {
       done = true
       const at = headAt(view, el)
       const next = input.value.replace(/\s*\n\s*/g, ' ')
-      if (save && at >= 0 && next !== title && balanced(next)) {
-        const node = view.state.doc.nodeAt(at)
-        if (node) view.dispatch(view.state.tr.replaceWith(at + 1, at + node.nodeSize - 1, view.state.schema.text(posterBlockOpen(next))))
-      } else {
-        input.replaceWith(text)
-      }
+      if (save && at >= 0 && next !== title && balanced(next)) rewriteHead(view, at, { ...head, title: next })
+      else input.replaceWith(text)
       view.focus()
     }
     input.addEventListener('keydown', ev => {
@@ -360,7 +480,16 @@ function blockBar(view: EditorView, title: string): HTMLElement {
 }
 const MARK_RE = /^\s*(?:\\begin\{columns\}|\\column\s*\{[^}]*\}|\\end\{columns\}|\\begin\{multicols\}\{\d+\}|\\end\{multicols\}|\\(?:veryHuge|VeryHuge|VERYHuge|Huge|huge|LARGE|Large|large|normalsize)\b|\\raggedright\b|\\centering\b|\s)+\s*$/
 
-export function posterPlugin(): Plugin {
+// Where each freely placed block stands in the text's own flow (its
+// title line's top and left from the flow's, and how tall it runs), by
+// block order: measured after every change, so it can be drawn moved to
+// its place on the sheet.
+interface FreeMeasure { top: number; left: number; height: number }
+const measureKey = new PluginKey<FreeMeasure[]>('kt-poster-measure')
+// The placed blocks as last measured, in order (px of the page).
+export function freeMeasures(state: EditorState): FreeMeasure[] { return measureKey.getState(state) ?? [] }
+
+export function posterPlugin(): Plugin[] {
   let viewRef: EditorView | null = null
   const view = () => viewRef
   const decorate = (state: EditorState): DecorationSet => {
@@ -382,6 +511,12 @@ export function posterPlugin(): Plugin {
     const colors = tikzColors(meta)
     const vars = `--kt-tp-two:${colors.two};--kt-tp-border:${TP.border}pt;--kt-tp-pad:${TP.pad}pt;`
       + `--kt-tp-gap:${TP.gap}pt;--kt-tp-head:${TP.head}pt;--kt-tp-head-size:${TP.headSize}pt;--kt-tp-margin:${TP.margin}pt;`
+    const g = ls.layout.geometry
+    const sheet = { wCm: g.widthPx / PX_PER_CM, hCm: g.heightPx / PX_PER_CM }
+    const measures = measureKey.getState(state) ?? []
+    let freeIndex = -1
+    // The style that puts every node of the current free block at its place.
+    let place = ''
     let inBlock = false
     let columnsDone = false
     let breakNext = false
@@ -415,28 +550,44 @@ export function posterPlugin(): Plugin {
             seenColumn = true
           }
           if (MARK_RE.test(text)) { hideRaw(pos, node); return }
-          const head = BLOCK_RE.exec(text)
+          const head = parsePosterHead(text)
           if (head) {
             inBlock = true
-            const style = vars + brk + span
+            place = ''
+            if (head.free) {
+              // Drawn at x, y on the sheet, its width; moved there from
+              // where it stands in the flow (its measure), in its colour.
+              freeIndex += 1
+              const m = measures[freeIndex]
+              const dx = head.x * PX_PER_CM - g.leftPx - (m?.left ?? 0)
+              const dy = head.y * PX_PER_CM - g.topPx - (m?.top ?? 0)
+              place = `width:${head.w * PX_PER_CM}px;transform:translate(${dx}px,${dy}px);`
+                + (head.color ? `--kt-tp-two:#${head.color};` : '')
+            }
+            const style = vars + (head.free ? '' : brk + span) + place
             breakNext = false
-            // An object, as a box is: its title edited on the bar, a grip
-            // to move it, × to remove it; never its LaTeX.
-            decos.push(Decoration.node(pos, pos + node.nodeSize, { class: 'kt-tp-head', style }))
-            decos.push(Decoration.widget(pos + 1, v => blockBar(v, head[1]),
-              { key: `tp-head:${head[1]}`, side: -1, ignoreSelection: true, stopEvent: () => true }))
+            // An object, as a box is: its title edited on the bar, × to
+            // remove it; never its LaTeX.
+            decos.push(Decoration.node(pos, pos + node.nodeSize, { class: 'kt-tp-head' + (head.free ? ' kt-tp-placed' : ''), style }))
+            decos.push(Decoration.widget(pos + 1, v => blockBar(v, head, sheet),
+              { key: `tp-head:${text}:${sheet.wCm.toFixed(1)}`, side: -1, ignoreSelection: true, stopEvent: () => true }))
             return
           }
           if (/^\s*\}\s*$/.test(text) && inBlock) {
             inBlock = false
-            decos.push(Decoration.node(pos, pos + node.nodeSize, { class: 'kt-tp-foot', style: vars + span }))
+            // A placed block takes no room in the flow: the next one starts
+            // where it did.
+            const m = place ? measures[freeIndex] : undefined
+            const out = place ? place + (m ? `margin-bottom:calc(${-m.height}px - var(--kt-tp-gap));` : '') : span
+            decos.push(Decoration.node(pos, pos + node.nodeSize, { class: 'kt-tp-foot' + (place ? ' kt-tp-placed' : ''), style: vars + out }))
+            place = ''
             return
           }
         }
         if (inBlock) {
           const L = ls.layout.blocks.find(b => b.pos === pos)
           decos.push(Decoration.node(pos, pos + node.nodeSize, {
-            class: 'kt-tp-body', style: vars + span + `margin-top:0;padding-top:${L?.gap ?? 0}px;`,
+            class: 'kt-tp-body' + (place ? ' kt-tp-placed' : ''), style: vars + (place || span) + `margin-top:0;padding-top:${L?.gap ?? 0}px;`,
           }))
         } else if (span || brk) {
           decos.push(Decoration.node(pos, pos + node.nodeSize, { style: span + brk }))
@@ -467,12 +618,58 @@ export function posterPlugin(): Plugin {
     })
     return DecorationSet.create(state.doc, decos)
   }
-  return new Plugin({
+  // Measures each placed block where the flow puts it (transforms do not
+  // move a box's layout position): its title line's top and left from the
+  // flow's, and from there to its closing line's foot.
+  const measure = (v: EditorView): FreeMeasure[] => {
+    const flow = v.dom as HTMLElement
+    const fr = flow.getBoundingClientRect()
+    const zoom = fr.width / (flow.offsetWidth || 1) || 1
+    const shift = (el: HTMLElement) => { const t = getComputedStyle(el).transform; return t && t !== 'none' ? new DOMMatrix(t) : new DOMMatrix() }
+    const out: FreeMeasure[] = []
+    let head: HTMLElement | null = null
+    v.state.doc.forEach((n, p) => {
+      if (n.type.name !== 'raw_latex') return
+      const h = parsePosterHead(n.textContent)
+      if (h?.free) { head = v.nodeDOM(p) as HTMLElement | null; return }
+      if (head && /^\s*\}\s*$/.test(n.textContent)) {
+        const foot = v.nodeDOM(p) as HTMLElement | null
+        if (foot) {
+          const hr = head.getBoundingClientRect(), ft = foot.getBoundingClientRect(), m = shift(head)
+          out.push({ top: (hr.top - fr.top) / zoom - m.m42, left: (hr.left - fr.left) / zoom - m.m41, height: (ft.bottom - hr.top) / zoom })
+        }
+        head = null
+      }
+    })
+    return out
+  }
+  const same = (a: FreeMeasure[], b: FreeMeasure[]) => a.length === b.length && a.every((x, i) => Math.abs(x.top - b[i].top) < 0.5 && Math.abs(x.left - b[i].left) < 0.5 && Math.abs(x.height - b[i].height) < 0.5)
+  const measurer = new Plugin<FreeMeasure[]>({
+    key: measureKey,
+    state: {
+      init: () => [],
+      apply: (tr, prev) => (tr.getMeta(measureKey) as FreeMeasure[] | undefined) ?? prev,
+    },
+    view(v) {
+      let frame = 0
+      const check = () => {
+        frame = 0
+        if (!isFreePoster(v.state.doc)) return
+        const m = measure(v)
+        if (!same(m, measureKey.getState(v.state) ?? [])) v.dispatch(v.state.tr.setMeta(measureKey, m).setMeta('addToHistory', false))
+      }
+      return {
+        update: () => { if (!frame) frame = requestAnimationFrame(check) },
+        destroy: () => { if (frame) cancelAnimationFrame(frame) },
+      }
+    },
+  })
+  return [new Plugin({
     key: posterKey,
     view(v) {
       viewRef = v
       return { destroy() { viewRef = null } }
     },
     props: { decorations: decorate },
-  })
+  }), measurer]
 }

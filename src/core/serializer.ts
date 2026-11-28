@@ -1556,6 +1556,15 @@ export function serializeDocument(doc: Document): string {
   if (preambleExtras) packages += '\n' + preambleExtras
   if (paraDefs) packages += '\n' + paraDefs
   if (widgetDefs) packages += '\n' + widgetDefs
+  // A poster's freely placed blocks.
+  if (clsLower === 'tikzposter' && doc.children.some(b => b.type === 'RawLatex' && /^\s*\\kTblock\{/.test(b.text))) packages += '\n' + KT_BLOCK_DEF
+  // tikzposter starts its document after LaTeX reads the .aux, where
+  // hyperref leaves \\HyperFirstAtBeginDocument{...} for the start of the
+  // document: too late there ("Can be used only in preamble"), and every
+  // poster with hyperref failed on its second pass. It runs at once.
+  if (clsLower === 'tikzposter' && (pkgList.includes('hyperref') || m.preamble_extras.includes('{hyperref}'))) {
+    packages += '\n\\makeatletter\\AddToHook{begindocument/before}{\\let\\HyperFirstAtBeginDocument\\@firstofone}\\makeatother'
+  }
   // ulem with normalem, so \emph stays italic.
   if (fontPkgs.includes('ulem') && !m.preamble_extras.includes('{ulem}')) packages += '\n\\usepackage[normalem]{ulem}'
   const paraAuthors = fontPkgs.filter(p => p.startsWith('author:')).map(p => p.slice(7))
@@ -2293,6 +2302,32 @@ export function examCoverLatex(c: import('./exam.ts').ExamCover): string {
 export function posterBlockOpen(title: string): string {
   return `\\block{${title}}{`
 }
+
+// A block placed freely: at x, y cm from the paper's top left, w cm wide,
+// in its own colour (HTML; empty: the theme's). tikzposter's own \block,
+// told its place (KT_BLOCK_DEF).
+export function posterFreeOpen(h: { x: number; y: number; w: number; color: string; title: string }): string {
+  const n = (v: number) => String(Math.round(v * 10) / 10)
+  return `\\kTblock{${n(h.x)}}{${n(h.y)}}{${n(Math.max(4, h.w))}}{${h.color}}{${h.title.trim() || '\\mbox{}'}}{`
+}
+
+// \kTblock: tikzposter's \block in a one-off column of its width, its
+// centre and top set from x, y (cm from the paper's top left), in a colour
+// of its own when one is given.
+export const KT_BLOCK_DEF = [
+  '\\makeatletter',
+  '\\newcommand\\kTblock[6]{\\begingroup',
+  '  \\TP@columnEnvironmenttrue',
+  '  \\setlength{\\colwidth}{#3cm}%',
+  '  \\TP@colcenter=\\dimexpr #1cm+0.5\\colwidth-0.5\\paperwidth\\relax',
+  '  \\TP@blocktop=\\dimexpr 0.5\\paperheight-#2cm\\relax',
+  '  \\if\\relax\\detokenize{#4}\\relax\\else',
+  '    \\definecolor{kTblockc}{HTML}{#4}\\colorlet{blocktitlebgcolor}{kTblockc}\\colorlet{framecolor}{kTblockc}\\colorlet{blocktitlefgcolor}{white}%',
+  '  \\fi',
+  '  \\block{#5}{#6}%',
+  '\\endgroup}',
+  '\\makeatother',
+].join('\n')
 
 // ---------- mail merge (Office ▸ Mail ▸ Mail merge) ----------
 

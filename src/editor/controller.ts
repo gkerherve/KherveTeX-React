@@ -52,7 +52,7 @@ import { computeColumnSpacers, computeSpacers, refreshColumns, sameSpacers, type
 import { layoutKey, layoutPlugin, widgetGuardPlugin, runInHitPlugin, pagesKey, pagesPlugin } from './plugins.ts'
 import { bibliographyPlugin } from './bibView.ts'
 import { moderncvPlugin } from './cvView.ts'
-import { posterBackground, posterClass, posterPlugin } from './posterView.ts'
+import { isFreePoster, posterBackground, posterClass, posterPlugin } from './posterView.ts'
 import { showContextMenu } from './contextMenu.ts'
 import { setRibbonWidgets } from './ribbonState.ts'
 import { SPELL_CURRENT, SPELL_REFRESH, spellCurrentPlugin, spellPlugin } from './spell.ts'
@@ -386,7 +386,7 @@ export class EditorController implements ViewHost {
     return [
       layoutPlugin(meta), widgetGuardPlugin(), runInHitPlugin(), chaptersPlugin(), ncFoldPlugin(), boxStartPlugin(), selectionLookPlugin(),
       rawLookPlugin(st => layoutKey.getState(st)?.meta ?? meta, () => { try { return this.bodyPx() } catch { return 16 } }),
-      bibliographyPlugin(), moderncvPlugin(), posterPlugin(), pageBreakPlugin(), spaceMarksPlugin(), pagesPlugin(), spellPlugin(), spellCurrentPlugin(),
+      bibliographyPlugin(), moderncvPlugin(), ...posterPlugin(), pageBreakPlugin(), spaceMarksPlugin(), pagesPlugin(), spellPlugin(), spellCurrentPlugin(),
       autoBibliographyPlugin(() => extraBib, () => { void runAction('manage_references') }),
       ...editorKeymaps({ run: id => { void runAction(id); return true } }),
       history(), tableEditing(), gapCursor(), dropCursor(), trackPlugin(), autocorrectPlugin(), blockMoverPlugin(), caretPlugin(),
@@ -427,7 +427,9 @@ export class EditorController implements ViewHost {
     const metaChanged = !!tr.getMeta(layoutKey)
     if (tr.docChanged || metaChanged) {
       if (!tr.getMeta(NO_EXPORT)) this.queueExport()
-      if (metaChanged) this.applyGeometry()
+      // A poster's columns follow its text too (its blocks placed freely:
+      // one column).
+      if (metaChanged || (tr.docChanged && (this.layout.geometry.cols > 1) !== this.flowEl.classList.contains('kt-cols'))) this.applyGeometry()
       // Typing: the page breaks (a measure of the whole document, 0.1 s
       // or more in a long chapter) wait until the writing pauses.
       this.schedulePages(tr.docChanged && !metaChanged ? 900 : 0)
@@ -975,7 +977,9 @@ export class EditorController implements ViewHost {
     // under them: it is laid out as it stands (the column engine, which
     // fills column after column, broke its first column early and sent
     // the rest of the poster off the sheet). Its sheets: as far as it runs.
-    const ownColumns = geo.cols > 1 && posterClass(this.meta) === 'tikzposter'
+    // A poster with freely placed blocks is one sheet, laid out as it stands.
+    const ownColumns = (geo.cols > 1 && posterClass(this.meta) === 'tikzposter')
+      || (posterClass(this.meta) === 'tikzposter' && isFreePoster(this.view.state.doc))
     const { spacers, measure } = ownColumns ? { spacers: [], measure: { sheets: this.flowSheets(geo) } } : geo.cols > 1
       ? computeColumnSpacers(this.view, geo, this.flowEl, old, this.columnShrink, own ? [] : this.pdfPageStarts(),
         pdfPaged, own ? [] : this.pdfColumnStarts(),

@@ -115,6 +115,10 @@ function extractPreambleExtras(src: string, stripAuthor = true): string {
   }
   // Strip \Kstroke definitions — the serializer always emits its own.
   preamble = reSub(pyRe(String.raw`\\(?:provide|renew|new)command\{?\\Kstroke\}?.*`), preamble, '')
+  // What the serializer writes for a poster itself (the hyperref fix, the
+  // \\kTblock of freely placed blocks): written again on the way out.
+  preamble = preamble.replace(/\\makeatletter\\AddToHook\{begindocument\/before\}\{\\let\\HyperFirstAtBeginDocument\\@firstofone\}\\makeatother\n?/g, '')
+  preamble = preamble.replace(/\\makeatletter\n\\newcommand\\kTblock\[6\][\s\S]*?\n\\endgroup\}\n\\makeatother\n?/g, '')
   // Collapse runs of blank lines.
   preamble = reSub(pyRe(String.raw`\n\s*\n+`), preamble, '\n')
   return strip(preamble)
@@ -350,6 +354,10 @@ const BLOCK_DISPATCH: [string, RegExp][] = [
   // KHERVETEX compile markers — must win before anything else so they
   // survive import as RawLatex blocks instead of becoming paragraph text.
   ['khervetex_marker', pyRe('% ===== KHERVETEX [A-Z ]+ =====')],
+  // A poster's freely placed block (serializer posterFreeOpen): its title
+  // line, and the closing brace on a line of its own after its text.
+  ['kt_poster_head', pyRe(String.raw`^\\kTblock\{[^\n]*\{[ \t]*$`, 'm')],
+  ['kt_poster_foot', pyRe(String.raw`^\}[ \t]*$`, 'm')],
   // Math envs win first.
   ['math_block_env', MATH_ENV_RE],
   ['math_block_dd', pyRe(String.raw`\$\$(.*?)\$\$`, 's')],
@@ -786,6 +794,10 @@ function parseBoxParagraph(para: string): Block | null {
   return children.length ? M.box(children) : null
 }
 
+// Reading a poster with freely placed blocks (importTex): its \\kTblock
+// lines and their lone closing braces are blocks of their own.
+let readingPlacedPoster = false
+
 // Walk the document body and produce a list of Block nodes.
 function parseBlocks(body: string): Block[] {
   const blocks: Block[] = []
@@ -814,6 +826,8 @@ function parseBlocks(body: string): Block[] {
       bestStart = sec.start
     }
     for (const [kind, regex] of BLOCK_DISPATCH) {
+      // A placed poster block's lines: only in a poster that has them.
+      if ((kind === 'kt_poster_head' || kind === 'kt_poster_foot') && !readingPlacedPoster) continue
       const m = reSearch(regex, body, i)
       if (m && m.index < bestStart) {
         bestKind = kind
@@ -854,6 +868,8 @@ const ALIGN_ENVS: Record<string, M.Alignment> = { flushleft: 'left', flushright:
 function dispatch(kind: string, m: Hit): Block | Block[] | null {
   const g = m.g
   if (kind === 'khervetex_marker') return M.rawLatex(g[0]!)
+  if (kind === 'kt_poster_head') return M.rawLatex(g[0]!.trimEnd())
+  if (kind === 'kt_poster_foot') return M.rawLatex('}')
   if (kind === 'bracket_arg_macro') {
     // \twocolumn[ ... ]: preserved verbatim. The captured text
     // already includes the macro name and the balanced brackets.
@@ -1471,7 +1487,16 @@ export function importTex(texSource: string, baseDir: string | null = null, fs: 
     }
   }
 
-  const children = parseBlocks(body)
+  // A poster with freely placed blocks (kTeX's \\kTblock lines): the
+  // passthrough \\block{}{ ... } round the poster's body unwrapped, so each
+  // block's title line and closing brace come back as its LaTeX lines and
+  // the text between as ordinary blocks.
+  if (docClass.toLowerCase() === 'tikzposter' && /^\\kTblock\{/m.test(body)) {
+    body = body.replace(/(\\maketitle\s*\n)\\block\{\}\{\n([\s\S]*)\}\s*$/, '$1$2')
+  }
+  readingPlacedPoster = docClass.toLowerCase() === 'tikzposter' && /^\\kTblock\{/m.test(body)
+  let children: Block[]
+  try { children = parseBlocks(body) } finally { readingPlacedPoster = false }
   if (verbatim) children.unshift(M.rawLatex(verbatim[0]))
   // Pictures are written \includegraphics[width=...]: graphicx, though the
   // source loaded only graphics (or its class did).

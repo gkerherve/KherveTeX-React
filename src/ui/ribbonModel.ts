@@ -517,6 +517,7 @@ const cmds: Command[] = [
   { id: 'show_date', text: 'Date', icon: 'title_date', checkable: true, checked: true },
   { id: 'multicol', text: '&Multi-column region (2)...' },
   { id: 'poster_block', text: 'Poster block', icon: 'callout' },
+  { id: 'poster_window', text: 'Poster blocks…', icon: 'callout' },
   // Layout ▸ Book: packages a book is set with.
   { id: 'book_microtype', text: 'Fine typesetting', checkable: true, checkbox: true, tooltip: 'microtype: finer justification, fewer hyphens and gaps' },
   { id: 'book_emptypage', text: 'Blank pages blank', checkable: true, checkbox: true, tooltip: 'emptypage: no header or page number on the blank page before a chapter' },

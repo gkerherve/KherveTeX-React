@@ -676,7 +676,7 @@ body.kt-latex-source .kt-inline-raw-shown > .kt-raw-source {
 /* Its grip, × and title edited in place (posterView.ts): sized with the
    poster (pt), which the page view shows scaled down. */
 .kt-tp-head-title { position: relative; cursor: pointer; user-select: none; }
-.kt-tp-head-text { cursor: text; padding: 0 60pt; }
+.kt-tp-head-text { cursor: text; padding: 0 4pt; }
 .kt-tp-head-text:hover { text-decoration: underline dotted rgba(255, 255, 255, .7); }
 .kt-tp-grip {
   position: absolute; left: 14pt; top: 50%; transform: translateY(-50%); display: none; width: 34pt; height: 50pt;
@@ -689,6 +689,29 @@ body.kt-latex-source .kt-inline-raw-shown > .kt-raw-source {
 .kt-tp-head-title:hover .kt-tp-grip, .kt-tp-head-title:hover .kt-tp-close,
 .kt-tp-head.ProseMirror-selectednode .kt-tp-grip, .kt-tp-head.ProseMirror-selectednode .kt-tp-close { display: block; }
 .kt-raw.kt-tp-head.ProseMirror-selectednode { outline: 6pt solid #6d93cf; outline-offset: 2pt; }
+/* A block placed freely (posterView.ts): drawn at its place on the sheet,
+   its bar dragged to move it, its right-hand handle to widen it, its
+   swatch for its colour. */
+.kt-tp-placed { align-self: flex-start; box-sizing: border-box; will-change: transform; }
+.kt-tp-head-title.kt-tp-free { cursor: move; }
+.kt-tp-swatch {
+  position: absolute; left: 14pt; top: 50%; transform: translateY(-50%); display: none; width: 40pt; height: 40pt; padding: 0;
+  border: 4pt solid #fff; border-radius: 50%; cursor: pointer; box-shadow: 0 0 0 1pt rgba(0, 0, 0, .25);
+}
+.kt-tp-resize {
+  position: absolute; right: -8pt; top: 0; bottom: 0; width: 16pt; display: none; cursor: ew-resize;
+  background: linear-gradient(to right, transparent 5pt, rgba(255, 255, 255, .9) 5pt, rgba(255, 255, 255, .9) 11pt, transparent 11pt);
+}
+.kt-tp-head-title:hover .kt-tp-swatch, .kt-tp-head-title:hover .kt-tp-resize,
+.kt-tp-head.ProseMirror-selectednode .kt-tp-swatch, .kt-tp-head.ProseMirror-selectednode .kt-tp-resize { display: block; }
+.kt-tp-free .kt-tp-close { right: 30pt; }
+.kt-tp-palette {
+  position: fixed; z-index: 1000; display: grid; grid-template-columns: repeat(5, 22px); gap: 5px; padding: 7px;
+  background: #fff; border: 1px solid #c8c8c8; border-radius: 6px; box-shadow: 0 4px 14px rgba(0, 0, 0, .18);
+}
+.kt-tp-pal-item { width: 22px; height: 22px; padding: 0; border: 1px solid rgba(0, 0, 0, .2); border-radius: 50%; cursor: pointer; }
+.kt-tp-pal-item.on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #2b579a; }
+body.kt-moving .kt-tp-placed { transition: none; }
 .kt-tp-head-input {
   width: 75%; font: inherit; font-size: var(--kt-tp-head-size); line-height: 1.2; text-align: center;
   color: #000; background: #fff; border: 2pt solid #6d93cf; border-radius: 6pt; padding: 4pt 10pt;

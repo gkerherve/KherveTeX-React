@@ -61,7 +61,7 @@ export const MENU_BAR: MenuBarMenu[] = [
     { text: '&Theme', items: ['theme_light', 'theme_dark'] },
   ] },
   { text: '&Insert', items: [
-    'pagebreak', 'hrule', 'show_date', 'multicol', 'poster_block', '-',
+    'pagebreak', 'hrule', 'show_date', 'multicol', 'poster_block', 'poster_window', '-',
     'table', 'figure', 'drawing', 'flowchart', '-',
     { text: '&Equation', items: [
       'math_inline', 'math_block', 'equation_builder', 'symbol',

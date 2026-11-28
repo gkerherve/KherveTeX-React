@@ -52,7 +52,18 @@ export function atomicRange(doc: PMNode, pos: number): { from: number; to: numbe
 }
 
 export const POSTER_BLOCK_RE = /^\s*\\block\s*\{([\s\S]*)\}\s*\{\s*$/
-export const posterBlockHead = (n: PMNode | null | undefined) => !!n && n.type.name === 'raw_latex' && POSTER_BLOCK_RE.test(n.textContent)
+// A block placed freely on the poster (serializer.ts posterFreeOpen):
+// \kTblock{x}{y}{width}{colour}{Title}{ - x, y from the paper's top left,
+// in cm; the colour HTML, empty for the theme's.
+export const POSTER_FREE_RE = /^\s*\\kTblock\{(-?[\d.]+)\}\{(-?[\d.]+)\}\{([\d.]+)\}\{([0-9A-Fa-f]{6})?\}\{([\s\S]*)\}\{\s*$/
+export interface PosterHead { free: boolean; x: number; y: number; w: number; color: string; title: string }
+export function parsePosterHead(text: string): PosterHead | null {
+  const f = POSTER_FREE_RE.exec(text)
+  if (f) return { free: true, x: +f[1], y: +f[2], w: +f[3], color: (f[4] ?? '').toUpperCase(), title: f[5] === '\\mbox{}' ? '' : f[5] }
+  const b = POSTER_BLOCK_RE.exec(text)
+  return b ? { free: false, x: 0, y: 0, w: 0, color: '', title: b[1] } : null
+}
+export const posterBlockHead = (n: PMNode | null | undefined) => !!n && n.type.name === 'raw_latex' && parsePosterHead(n.textContent) !== null
 export const posterBlockFoot = (n: PMNode | null | undefined) => !!n && n.type.name === 'raw_latex' && /^\s*\}\s*$/.test(n.textContent)
 
 // A poster block's range [from, to) from its title line at `pos`.
