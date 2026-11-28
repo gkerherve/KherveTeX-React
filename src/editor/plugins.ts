@@ -14,6 +14,7 @@ import { deleteBlockAt, selectBlockAt, updateWidget } from './widgetCommands.ts'
 import { deleteCalloutAt } from './commands.ts'
 import { widgetElement } from './widgetView.ts'
 import { atomicRange, isAtomicRaw, isPageBreak } from './atomicRaw.ts'
+import { rawFloats } from '../core/references.ts'
 
 // A double-click on an element: the app opens its edit dialog.
 export const WIDGET_EDIT_EVENT = 'kt-widget-edit'
@@ -400,6 +401,8 @@ function buildDecorations(doc: PMNode, layout: DocLayout, anchors: readonly Page
   const boxed = new Set(ncTops.filter(t => t.hidden || (t.marker === 'end' && t.paired)).map(t => t.pos))
   const gapCss = (pos: number, gap: number) => boxed.has(pos) ? `padding-top:${gap}px;margin-top:0;` : `margin-top:${gap}px;`
   const visit = (node: PMNode, pos: number) => {
+    // A table written by hand counts in the numbering of the ones after it.
+    if (node.type.name === 'raw_latex') for (const f of rawFloats(node.textContent)) if (f.kind === 'table') tables += 1
     const L = byPos.get(pos)
     if (!L) return
     if (node.type.name === 'table' || node.type.name === 'figure') {

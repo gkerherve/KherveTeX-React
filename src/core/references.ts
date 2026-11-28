@@ -159,6 +159,26 @@ function pyIndex(n: number, len: number): number {
   return i
 }
 
+// The figure, table and algorithm environments in hand-written LaTeX, in
+// order, with the \label{...} each holds (a subfigure's label inside a
+// figure is taken as the figure's, as a rough stand-in). Environments
+// nested in another are not counted twice.
+export interface RawFloat { kind: 'figure' | 'table' | 'algorithm'; labels: string[] }
+export function rawFloats(text: string): RawFloat[] {
+  const out: RawFloat[] = []
+  const src = text.replace(/(^|[^\\])%.*$/gm, '$1')
+  const re = /\\begin\{(figure|table|algorithm)(\*?)\}/g
+  let m: RegExpExecArray | null
+  while ((m = re.exec(src))) {
+    const env = m[1] + m[2]
+    const end = src.indexOf(`\\end{${env}}`, m.index + m[0].length)
+    const body = src.slice(m.index + m[0].length, end < 0 ? src.length : end)
+    out.push({ kind: m[1] as RawFloat['kind'], labels: [...body.matchAll(/\\label\s*\{([^{}]+)\}/g)].map(x => x[1].trim()) })
+    if (end >= 0) re.lastIndex = end
+  }
+  return out
+}
+
 // Display text for the citations and cross-references of one document.
 export class ReferenceResolver {
   entries: BibEntries = new Map()
@@ -237,6 +257,8 @@ export class ReferenceResolver {
     let fig = 0
     let tab = 0
     let eq = 0
+    // algorithm.sty numbers algorithms through the document.
+    let alg = 0
 
     const prefixed = (n: number): string => hasChapters ? `${counters[0]}.${n}` : String(n)
 
@@ -265,6 +287,17 @@ export class ReferenceResolver {
         eq += 1
         const label = (b as unknown as MathBlock).label
         if (label) this.labels.set(label, prefixed(eq))
+      } else if (b.type === 'RawLatex') {
+        // A figure, table or algorithm written by hand: numbered in turn
+        // with the others ("Algorithm \ref{alg:pgd}" was "Algorithm ??"),
+        // and later figures and tables counted after it.
+        for (const f of rawFloats((b as unknown as RawLatex).text)) {
+          let n: string
+          if (f.kind === 'figure') n = prefixed(++fig)
+          else if (f.kind === 'table') n = prefixed(++tab)
+          else n = String(++alg)
+          for (const label of f.labels) this.labels.set(label, n)
+        }
       }
     }
   }

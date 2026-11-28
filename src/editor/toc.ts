@@ -3,6 +3,7 @@
 // LaTeX prints — its title, then each numbered heading (figure, table)
 // with its number, a dotted leader and its page in the last compiled PDF.
 // A click on an entry goes to that heading.
+import { rawFloats } from '../core/references.ts'
 import type { Node as PMNode } from 'prosemirror-model'
 import { captionText } from './convert.ts'
 
@@ -41,6 +42,9 @@ export function tocEntries(doc: PMNode, kind: TocKind, depth: number | null,
   doc.forEach((node, pos) => {
     const name = node.type.name
     if (name === 'raw_latex' && /^\s*\\appendix\b/.test(node.textContent)) { appendix = true; chapter = 0 }
+    // A figure or table written by hand counts too (its own entry comes
+    // from the PDF; the ones after it are numbered after it).
+    if (name === 'raw_latex') for (const f of rawFloats(node.textContent)) { if (f.kind === 'figure') figs += 1; else if (f.kind === 'table') tabs += 1 }
     if (name === 'section') {
       if (node.attrs.level === 0 && node.attrs.numbered) chapter += 1
       // Unnumbered headings are listed too, without a number, as in Word

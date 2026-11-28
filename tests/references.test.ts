@@ -8,7 +8,8 @@ import {
   citation, document, figure, mathBlock, paragraph, rawLatex, section, table, text,
 } from '../src/core/model.ts'
 import type { Block } from '../src/core/model.ts'
-import { ReferenceResolver, parseBibtex, shortAuthor } from '../src/core/references.ts'
+import { ReferenceResolver, parseBibtex, rawFloats, shortAuthor } from '../src/core/references.ts'
+import * as M from '../src/core/model.ts'
 import { nodeFs } from './nodeFs.ts'
 
 const BIB = String.raw`
@@ -94,5 +95,38 @@ describe('references', () => {
     const r = new ReferenceResolver(doc)
     expect(r.refText('s')).toBe('1.1')
     expect(r.refText('f')).toBe('1.1')
+  })
+})
+
+describe('labels inside hand-written LaTeX (rawFloats)', () => {
+  const alg = '\\begin{algorithm}\n\\caption{Projected gradient descent}\\label{alg:pgd}\n\\begin{algorithmic}\\State x\\end{algorithmic}\n\\end{algorithm}'
+  it('an algorithm is numbered, referenced before and after it', () => {
+    const doc = M.document([
+      M.paragraph([M.text('See Algorithm '), M.crossRef('alg:pgd'), M.text('.')]),
+      M.rawLatex(alg),
+      M.paragraph([M.text('Algorithm '), M.crossRef('alg:pgd'), M.text(' converges; '), M.crossRef('alg:two')]),
+      M.rawLatex(alg.replace('alg:pgd', 'alg:two')),
+    ])
+    const r = new ReferenceResolver(doc)
+    expect(r.refText('alg:pgd')).toBe('1')
+    expect(r.refText('alg:two')).toBe('2')
+  })
+  it('a figure written by hand counts before the next figure', () => {
+    const doc = M.document([
+      M.rawLatex('\\begin{figure}[t]\n\\centering\\includegraphics{a}\n\\caption{Raw}\\label{fig:raw}\n\\end{figure}'),
+      M.figure({ path: 'b.png', caption: 'Normal', label: 'fig:normal' }),
+      M.rawLatex('\\begin{table}\\caption{T}\\label{tab:raw}\\begin{tabular}{l}x\\end{tabular}\\end{table}'),
+    ])
+    const r = new ReferenceResolver(doc)
+    expect(r.refText('fig:raw')).toBe('1')
+    expect(r.refText('fig:normal')).toBe('2')
+    expect(r.refText('tab:raw')).toBe('1')
+  })
+  it('other environments stay ??, and commented lines are skipped', () => {
+    expect(rawFloats('\\begin{theorem}\\label{thm:a}\\end{theorem}')).toEqual([])
+    expect(rawFloats('% \\begin{figure}\\label{x}\\end{figure}')).toEqual([])
+    expect(rawFloats('\\begin{figure*}\\label{w}\\end{figure*}\\begin{tabular}{l}\\end{tabular}')).toEqual([{ kind: 'figure', labels: ['w'] }])
+    const r = new ReferenceResolver(M.document([M.rawLatex('\\begin{theorem}\\label{thm:a}\\end{theorem}')]))
+    expect(r.refText('thm:a')).toBe('??')
   })
 })
