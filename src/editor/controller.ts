@@ -3,6 +3,7 @@
 // document in step with it, lays the pages out, paints the sheets, the
 // headers, footers and footnotes, and offers the EditorApi.
 import { rawLookPlugin, setRawPictures, type RawPictures } from './rawLook.ts'
+import { snapLine } from './lineSnap.ts'
 import { ncFoldPlugin } from './noCompile.ts'
 import { boxStartPlugin } from './boxStart.ts'
 import { selectionLookPlugin } from './selectionLook.ts'
@@ -883,8 +884,10 @@ export class EditorController implements ViewHost {
     f.setProperty('--kt-body-size', `${body.sizePx}px`)
     // The lengths figures, tables and captions are set with, as LaTeX's.
     const sp = this.layout.spacing
-    f.setProperty('--kt-line', `${sp.linePx}px`)
-    f.setProperty('--kt-float-line', `${sp.floatLinePx}px`)
+    f.setProperty('--kt-line', `${snapLine(sp.linePx)}px`)
+    f.setProperty('--kt-float-line', `${snapLine(sp.floatLinePx)}px`)
+    // What a table's row is short of its true height (lineSnap.ts).
+    f.setProperty('--kt-float-lag', `${sp.floatLinePx - snapLine(sp.floatLinePx)}`)
     f.setProperty('--kt-capskip', `${sp.capSkipPx}px`)
     // Columns: one balanced run of CSS columns, the title spanning them.
     this.flowEl.classList.toggle('kt-cols', g.cols > 1)

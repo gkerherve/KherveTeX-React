@@ -153,6 +153,7 @@ import { setChapterClass } from './chapters.ts'
 import { calloutColor, classSupportsChapter, isCallout, type DocMeta } from '../core/model.ts'
 import { tableCellStyles } from './views.ts'
 import { BASELINE_AT, anchorTargets, layoutDocument, pdfPageStartBlocks, type PageAnchor, type BlockLayout, type CharStyle, type DocLayout, type PaintedLabel } from './layout.ts'
+import { snapLine } from './lineSnap.ts'
 
 export interface LayoutPluginState {
   meta: DocMeta
@@ -181,9 +182,15 @@ export function charCss(c: CharStyle): string {
     + (c.upper ? 'text-transform:uppercase;' : '') + (c.color ? `color:${c.color};` : '')
 }
 
+// (--kt-lh: the height each line was meant to take, where the engine sets
+// lines on whole pixels - lineSnap.ts.)
 function lineHeightCss(L: BlockLayout): string {
-  if (L.tall) return `line-height:${L.tall.lead}px;padding-top:${L.tall.padTop}px;padding-bottom:${L.tall.padBottom}px;`
-  if (typeof L.lineHeight === 'number') return `line-height:${L.lineHeight}px;`
+  const line = (px: number) => {
+    const used = snapLine(px)
+    return `line-height:${used}px;` + (used !== px ? `--kt-lh:${px}px;` : '')
+  }
+  if (L.tall) return `${line(L.tall.lead)}padding-top:${L.tall.padTop}px;padding-bottom:${L.tall.padBottom}px;`
+  if (typeof L.lineHeight === 'number') return line(L.lineHeight)
   if (L.lineHeight === 'normal') return 'line-height:normal;'
   return `line-height:${L.lineHeight.proportional * 1.407}em;`
 }

@@ -49,6 +49,10 @@ interface Unit {
   // The heading block a line belongs to (its position): in columns a
   // heading is never split, nor left at a column's foot.
   heading?: number
+  // What it is short of its true height (px): an engine that sets lines
+  // on whole pixels draws a 19.33 px line 19 px tall (lineSnap.ts). A
+  // sheet is full when its lines at their true height would be.
+  lag?: number
 }
 
 export interface PageMeasure {
@@ -184,8 +188,13 @@ function collectUnits(view: EditorView, y0: (clientY: number) => number, floats 
   let spanEnd: number | null = null
   const oddAt = new Set<number>()
   let spanning = true
+  // What each row of a table is short of its true height.
+  const rowLag = parseFloat((view.dom as HTMLElement).style.getPropertyValue('--kt-float-lag')
+    || (view.dom.parentElement?.style.getPropertyValue('--kt-float-lag') ?? '')) || 0
   const textUnits = (el: HTMLElement, start: number, forced: boolean, gap: number, heading?: number, pdfStart = false, blank = false) => {
     const bands = lineBands(el)
+    const meant = parseFloat(el.style.getPropertyValue('--kt-lh'))
+    const lag = meant > 0 ? meant - (parseFloat(el.style.lineHeight) || meant) : 0
     const fast = bands.length > 1 && !el.querySelector('[data-kt-pos]')
       ? lineStarts(view, el, bands.slice(1).map(l => l.top)) : []
     bands.forEach((l, i) => {
@@ -205,7 +214,7 @@ function collectUnits(view: EditorView, y0: (clientY: number) => number, floats 
         pos = hit ? hit.pos : start
       }
       units.push({ top: y(l.top), bottom: y(l.bottom), pos, kind: i === 0 ? 'block' : 'inline', forced: forced && i === 0, gap, heading,
-        empty: blank || (el.tagName === 'P' && !el.textContent?.trim()), pdfStart: pdfStart && i === 0 })
+        empty: blank || (el.tagName === 'P' && !el.textContent?.trim()), pdfStart: pdfStart && i === 0, lag: lag || undefined })
     })
   }
   view.state.doc.forEach((node, offset) => {
@@ -273,7 +282,8 @@ function collectUnits(view: EditorView, y0: (clientY: number) => number, floats 
     if (node.type.name === 'table') {
       // A tabular is one box in the PDF: it moves whole to the next page.
       if (wholeTable > 0 && (r.bottom - r.top) / z <= wholeTable && !tableBreaks(node)) {
-        units.push({ top: y(r.top), bottom: y(r.bottom), pos: offset, kind: 'block', forced: !!dom.dataset.break, pdfStart: dom.dataset.break === 'pdf', gap: cssGap(dom) })
+        units.push({ top: y(r.top), bottom: y(r.bottom), pos: offset, kind: 'block', forced: !!dom.dataset.break, pdfStart: dom.dataset.break === 'pdf', gap: cssGap(dom),
+          lag: rowLag * node.childCount || undefined })
         return
       }
       // A longtable breaks row by row across pages; the caption under the
@@ -290,7 +300,7 @@ function collectUnits(view: EditorView, y0: (clientY: number) => number, floats 
         units.push({
           top: y(i === 0 ? r.top : rr.top), bottom: y(last ? r.bottom : rr.bottom),
           pos: i === 0 ? offset : rowStart, kind: i === 0 ? 'block' : 'row', forced: i === 0 && !!dom.dataset.break, pdfStart: i === 0 && dom.dataset.break === 'pdf',
-          gap: i === 0 ? cssGap(dom) : 0, cols, ruled: node.attrs.style === 'grid',
+          gap: i === 0 ? cssGap(dom) : 0, cols, ruled: node.attrs.style === 'grid', lag: rowLag || undefined,
         })
         rowStart += row.nodeSize
       })
@@ -502,12 +512,18 @@ export function computeSpacers(view: EditorView, geo: PageGeometry, page: HTMLEl
   let lastBottom = 0
   // The current sheet began with text that ran on past the PDF's page.
   let ranOn = false
+  // What the lines on the current sheet are short of their true height
+  // (Unit.lag): the sheet is full that much sooner.
+  let lag = 0
   units.forEach((u, i) => {
     if (i > lastReal && lastReal >= 0) return
     const t = u.top + shift
     // A heading is placed as tall as itself and the line under it.
     const own = u.bottom + shift
-    const b = keepEnd[i] ? Math.max(own, keepEnd[i] + shift) : own
+    const drawn = keepEnd[i] ? Math.max(own, keepEnd[i] + shift) : own
+    const ownLag = u.lag ?? 0
+    // Where it would end with the lines above it at their true height.
+    const b = drawn + lag + ownLag
     const reach = lastBottom
     if (own - t > 1 && !u.empty) lastBottom = Math.max(lastBottom, own)
     // PDF paging: the sheet is the PDF page's, however long it runs.
@@ -543,7 +559,7 @@ export function computeSpacers(view: EditorView, geo: PageGeometry, page: HTMLEl
     // Text reaching the paper's edge (the editor's type a little taller
     // than TeX's) goes to the next sheet whatever the PDF does: never across
     // the gap between sheets.
-    const pastEdge = b > (k + 1) * H - geo.bottomPx * 0.35
+    const pastEdge = drawn > (k + 1) * H - geo.bottomPx * 0.35
     // A sheet begun that way stands for the PDF's next page: its start, when
     // it comes, starts no sheet of its own.
     if (u.forced && !first && sheetText && !(u.pdfStart && ranOn)) {
@@ -585,7 +601,9 @@ export function computeSpacers(view: EditorView, geo: PageGeometry, page: HTMLEl
       shift += h
       k += 1 + skip
       sheetText = false
+      lag = 0
     }
+    lag += ownLag
     if (!u.empty) sheetText = true
     first = false
   })
