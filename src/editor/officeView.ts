@@ -40,6 +40,8 @@ function table(t: TableSpec): HTMLElement {
       const w = t.cols[i]?.width
       if (w) { td.style.width = `${w}cm`; td.style.minWidth = `${w}cm`; td.style.maxWidth = `${w}cm` } else td.style.whiteSpace = 'nowrap'
       if (r.colors?.[i]) td.style.color = '#' + r.colors[i]
+      // A comparison's tick and cross, coloured as printed.
+      if (c === '✓') { td.style.color = '#2E7D32'; td.style.fontWeight = '700' } else if (c === '✗') td.style.color = '#C62828'
     })
   }
   box.appendChild(tb)

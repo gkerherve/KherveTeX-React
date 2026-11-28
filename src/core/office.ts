@@ -16,6 +16,8 @@ export const OFFICE_KINDS = [
   'letterhead', 'signature', 'formfields', 'agenda', 'actions', 'certificate', 'stamp', 'calendar',
   // Accountants
   'fintable', 'invoice', 'budget', 'loan', 'kpi', 'waterfall', 'quote', 'expenses', 'timesheet',
+  // Business
+  'orgchart', 'swot', 'compare',
   // Architect
   'floorplan', 'titleblock', 'scalebar', 'rooms', 'revisions',
   // Chemical Engineering, Earth Science (fieldsci.ts)
@@ -28,6 +30,7 @@ export const OFFICE_NAMES: Record<OfficeKind, string> = {
   actions: 'Action Items', certificate: 'Certificate', stamp: 'Stamp', calendar: 'Calendar',
   fintable: 'Financial Statement', invoice: 'Invoice', budget: 'Budget vs Actual', loan: 'Loan Schedule',
   kpi: 'KPI Cards', waterfall: 'Waterfall Chart', quote: 'Quote / Estimate', expenses: 'Expense Claim', timesheet: 'Timesheet',
+  orgchart: 'Org Chart', swot: 'SWOT Matrix', compare: 'Comparison Table',
   floorplan: 'Floor Plan', titleblock: 'Title Block', scalebar: 'Scale & North', rooms: 'Room Schedule', revisions: 'Revisions',
   ...FIELD_NAMES,
 }
@@ -60,6 +63,9 @@ export interface ScaleBarData { scale: string; length: number; north: boolean; a
 export interface QuoteData { kind: 'Quote' | 'Estimate'; from: string; to: string; number: string; date: string; valid: string; currency: string; vat: number; notes: string; accept: boolean; rows: string[][]; color: string } // [desc, qty, price]
 export interface ExpensesData { name: string; period: string; currency: string; rows: string[][]; color: string }                // [date, item, category, amount]
 export interface TimesheetData { name: string; period: string; rate: string; currency: string; rows: string[][]; color: string }  // [date, task, hours]
+export interface OrgChartData { rows: string[][]; color: string }                                       // [name, role, reports to]
+export interface SwotData { titles: string[]; items: string[]; color: string }                         // four quadrants: title, one item a line
+export interface CompareData { title: string; options: string; rows: string[][]; color: string }       // options: column names; [feature, value per option]
 export interface RoomsData { rows: string[][]; color: string }                                         // [room, width, depth, floor, notes]
 export interface RevisionsData { rows: string[][]; color: string }                                     // [rev, date, description, by]
 
@@ -68,6 +74,7 @@ export interface OfficeData extends FieldData {
   certificate: CertificateData; stamp: StampData; calendar: CalendarData
   fintable: FinTableData; invoice: InvoiceData; budget: BudgetData; loan: LoanData; kpi: KpiData; waterfall: WaterfallData
   quote: QuoteData; expenses: ExpensesData; timesheet: TimesheetData
+  orgchart: OrgChartData; swot: SwotData; compare: CompareData
   floorplan: FloorPlanData; titleblock: TitleBlockData; scalebar: ScaleBarData; rooms: RoomsData; revisions: RevisionsData
 }
 
@@ -114,6 +121,16 @@ export const OFFICE_DEFAULTS: OfficeData = {
   timesheet: { name: 'Alex Morgan', period: 'Week of 23 Nov 2026', rate: '45', currency: '£', color: '1F6FB5', rows: [
     ['Mon 23', 'Harbourside: site survey', '7.5'], ['Tue 24', 'Harbourside: report', '6'], ['Tue 24', 'Internal: training', '1.5'],
     ['Wed 25', 'Quay Road: drawings', '8'], ['Thu 26', 'Quay Road: drawings', '7'], ['Fri 27', 'Admin and planning', '4']] },
+  orgchart: { color: '1F6FB5', rows: [
+    ['Jane Smith', 'Managing Director', ''], ['Omar Haddad', 'Finance Director', 'Jane Smith'], ['Priya Shah', 'Head of Engineering', 'Jane Smith'],
+    ['Leo Brandt', 'Head of Sales', 'Jane Smith'], ['Ana Costa', 'Accountant', 'Omar Haddad'], ['Alex Morgan', 'Senior Engineer', 'Priya Shah'],
+    ['Sam Okafor', 'Engineer', 'Priya Shah'], ['Mia Russo', 'Account Manager', 'Leo Brandt']] },
+  swot: { color: '1F6FB5', titles: ['Strengths', 'Weaknesses', 'Opportunities', 'Threats'], items: [
+    'Experienced survey team\nStrong local reputation\nOwn drone equipment', 'Small sales team\nFew repeat contracts',
+    'New harbour redevelopment\nGreen-building grants\nDigital twin services', 'Larger national firms\nRising insurance costs'] },
+  compare: { title: 'Plans compared', options: 'Basic, Standard, Premium', color: '1F6FB5', rows: [
+    ['Price per month', '£9', '£19', '£39'], ['Users', '1', '5', 'Unlimited'], ['Cloud storage', '10 GB', '100 GB', '1 TB'],
+    ['Email support', 'yes', 'yes', 'yes'], ['Phone support', 'no', 'yes', 'yes'], ['Custom domain', 'no', 'no', 'yes']] },
   floorplan: { dims: true, areas: true, color: '333333',
     rooms: [['Living room', '0', '0', '5', '4'], ['Kitchen', '5', '0', '3.5', '4'], ['Bedroom', '0', '4', '4', '3.2'], ['Bathroom', '4', '4', '2', '3.2'], ['Hall', '6', '4', '2.5', '3.2']],
     openings: [['Door', '6.5', '0', '0.9', 'h'], ['Window', '1.5', '0', '1.8', 'h'], ['Window', '8.5', '1', '1.4', 'v'], ['Door', '6', '4.8', '0.8', 'v'], ['Door', '4.5', '4', '0.8', 'h'], ['Window', '1', '7.2', '1.6', 'h']] },
@@ -183,6 +200,10 @@ export function tableLatex(t: TableSpec): string {
   if (t.header) out.push(`\\rowcolor{kO!12}${t.header.map(h => `\\textbf{${tex(h)}}`).join(' & ')} \\\\`, '\\midrule')
   for (const r of t.rows) {
     const cell = (s: string, i: number) => {
+      // ✓ and ✗ (a comparison table): amssymb's tick and the maths cross
+      // (pifont's need Zapf Dingbats, which the offline TeX set lacks).
+      if (s === '✓') return `\\textcolor[HTML]{${GOOD}}{\\ensuremath{\\checkmark}}`
+      if (s === '✗') return `\\textcolor[HTML]{${BAD}}{\\ensuremath{\\boldsymbol{\\times}}}`
       let v = tex(s)
       const col = r.colors?.[i]
       if (col) v = `\\textcolor[HTML]{${hex(col)}}{${v}}`
@@ -796,6 +817,110 @@ function scaleBarDrawing(d: ScaleBarData): Drawing {
   return { w: W, h: 2.2, shapes: s }
 }
 
+// ------------------------------------------------------------ business
+
+// Words wrapped to lines of about n characters.
+function wrap(s: string, n: number): string[] {
+  const out: string[] = []
+  let line = ''
+  for (const w of s.split(/\s+/).filter(Boolean)) {
+    if (line && (line + ' ' + w).length > n) { out.push(line); line = w } else line = line ? line + ' ' + w : w
+  }
+  if (line) out.push(line)
+  return out
+}
+
+// An organisation chart from who reports to whom: each person a box with
+// their role, their team spread out under them, joined by elbow lines.
+export function orgLayout(rows: string[][]) {
+  const people = rows.filter(r => (r[0] ?? '').trim()).map(r => ({ name: r[0].trim(), role: (r[1] ?? '').trim(), boss: (r[2] ?? '').trim() }))
+  const key = (s: string) => s.toLowerCase()
+  const byName = new Map(people.map(p => [key(p.name), p]))
+  const kids = new Map<string, typeof people>()
+  const roots: typeof people = []
+  for (const p of people) {
+    const b = p.boss && byName.get(key(p.boss))
+    if (b && b !== p) { const k = kids.get(key(b.name)) ?? []; k.push(p); kids.set(key(b.name), k) } else roots.push(p)
+  }
+  const pos = new Map<string, { x: number; depth: number }>()
+  let slot = 0
+  const seen = new Set<string>()
+  const place = (p: typeof people[number], depth: number): number => {
+    if (seen.has(key(p.name))) return pos.get(key(p.name))?.x ?? slot
+    seen.add(key(p.name))
+    const ch = kids.get(key(p.name)) ?? []
+    const x = ch.length ? ch.map(c => place(c, depth + 1)).reduce((a, b) => a + b, 0) / ch.length : slot++
+    pos.set(key(p.name), { x, depth })
+    return x
+  }
+  for (const r of roots) place(r, 0)
+  return { people, kids, pos, slots: Math.max(1, slot), depth: Math.max(0, ...[...pos.values()].map(v => v.depth)) }
+}
+
+function orgChartDrawing(d: OrgChartData): Drawing {
+  const C = hex(d.color)
+  const L = orgLayout(d.rows)
+  const bw = 3.3, bh = 1.25, gx = 0.35, gy = 0.9
+  const X = (x: number) => x * (bw + gx) + bw / 2
+  const Y = (depth: number) => (L.depth - depth) * (bh + gy)
+  const shapes: Shape[] = []
+  for (const p of L.people) {
+    const at = L.pos.get(p.name.toLowerCase())
+    if (!at) continue
+    const ch = (L.kids.get(p.name.toLowerCase()) ?? []).map(c => L.pos.get(c.name.toLowerCase())!).filter(Boolean)
+    if (ch.length) {
+      const mid = Y(at.depth) - gy / 2
+      shapes.push({ t: 'line', pts: [[X(at.x), Y(at.depth)], [X(at.x), mid]], stroke: GREY, lw: 0.8 })
+      const xs = ch.map(c => X(c.x))
+      if (xs.length > 1) shapes.push({ t: 'line', pts: [[Math.min(...xs), mid], [Math.max(...xs), mid]], stroke: GREY, lw: 0.8 })
+      for (const c of ch) shapes.push({ t: 'line', pts: [[X(c.x), mid], [X(c.x), Y(c.depth) + bh]], stroke: GREY, lw: 0.8 })
+    }
+  }
+  for (const p of L.people) {
+    const at = L.pos.get(p.name.toLowerCase())
+    if (!at) continue
+    const x = X(at.x) - bw / 2, y = Y(at.depth), top = at.depth === 0
+    shapes.push({ t: 'rect', x, y, w: bw, h: bh, fill: top ? C : 'FFFFFF', stroke: C, lw: 0.9, r: 0.12 })
+    if (!top) shapes.push({ t: 'rect', x, y: y + bh - 0.1, w: bw, h: 0.1, fill: C })
+    shapes.push(text(x + bw / 2, y + bh * 0.6, clip(p.name, 24), { size: 8.5, bold: true, color: top ? 'FFFFFF' : INK }))
+    if (p.role) shapes.push(text(x + bw / 2, y + bh * 0.27, clip(p.role, 28), { size: 7.5, color: top ? 'FFFFFF' : GREY }))
+  }
+  return { w: L.slots * (bw + gx) - gx, h: (L.depth + 1) * (bh + gy) - gy, shapes }
+}
+
+// A SWOT analysis (or any 2 x 2 grid): four coloured quadrants, a title
+// band on each, an item a line.
+const SWOT_COLORS = ['2E7D32', 'E65100', '1F6FB5', 'C62828']
+function swotDrawing(d: SwotData): Drawing {
+  const W = 16, gap = 0.25, w = (W - gap) / 2, lh = 0.45, head = 0.7
+  const items = [0, 1, 2, 3].map(i => lines(d.items[i] ?? '').flatMap(l => wrap(l, 44).map((t, k) => (k ? '   ' : '• ') + t)))
+  const rowH = [0, 1].map(r => head + 0.35 + Math.max(2, items[r * 2].length, items[r * 2 + 1].length) * lh)
+  const H = rowH[0] + rowH[1] + gap
+  const shapes: Shape[] = []
+  for (let i = 0; i < 4; i++) {
+    const col = i % 2, row = Math.floor(i / 2)
+    const x = col * (w + gap), h = rowH[row], y = row === 0 ? H - h : 0
+    const C = SWOT_COLORS[i]
+    shapes.push({ t: 'rect', x, y, w, h, fill: 'FFFFFF', stroke: C, lw: 0.9, r: 0.12 },
+      { t: 'rect', x, y: y + h - head, w, h: head, fill: C, r: 0.12 },
+      text(x + 0.3, y + h - head / 2, d.titles[i] ?? '', { anchor: 'west', size: 11, bold: true, color: 'FFFFFF' }))
+    items[i].forEach((t, k) => shapes.push(text(x + 0.3, y + h - head - 0.4 - k * lh, t, { anchor: 'west', size: 8.5, color: INK })))
+  }
+  return { w: W, h: H, shapes }
+}
+
+// Options side by side, a feature a row: "yes" / "no" as ✓ and ✗.
+export const markOf = (s: string) => (/^(yes|y|true|✓|✔|x)$/i.test(s.trim()) ? '✓' : /^(no|n|false|✗|✘|-|—)$/i.test(s.trim()) ? '✗' : s)
+function compareTable(d: CompareData): TableSpec {
+  const opts = d.options.split(',').map(o => o.trim()).filter(Boolean).slice(0, 5)
+  const n = Math.max(1, opts.length)
+  return {
+    title: d.title || undefined, cols: [{ align: 'l', width: 5.5 }, ...Array.from({ length: n }, () => ({ align: 'c' as const }))],
+    header: ['', ...opts], color: d.color,
+    rows: d.rows.filter(r => r.some(c => (c ?? '').trim())).map(r => ({ cells: [r[0] ?? '', ...Array.from({ length: n }, (_, i) => markOf(r[1 + i] ?? ''))] })),
+  }
+}
+
 // ------------------------------------------------------------ dispatcher
 
 export interface OfficeOut { table?: TableSpec; drawing?: Drawing; latex?: string }
@@ -809,6 +934,9 @@ export function officeRender(kind: OfficeKind, data: unknown): OfficeOut {
     case 'quote': return { table: quoteTable(d) }
     case 'expenses': return { table: expensesTable(d) }
     case 'timesheet': return { table: timesheetTable(d) }
+    case 'orgchart': return { drawing: orgChartDrawing(d) }
+    case 'swot': return { drawing: swotDrawing(d) }
+    case 'compare': return { table: compareTable(d) }
     case 'budget': return { table: budgetTable(d) }
     case 'loan': return { table: loanTable(d) }
     case 'agenda': return { table: agendaTable(d) }
@@ -851,6 +979,7 @@ export function officePackages(kinds: Set<string>): string[] {
   if (used.some(k => officeRender(k, OFFICE_DEFAULTS[k]).table)) pk.push('booktabs', 'array', 'colortbl')
   if (used.some(k => { const o = officeRender(k, OFFICE_DEFAULTS[k]); return o.drawing && !o.latex })) pk.push('tikz')
   if (kinds.has('formfields')) pk.push('hyperref')
+  if (kinds.has('compare')) pk.push('amssymb', 'amsmath')
   pk.push(...fieldPackages(kinds).pkgs)
   return pk
 }

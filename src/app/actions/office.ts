@@ -160,6 +160,25 @@ const SPECS: Record<OfficeKind, Spec> = {
     grids: d => [{ label: 'Hours - the total and, with a rate, the amount are worked out', cols: [{ name: 'Day', width: 7 }, { name: 'Task', width: 24 }, { name: 'Hours', width: 5, number: true }], rows: d.rows }],
     apply: (d, v, g) => { d.name = v.name; d.period = v.period; d.rate = v.rate; d.currency = v.currency; d.rows = g[0] },
   },
+  orgchart: {
+    title: 'Org chart', fields: () => [],
+    grids: d => [{ label: 'People - each under the one they report to', help: 'Type the name of the person each one reports to exactly as it is written in the Name column; leave it empty at the top.',
+      cols: [{ name: 'Name', width: 14 }, { name: 'Role', width: 16 }, { name: 'Reports to', width: 14 }], rows: d.rows }],
+    apply: (d, _v, g) => { d.rows = g[0] },
+  },
+  swot: {
+    title: 'SWOT matrix',
+    fields: d => [0, 1, 2, 3].flatMap(i => [f(`t${i}`, `Box ${i + 1} title`, d.titles[i]),
+      f(`i${i}`, `Box ${i + 1}: one item a line`, d.items[i], { type: 'textarea' })]),
+    grids: () => [],
+    apply: (d, v) => { d.titles = [0, 1, 2, 3].map(i => v[`t${i}`] ?? ''); d.items = [0, 1, 2, 3].map(i => v[`i${i}`] ?? '') },
+  },
+  compare: {
+    title: 'Comparison table',
+    fields: d => [f('title', 'Title', d.title), f('options', 'Options compared (column names, separated by commas, up to 5)', d.options)],
+    grids: d => [{ label: 'Features - type yes or no for a tick or a cross, or any text', cols: [{ name: 'Feature', width: 16 }, ...[1, 2, 3, 4, 5].map(i => ({ name: `Option ${i}`, width: 8 }))], rows: d.rows }],
+    apply: (d, v, g) => { d.title = v.title; d.options = v.options; d.rows = g[0] },
+  },
   budget: {
     title: 'Budget vs actual', fields: d => [f('title', 'Title', d.title), f('currency', 'Currency sign', d.currency)],
     grids: d => [{ label: 'Categories - variance, % used and totals are worked out', cols: [{ name: 'Category', width: 18 }, { name: 'Budget', ...MONEY }, { name: 'Actual', ...MONEY }], rows: d.rows }],

@@ -32,6 +32,9 @@ const ABOUT: [OfficeKind, string, string, string][] = [
   ['quote', 'A quote or estimate: items, VAT and total, valid until a date', 'A quote (or estimate) for a client: who it is from and for, its number, date and the date it is valid until, the items with quantity and unit price; the amounts, VAT and total are worked out, with an optional line for the client to sign and date to accept it.', 'Two address blocks and a booktabs table.'],
   ['expenses', 'An expense claim: receipts, totals by category', 'An expense claim: each receipt with its date, what it was, its category (travel, meals...) and amount; the totals by category and the total claimed are worked out, with lines for the claimant and the approver to sign.', 'A booktabs table.'],
   ['timesheet', 'Hours on each task, the total and what they come to', 'A timesheet: the hours on each task, day by day; the total hours and, with an hourly rate, what they come to are worked out, with lines to sign and approve.', 'A booktabs table.'],
+  ['orgchart', 'Who reports to whom, as boxes joined by lines', 'An organisation chart: each person with their role, their team spread out under them and joined by lines. In Edit… list the people and who each reports to; the chart lays itself out.', 'A TikZ drawing.'],
+  ['swot', 'Strengths, weaknesses, opportunities, threats: four coloured boxes', 'A SWOT analysis - or any 2 × 2 grid (rename its four boxes): each box a coloured title and its items, one a line.', 'A TikZ drawing.'],
+  ['compare', 'Options side by side with ticks and crosses', 'A comparison table: the options as columns (plans, products, suppliers), the features as rows; yes and no become a green tick and a red cross, anything else is shown as typed.', 'A booktabs table; amssymb\'s \\checkmark for the ticks.'],
   ['floorplan', 'A floor plan from rooms in metres, with doors and windows', 'A floor plan drawn from its rooms (name, position, width and depth in metres): thick walls, door swings, windows, the room names and areas, and the overall dimensions. Fitted to the page width.', 'A TikZ drawing.'],
   ['titleblock', 'The drawing\'s title block: project, number, scale, revision', 'An architect\'s title block: the practice, project, client, drawing title, drawing number, scale, date, drawn and checked by, and the revision.', 'A TikZ drawing.'],
   ['scalebar', 'A scale bar true to 1:50, 1:100... and a north arrow', 'A scale bar drawn true to the scale (1:50, 1:100, 1:200...) in metres, and a north arrow that can be turned.', 'A TikZ drawing.'],
@@ -71,6 +74,10 @@ export const OFFICE_COMMANDS: Command[] = [
     tooltip: 'Financial statement, invoice, quote, budget, expense claim, timesheet, loan schedule, KPI cards and waterfall chart',
     menu: (['fintable', 'invoice', 'quote', 'budget', 'expenses', 'timesheet', 'loan', 'kpi', 'waterfall'] as OfficeKind[])
       .map(k => ({ text: OFFICE_NAMES[k], command: `of_${k}`, icon: 'office', iconArg: k })) },
+  // Office ▸ Business: the organisation and decisions.
+  { id: 'of_business', text: 'Business', icon: 'office', iconArg: 'orgchart', popup: 'instant',
+    tooltip: 'Org chart, SWOT matrix and comparison table',
+    menu: (['orgchart', 'swot', 'compare'] as OfficeKind[]).map(k => ({ text: OFFICE_NAMES[k], command: `of_${k}`, icon: 'office', iconArg: k })) },
   // Science (more): each field's elements in one drop-down.
   ...([['sm_chemeng', 'Chem. Eng.', 'pfd', ['pfd', 'mccabe', 'streamtable', 'massbalance'], 'Chemical engineering: process flow diagram, McCabe-Thiele, stream table, mass balance'],
     ['sm_architect', 'Architect', 'floorplan', ['floorplan', 'scalebar', 'titleblock', 'rooms', 'revisions'], 'Architecture: floor plan, scale bar, title block, room schedule, revisions'],
@@ -84,6 +91,7 @@ export const OFFICE_COMMANDS: Command[] = [
 export const OFFICE_TIPS: Record<string, Tip> = {
   ...Object.fromEntries(ABOUT.map(([k, , what, latex]) => [`act_of_${k}`, T(OFFICE_NAMES[k], what + ELEMENT, latex)])),
   act_of_finance: T('Finance', 'The money elements in one menu: financial statement, invoice, quote or estimate, budget against actual, expense claim, timesheet, loan schedule, KPI cards and waterfall chart. Each adds itself up.'),
+  act_of_business: T('Business', 'An org chart (who reports to whom), a SWOT matrix (or any 2 × 2 grid) and a comparison table with ticks and crosses.'),
   act_of_brackets: T('Negatives in brackets', 'Shows negative figures as (1,234) as accountants do, instead of -1,234.'),
   act_of_sigdate: T('Date lines', 'A dated line under each signature.'),
   act_of_monday: T('Weeks start Monday', 'Weeks start on Monday (ticked) or Sunday.'),
@@ -104,7 +112,7 @@ export const ADMIN_TAB: RibbonTab = { name: 'Office', groups: [
   g('Letters', ['letterhead', 'signature', 'stamp']), g('Meetings', ['agenda', 'actions', 'calendar']), g('Forms', ['formfields', 'certificate']),
   { label: 'Plan', large: ['ins_timeline', 'ins_progress', 'ins_steps'] },
   { label: 'Safety & Lab', large: ['sci_notebook'], rows: [['sci_risk'], ['sci_signs']], text: true },
-  { label: 'Finance', large: ['of_finance'] },
+  { label: 'Finance', large: ['of_finance', 'of_business'] },
 ] }
 // Science's Fields group: chemical engineering, architecture and earth
 // science, each a drop-down, to keep the tab short.
