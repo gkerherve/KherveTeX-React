@@ -148,3 +148,20 @@ describe('serializer: markup inside table cells', () => {
     expect(tex).toContain('\\definechangesauthor[name={Ann}')
   })
 })
+
+describe('Word captions numbered by chapter', () => {
+  const p = (s: string) => `<w:p><w:r><w:t xml:space="preserve">${s}</w:t></w:r></w:p>`
+  const tbl = '<w:tbl><w:tr><w:tc><w:p><w:r><w:t>x</w:t></w:r></w:p></w:tc></w:tr></w:tbl>'
+  it('drops the whole label: Table 5.1, Table A.2, Table S1, Table 3', async () => {
+    for (const label of ['Table 5.1: ', 'Table A.2. ', 'Table S1 | ', 'Table 3: ', 'Table 2.10 – ']) {
+      const doc = await importDocx(await docxWithBody(p(label + 'Composition of the solutions.') + tbl), 'images', memFs())
+      const t = doc.children.find(b => b.type === 'Table')
+      expect(t && t.type === 'Table' ? t.caption : null, label).toBe('Composition of the solutions.')
+    }
+  })
+  it('a sentence starting "Table 5.1 shows" stays text', async () => {
+    const doc = await importDocx(await docxWithBody(p('Table 5.1 shows the rates.') + tbl), 'images', memFs())
+    const t = doc.children.find(b => b.type === 'Table')
+    expect(t && t.type === 'Table' ? t.caption : null).toBe('')
+  })
+})

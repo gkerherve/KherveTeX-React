@@ -1682,10 +1682,13 @@ function _mostCommon<T>(values: T[]): T {
 }
 
 // "Figure 3 | ...", "Fig. 2. ...", "Table 1: ..." starting a caption
-// paragraph: the label LaTeX numbers itself. The separator is required, so a
-// paragraph "Figure 2 shows..." after a figure stays text.
-const _FIG_CAPTION_RE = pyRe('^\\s*(?:Figure|Fig\\.?)\\s*\\d+[A-Za-z]?\\s*(?:[.:|\u2502\u2503\u2014\u2013-]|\\s[I|]\\s)\\s*')
-const _TABLE_CAPTION_RE = pyRe('^\\s*Table\\s*\\d+[A-Za-z]?\\s*(?:[.:|\u2502\u2503\u2014\u2013-]|\\s[I|]\\s)\\s*')
+// paragraph: the label LaTeX numbers itself. Theses number by chapter or
+// appendix ("Figure 3.1:", "Table A.2:"), and supplements "Figure S1".
+// The separator is required, so a paragraph "Figure 2 shows..." after a
+// figure stays text.
+const _CAPTION_NUMBER = '(?:[A-Z]\\.?)?\\d+(?:\\.\\d+)*[A-Za-z]?\\s*(?:\\.(?!\\d)|[:|\u2502\u2503\u2014\u2013-]|\\s[I|]\\s)\\s*'
+const _FIG_CAPTION_RE = pyRe('^\\s*(?:Figure|Fig\\.?)\\s*' + _CAPTION_NUMBER)
+const _TABLE_CAPTION_RE = pyRe('^\\s*Table\\s*' + _CAPTION_NUMBER)
 
 // The LaTeX caption of a caption paragraph ("Figure 1 | Schematic..."), its
 // label dropped, or null when the block is not one. The label may run over
