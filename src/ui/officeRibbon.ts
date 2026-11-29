@@ -56,6 +56,10 @@ const ABOUT: [OfficeKind, string, string, string][] = [
   ['ternary', 'A triangle plot of three components: QAPF, soil texture...', 'A ternary diagram: three components at the corners (quartz, alkali feldspar, plagioclase; sand, silt, clay...) and each sample plotted from its proportions, scaled to 100%.', 'pgfplots\' ternary library.'],
   ['rose', 'Orientations as a rose diagram: strikes, joints, currents', 'A rose diagram (equal-area) of azimuths: fault and joint strikes, palaeocurrents, wind directions. Choose the class width, and bidirectional for strikes.', 'A TikZ drawing.'],
   ['stratcol', 'A stratigraphic column with lithology patterns', 'A stratigraphic column: each unit\'s thickness, lithology and age, youngest at the top, drawn with the usual lithology patterns and weathering widths, and a thickness scale.', 'TikZ with its patterns library.'],
+  ['quantum', 'A quantum circuit: qubits, gates, controls, measurements', 'A quantum circuit: a line for each qubit with its start (|0⟩), and step by step its gates (H, X, R_z(θ)...), the control dots and ⊕ targets of CNOTs, swaps and measurements. The default is a Bell pair.', 'The quantikz package\'s quantikz environment.'],
+  ['commdiag', 'A commutative diagram of objects and arrows', 'A commutative diagram: objects in a grid (A, B, ℤ, G/H...) and the arrows between them with their labels, as maps (→), inclusions (↪), surjections (↠), dashed, equalities or maps-to. The default is a commutative square.', 'The tikz-cd package\'s tikzcd environment.'],
+  ['kmap', 'A Karnaugh map of 2, 3 or 4 variables', 'A Karnaugh map: the cells in Gray-code order with each minterm\'s value, 1, 0 or - for a don\'t-care, from the minterms you list (m = 8A + 4B + 2C + D for four variables).', 'The karnaugh-map package\'s karnaugh-map environment.'],
+  ['timing', 'A digital timing diagram: clocks, signals and buses', 'A timing diagram: each signal\'s levels in time, written as tikz-timing does (H high, L low, Z high impedance, X unknown, C a clock, D{0x1A} a value on a bus, with counts).', 'The tikz-timing package\'s tikztimingtable.'],
 ]
 
 export const OFFICE_COMMANDS: Command[] = [
@@ -96,6 +100,8 @@ export const OFFICE_COMMANDS: Command[] = [
   ...([['sm_chemeng', 'Chem. Eng.', 'pfd', ['pfd', 'mccabe', 'streamtable', 'massbalance'], 'Chemical engineering: process flow diagram, McCabe-Thiele, stream table, mass balance'],
     ['sm_architect', 'Architect', 'floorplan', ['floorplan', 'scalebar', 'titleblock', 'rooms', 'revisions'], 'Architecture: floor plan, scale bar, title block, room schedule, revisions'],
     ['sm_earth', 'Earth Science', 'stratcol', ['ternary', 'rose', 'stratcol'], 'Earth science: ternary diagram, rose diagram, stratigraphic column'],
+    ['sm_quantum', 'Quantum && Maths', 'quantum', ['quantum', 'commdiag'], 'Quantum circuits (quantikz) and commutative diagrams (tikz-cd)'],
+    ['sm_electronics', 'Electronics', 'kmap', ['kmap', 'timing'], 'Karnaugh maps (karnaugh-map) and timing diagrams (tikz-timing)'],
   ] as [string, string, OfficeKind, OfficeKind[], string][]).map(([id, text, icon, kinds, tip]): Command => ({
     id, text, icon: 'office', iconArg: icon, popup: 'instant', tooltip: tip,
     menu: kinds.map(k => ({ text: OFFICE_NAMES[k], command: `of_${k}`, icon: 'office', iconArg: k })),
@@ -132,7 +138,7 @@ export const ADMIN_TAB: RibbonTab = { name: 'Office', groups: [
 ] }
 // Science's Fields group: chemical engineering, architecture and earth
 // science, each a drop-down, to keep the tab short.
-export const SCIENCE_FIELDS = { label: 'Fields', large: ['sm_chemeng', 'sm_architect', 'sm_earth'] }
+export const SCIENCE_FIELDS = { label: 'Fields', large: ['sm_chemeng', 'sm_architect', 'sm_earth', 'sm_quantum', 'sm_electronics'] }
 export const OFFICE_MAIN_TABS: RibbonTab[] = [ADMIN_TAB]
 
 // Each element's own tab: Edit…, its options, colour, Move, Delete / Close.

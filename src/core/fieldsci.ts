@@ -9,12 +9,13 @@
 import { drawingTikz, texText, type Drawing, type Shape } from './draw.ts'
 import type { TableRow, TableSpec } from './office.ts'
 
-export const FIELD_KINDS = ['pfd', 'streamtable', 'massbalance', 'mccabe', 'ternary', 'rose', 'stratcol'] as const
+export const FIELD_KINDS = ['pfd', 'streamtable', 'massbalance', 'mccabe', 'ternary', 'rose', 'stratcol', 'quantum', 'commdiag', 'kmap', 'timing'] as const
 export type FieldKind = typeof FIELD_KINDS[number]
 
 export const FIELD_NAMES: Record<FieldKind, string> = {
   pfd: 'Process Flow Diagram', streamtable: 'Stream Table', massbalance: 'Mass Balance', mccabe: 'McCabe–Thiele',
   ternary: 'Ternary Diagram', rose: 'Rose Diagram', stratcol: 'Stratigraphic Column',
+  quantum: 'Quantum Circuit', commdiag: 'Commutative Diagram', kmap: 'Karnaugh Map', timing: 'Timing Diagram',
 }
 
 export interface PfdData { units: string[][]; streams: string[][]; color: string }             // [tag, type, x, y, label] · [from, to, kind, label]
@@ -24,10 +25,24 @@ export interface McCabeData { alpha: number; xF: number; xD: number; xB: number;
 export interface TernaryData { a: string; b: string; c: string; rows: string[][]; color: string } // [label, a, b, c]
 export interface RoseData { values: string; bin: number; bidirectional: boolean; color: string }
 export interface StratColData { title: string; rows: string[][]; color: string }               // [unit, thickness m, lithology, age]
+// Quantum circuit: a row per qubit, [label, step 1..8]; a cell is a gate's
+// name (H, X, R_z(\theta)...), •k a control on qubit k's gate, + its
+// target (⊕), M a measurement, ×k a swap with qubit k, empty a wire.
+export interface QuantumData { rows: string[][]; color: string }
+// Commutative diagram: its objects in a grid (rows of cells, maths) and
+// its arrows [from "row,column", to "row,column", label, style, side].
+export interface CommDiagData { cells: string[][]; arrows: string[][]; color: string }
+// Karnaugh map of 2, 3 or 4 variables: the minterms that are 1 and the
+// don't-cares (m = 8A + 4B + 2C + D for four).
+export interface KmapData { vars: number; names: string; ones: string; dontcare: string; color: string }
+// Timing diagram: [signal name, tikz-timing's letters: H high, L low, Z
+// high impedance, X unknown, C clock, D{text} data, a count before any].
+export interface TimingData { rows: string[][]; color: string }
 
 export interface FieldData {
   pfd: PfdData; streamtable: StreamTableData; massbalance: MassBalanceData; mccabe: McCabeData
   ternary: TernaryData; rose: RoseData; stratcol: StratColData
+  quantum: QuantumData; commdiag: CommDiagData; kmap: KmapData; timing: TimingData
 }
 
 export const FIELD_DEFAULTS: FieldData = {
@@ -53,6 +68,12 @@ export const FIELD_DEFAULTS: FieldData = {
   stratcol: { title: 'Stratigraphic column', color: '333333', rows: [
     ['Glacial till', '4', 'conglomerate', 'Quaternary'], ['Upper sandstone', '12', 'sandstone', 'Jurassic'], ['Black shale', '8', 'shale', 'Jurassic'],
     ['Coal seam', '1.5', 'coal', 'Jurassic'], ['Oolitic limestone', '15', 'limestone', 'Triassic'], ['Red siltstone', '9', 'siltstone', 'Triassic'], ['Basement', '6', 'granite', 'Precambrian']] },
+  // A Bell pair: Hadamard, CNOT, both measured.
+  quantum: { color: '1F6FB5', rows: [['|0⟩', 'H', '•2', 'M', '', '', '', '', ''], ['|0⟩', '', '+', 'M', '', '', '', '', '']] },
+  commdiag: { color: '333333', cells: [['A', 'B'], ['C', 'D']],
+    arrows: [['1,1', '1,2', 'f', '→', 'above'], ['1,1', '2,1', 'h', '→', 'left'], ['1,2', '2,2', 'k', '→', 'right'], ['2,1', '2,2', 'g', '→', 'below']] },
+  kmap: { vars: 4, names: 'A, B, C, D', ones: '0, 2, 5, 7, 8, 10, 13, 15', dontcare: '', color: '1F6FB5' },
+  timing: { color: '333333', rows: [['CLK', '12{C}'], ['Enable', 'LLHHHHHHHHLL'], ['Data', '2Z 3D{0x1A} 3D{0x2B} 2X 2Z']] },
 }
 
 // ------------------------------------------------------------- helpers
@@ -425,6 +446,256 @@ function stratLatex(d: StratColData): string {
 
 export interface FieldOut { table?: TableSpec; drawing?: Drawing; latex?: string }
 
+// ------------------------------------------------- physics, maths, logic
+// quantikz, tikz-cd, karnaugh-map and tikz-timing for the PDF; the page
+// draws what they print.
+
+// LaTeX maths shown as plain text on the page: \theta → θ, R_z → Rz.
+const GREEK: Record<string, string> = { alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', theta: 'θ', phi: 'φ', psi: 'ψ', pi: 'π', lambda: 'λ', mu: 'μ', sigma: 'σ', omega: 'ω', Omega: 'Ω', Phi: 'Φ', Psi: 'Ψ', Delta: 'Δ', to: '→', mathbb: '', mathcal: '', otimes: '⊗', oplus: '⊕', times: '×', cong: '≅', circ: '∘', dagger: '†' }
+export const plainMath = (s: string) => s.replace(/\$/g, '').replace(/\\([A-Za-z]+)\s*/g, (_m, w: string) => GREEK[w] ?? w).replace(/[{}_^]/g, '')
+// Text to LaTeX maths: kets and Unicode Greek as their commands.
+const UNI: Record<string, string> = { 'θ': '\\theta ', 'φ': '\\phi ', 'ψ': '\\psi ', 'π': '\\pi ', 'α': '\\alpha ', 'β': '\\beta ', 'γ': '\\gamma ', '⟩': '\\rangle ', '⟨': '\\langle ', '→': '\\to ', '⊗': '\\otimes ', '†': '^\\dagger ' }
+const mathOf = (s: string) => s.replace(/\$/g, '').replace(/[θφψπαβγ⟩⟨→⊗†]/g, c => UNI[c]).replace(/&/g, '').trim()
+
+// --- quantum circuit (quantikz)
+type QCell = { kind: 'wire' } | { kind: 'gate'; name: string } | { kind: 'ctrl'; to: number } | { kind: 'targ' } | { kind: 'meter' } | { kind: 'swap'; to: number } | { kind: 'swapx' }
+function qcell(raw: string): QCell {
+  const c = (raw ?? '').trim()
+  if (!c || c === '-') return { kind: 'wire' }
+  let m = /^[•@*]\s*(\d+)$/.exec(c)
+  if (m) return { kind: 'ctrl', to: Number(m[1]) }
+  if (c === '+' || c === '⊕') return { kind: 'targ' }
+  if (/^(M|meter)$/i.test(c)) return { kind: 'meter' }
+  m = /^[×x]\s*(\d+)$/.exec(c)
+  if (m) return { kind: 'swap', to: Number(m[1]) }
+  if (c === '×') return { kind: 'swapx' }
+  return { kind: 'gate', name: c }
+}
+function quantumGrid(d: QuantumData): { labels: string[]; cells: QCell[][]; steps: number } {
+  const rows = d.rows.filter(r => r.some(x => (x ?? '').trim()))
+  const cells = rows.map(r => r.slice(1).map(qcell))
+  let steps = 1
+  for (const r of cells) r.forEach((c, j) => { if (c.kind !== 'wire') steps = Math.max(steps, j + 1) })
+  return { labels: rows.map(r => r[0] ?? ''), cells: cells.map(r => Array.from({ length: steps }, (_, j) => r[j] ?? { kind: 'wire' })), steps }
+}
+function quantumLatex(d: QuantumData): string {
+  const { labels, cells } = quantumGrid(d)
+  const lines = cells.map((row, i) => {
+    const lab = labels[i].trim() ? `\\lstick{$${mathOf(labels[i])}$}` : ''
+    const cs = row.map(c => {
+      switch (c.kind) {
+        case 'gate': return `\\gate{${mathOf(c.name)}}`
+        case 'ctrl': return `\\ctrl{${c.to - 1 - i}}`
+        case 'targ': return '\\targ{}'
+        case 'meter': return '\\meter{}'
+        case 'swap': return `\\swap{${c.to - 1 - i}}`
+        case 'swapx': return '\\targX{}'
+        default: return '\\qw'
+      }
+    })
+    return `${lab} & ${cs.join(' & ')} & \\qw`
+  })
+  return `\\begin{center}\n\\begin{quantikz}\n${lines.join(' \\\\\n')}\n\\end{quantikz}\n\\end{center}`
+}
+function quantumDrawing(d: QuantumData): Drawing {
+  const C = hex(d.color)
+  const { labels, cells, steps } = quantumGrid(d)
+  const n = cells.length, x0 = 1.4, dx = 1.2, dy = 1.0
+  const W = x0 + (steps + 1) * dx, H = n * dy
+  const y = (i: number) => H - dy / 2 - i * dy
+  const cx = (j: number) => x0 + (j + 0.5) * dx + 0.2
+  const shapes: Shape[] = []
+  cells.forEach((_row, i) => {
+    shapes.push({ t: 'line', pts: [[x0, y(i)], [W, y(i)]], stroke: INK, lw: 0.9 })
+    if (labels[i].trim()) shapes.push(text(x0 - 0.1, y(i), plainMath(labels[i]), { anchor: 'east', size: 10, tex: `$${mathOf(labels[i])}$` }))
+  })
+  // The vertical links first, the symbols over them.
+  cells.forEach((row, i) => row.forEach((c, j) => {
+    if ((c.kind === 'ctrl' || c.kind === 'swap') && c.to >= 1 && c.to <= n) shapes.push({ t: 'line', pts: [[cx(j), y(i)], [cx(j), y(c.to - 1)]], stroke: INK, lw: 0.9 })
+  }))
+  cells.forEach((row, i) => row.forEach((c, j) => {
+    const x = cx(j), yy = y(i)
+    if (c.kind === 'gate') {
+      const w = Math.max(0.6, plainMath(c.name).length * 0.17 + 0.3)
+      shapes.push({ t: 'rect', x: x - w / 2, y: yy - 0.3, w, h: 0.6, fill: 'FFFFFF', stroke: C, lw: 1 }, text(x, yy, plainMath(c.name), { size: 10, tex: `$${mathOf(c.name)}$` }))
+    } else if (c.kind === 'ctrl') shapes.push({ t: 'circle', x, y: yy, r: 0.09, fill: INK })
+    else if (c.kind === 'targ') shapes.push({ t: 'circle', x, y: yy, r: 0.18, fill: 'FFFFFF', stroke: INK, lw: 0.9 }, { t: 'line', pts: [[x - 0.18, yy], [x + 0.18, yy]], stroke: INK, lw: 0.9 }, { t: 'line', pts: [[x, yy - 0.18], [x, yy + 0.18]], stroke: INK, lw: 0.9 })
+    else if (c.kind === 'meter') shapes.push({ t: 'rect', x: x - 0.35, y: yy - 0.3, w: 0.7, h: 0.6, fill: 'FFFFFF', stroke: C, lw: 1 }, { t: 'arc', x, y: yy - 0.15, r: 0.22, a0: 20, a1: 160, stroke: INK, lw: 0.8 }, { t: 'line', pts: [[x, yy - 0.15], [x + 0.2, yy + 0.18]], stroke: INK, lw: 0.8, arrow: true })
+    else if (c.kind === 'swap' || c.kind === 'swapx') shapes.push({ t: 'line', pts: [[x - 0.13, yy - 0.13], [x + 0.13, yy + 0.13]], stroke: INK, lw: 1.1 }, { t: 'line', pts: [[x - 0.13, yy + 0.13], [x + 0.13, yy - 0.13]], stroke: INK, lw: 1.1 })
+  }))
+  return { w: W, h: H, shapes }
+}
+
+// --- commutative diagram (tikz-cd)
+const cellAt = (s: string) => { const m = /(\d+)\s*[,;]\s*(\d+)/.exec(s ?? ''); return m ? [Number(m[1]) - 1, Number(m[2]) - 1] as [number, number] : null }
+const CD_STYLE: Record<string, string> = { '→': '', 'hook': 'hook', '↪': 'hook', 'onto': 'two heads', '↠': 'two heads', 'dashed': 'dashed', '⇢': 'dashed', 'equal': 'equal', '=': 'equal', 'maps to': 'mapsto', '↦': 'mapsto' }
+export const CD_STYLES = ['→', '↪', '↠', '⇢', '=', '↦']
+// tikz-cd sets a label on the left of the arrow's way (above an arrow to
+// the right, on the right of one going down); the side asked for is on the
+// page: swapped (') when it is the other side.
+const SIDES: Record<string, [number, number]> = { above: [0, 1], below: [0, -1], left: [-1, 0], right: [1, 0] }
+function labelSwapped(dr: number, dc: number, side: string): boolean {
+  const want = SIDES[(side ?? '').trim()] ?? SIDES.above
+  // The arrow's left, y up: rows run down the page.
+  return dr * want[0] + dc * want[1] < 0
+}
+function commdiagLatex(d: CommDiagData): string {
+  const rows = d.cells.filter(r => r.some(x => (x ?? '').trim()))
+  const cols = Math.max(1, ...rows.map(r => r.length))
+  const out: string[][] = rows.map(r => Array.from({ length: cols }, (_, j) => mathOf(r[j] ?? '')))
+  for (const a of d.arrows) {
+    const f = cellAt(a[0]), t = cellAt(a[1])
+    if (!f || !t || !out[f[0]] || f[1] >= cols) continue
+    const dr = t[0] - f[0], dc = t[1] - f[1]
+    const dir = (dr > 0 ? 'd'.repeat(dr) : 'u'.repeat(-dr)) + (dc > 0 ? 'r'.repeat(dc) : 'l'.repeat(-dc))
+    if (!dir) continue
+    const opts = [dir]
+    if ((a[2] ?? '').trim()) opts.push(`"${mathOf(a[2])}"${labelSwapped(dr, dc, a[4]) ? "'" : ''}`)
+    const st = CD_STYLE[(a[3] ?? '').trim()]
+    if (st) opts.push(st)
+    out[f[0]][f[1]] += ` \\arrow[${opts.join(', ')}]`
+  }
+  return `\\begin{center}\n\\begin{tikzcd}[column sep=3.2em, row sep=2.8em]\n${out.map(r => r.join(' & ')).join(' \\\\\n')}\n\\end{tikzcd}\n\\end{center}`
+}
+function commdiagDrawing(d: CommDiagData): Drawing {
+  const C = hex(d.color)
+  const rows = d.cells.filter(r => r.some(x => (x ?? '').trim()))
+  const cols = Math.max(1, ...rows.map(r => r.length))
+  const sx = 2.6, sy = 2.0, H = (rows.length - 1) * sy + 1, W = (cols - 1) * sx + 1.6
+  const at = (r: number, c: number): [number, number] => [0.8 + c * sx, H - 0.5 - r * sy]
+  const shapes: Shape[] = []
+  rows.forEach((r, i) => Array.from({ length: cols }, (_, j) => r[j] ?? '').forEach((s, j) => {
+    if (s.trim()) { const [x, y] = at(i, j); shapes.push(text(x, y, plainMath(s), { size: 11, tex: `$${mathOf(s)}$` })) }
+  }))
+  for (const a of d.arrows) {
+    const f = cellAt(a[0]), t = cellAt(a[1])
+    if (!f || !t) continue
+    const [x1, y1] = at(f[0], f[1]), [x2, y2] = at(t[0], t[1])
+    const L = Math.hypot(x2 - x1, y2 - y1)
+    if (L < 1e-6) continue
+    const ux = (x2 - x1) / L, uy = (y2 - y1) / L, gap = 0.42
+    const a1: [number, number] = [x1 + ux * gap, y1 + uy * gap], a2: [number, number] = [x2 - ux * gap, y2 - uy * gap]
+    const st = CD_STYLE[(a[3] ?? '').trim()] ?? ''
+    if (st === 'equal') {
+      const ox = -uy * 0.04, oy = ux * 0.04
+      shapes.push({ t: 'line', pts: [[a1[0] + ox, a1[1] + oy], [a2[0] + ox, a2[1] + oy]], stroke: C, lw: 0.8 }, { t: 'line', pts: [[a1[0] - ox, a1[1] - oy], [a2[0] - ox, a2[1] - oy]], stroke: C, lw: 0.8 })
+    } else {
+      shapes.push({ t: 'line', pts: [a1, a2], stroke: C, lw: 0.9, arrow: true, dash: st === 'dashed' })
+      if (st === 'two heads') shapes.push({ t: 'line', pts: [a1, [a2[0] - ux * 0.12, a2[1] - uy * 0.12]], stroke: C, lw: 0.9, arrow: true })
+      if (st === 'hook') shapes.push({ t: 'arc', x: a1[0] - uy * 0.08, y: a1[1] + ux * 0.08, r: 0.08, a0: Math.atan2(uy, ux) * 180 / Math.PI + 90, a1: Math.atan2(uy, ux) * 180 / Math.PI + 270, stroke: C, lw: 0.9 })
+      if (st === 'mapsto') shapes.push({ t: 'line', pts: [[a1[0] - uy * 0.1, a1[1] + ux * 0.1], [a1[0] + uy * 0.1, a1[1] - ux * 0.1]], stroke: C, lw: 0.9 })
+    }
+    if ((a[2] ?? '').trim()) {
+      const side = labelSwapped(t[0] - f[0], t[1] - f[1], a[4]) ? -1 : 1
+      const mx = (a1[0] + a2[0]) / 2 - uy * 0.28 * side, my = (a1[1] + a2[1]) / 2 + ux * 0.28 * side
+      shapes.push(text(mx, my, plainMath(a[2]), { size: 9, tex: `$${mathOf(a[2])}$` }))
+    }
+  }
+  return { w: W, h: H, shapes }
+}
+
+// --- Karnaugh map (karnaugh-map). Its cell numbers run over the variables
+// down then across, so the later variables go across and the first down:
+// m = 8A + 4B + 2C + D reads as usual.
+const GRAY = (bits: number) => (bits === 2 ? [0, 1, 3, 2] : [0, 1])
+const terms = (s: string) => [...new Set((s ?? '').split(/[\s,;]+/).filter(Boolean).map(Number).filter(n => Number.isInteger(n) && n >= 0))]
+function kmapShape(d: KmapData) {
+  const n = Math.min(4, Math.max(2, Math.round(d.vars) || 4))
+  const names = (d.names || 'A, B, C, D').split(/[\s,]+/).filter(Boolean).concat(['A', 'B', 'C', 'D']).slice(0, n)
+  const ny = Math.floor(n / 2), nx = n - ny
+  return { n, nx, ny, names, down: names.slice(0, ny).join(''), across: names.slice(ny).join(''), max: 2 ** n }
+}
+function kmapLatex(d: KmapData): string {
+  const k = kmapShape(d)
+  const ones = terms(d.ones).filter(m => m < k.max), dc = terms(d.dontcare).filter(m => m < k.max && !ones.includes(m))
+  // One label per variable, the last (the least significant) first.
+  const labels = [...k.names].reverse().map(v => `[$${v}$]`).join('')
+  return `\\begin{center}\n\\begin{karnaugh-map}[${2 ** k.nx}][${2 ** k.ny}][1]${labels}\n`
+    + (ones.length ? `\\minterms{${ones.join(',')}}\n` : '') + (dc.length ? `\\indeterminants{${dc.join(',')}}\n` : '')
+    + `\\autoterms[0]\n\\end{karnaugh-map}\n\\end{center}`
+}
+function kmapDrawing(d: KmapData): Drawing {
+  const C = hex(d.color)
+  const k = kmapShape(d)
+  const ones = terms(d.ones), dc = terms(d.dontcare)
+  const cols = GRAY(k.nx), rows = GRAY(k.ny), s = 0.9, x0 = 1.4, top = 1.3
+  const W = x0 + cols.length * s + 0.3, H = top + rows.length * s + 0.2
+  const shapes: Shape[] = []
+  const bin = (v: number, b: number) => v.toString(2).padStart(b, '0')
+  shapes.push(text(x0 + cols.length * s / 2, H - 0.3, k.across, { size: 10, tex: `$${k.across}$` }))
+  shapes.push(text(0.25, H - top - rows.length * s / 2, k.down, { size: 10, tex: `$${k.down}$` }))
+  cols.forEach((cv, j) => shapes.push(text(x0 + (j + 0.5) * s, H - top + 0.3, bin(cv, k.nx), { size: 9 })))
+  rows.forEach((rv, i) => {
+    shapes.push(text(x0 - 0.3, H - top - (i + 0.5) * s, bin(rv, k.ny), { size: 9 }))
+    cols.forEach((cv, j) => {
+      const m = (rv << k.nx) | cv
+      const x = x0 + j * s, y = H - top - (i + 1) * s
+      const on = ones.includes(m)
+      shapes.push({ t: 'rect', x, y, w: s, h: s, fill: on ? 'E8F0FA' : 'FFFFFF', stroke: 'AAAAAA', lw: 0.6 })
+      shapes.push(text(x + s / 2, y + s / 2, on ? '1' : dc.includes(m) ? '-' : '0', { size: 10, bold: on, color: on ? C : INK }))
+    })
+  })
+  return { w: W, h: H, shapes }
+}
+
+// --- timing diagram (tikz-timing)
+// A signal's letters, counts and repeats spelt out: "2H 3{LH}" → H H L H L H L H.
+function timingUnits(sig: string): { c: string; n: number; label?: string }[] {
+  let s = sig.replace(/(\d+)\s*\{([^{}]*)\}/g, (_m, k: string, inner: string) => inner.repeat(Math.min(64, Number(k))))
+  const out: { c: string; n: number; label?: string }[] = []
+  const re = /(\d*\.?\d*)\s*([HLZXCTDhlzxctd])(\{([^}]*)\})?/g
+  for (const m of s.matchAll(re)) out.push({ c: m[2].toUpperCase(), n: Math.min(64, m[1] ? Number(m[1]) || 1 : 1), label: m[4] })
+  s = ''
+  return out
+}
+function timingLatex(d: TimingData): string {
+  const rows = d.rows.filter(r => (r[0] ?? '').trim() || (r[1] ?? '').trim())
+  const body = rows.map(r => `${texText((r[0] ?? '').trim())} & ${(r[1] ?? '').replace(/\\\\|&/g, '').trim() || 'L'} \\\\`).join('\n')
+  return `\\begin{center}\n\\begin{tikztimingtable}[xscale=1.8, yscale=1.3]\n${body}\n\\end{tikztimingtable}\n\\end{center}`
+}
+function timingDrawing(d: TimingData): Drawing {
+  const C = hex(d.color)
+  const rows = d.rows.filter(r => (r[0] ?? '').trim() || (r[1] ?? '').trim())
+  const u = 0.45, hgt = 0.5, gap = 0.45, x0 = 1.8
+  const lens = rows.map(r => timingUnits(r[1] ?? '').reduce((a, b) => a + b.n, 0))
+  const W = x0 + Math.max(4, ...lens) * u + 0.3, H = rows.length * (hgt + gap) + 0.1
+  const shapes: Shape[] = []
+  rows.forEach((r, i) => {
+    const y0 = H - (i + 1) * (hgt + gap) + gap / 2
+    shapes.push(text(x0 - 0.2, y0 + hgt / 2, (r[0] ?? '').trim(), { anchor: 'east', size: 9 }))
+    let x = x0, level: number | null = null
+    for (const t of timingUnits(r[1] ?? '')) {
+      const w = t.n * u
+      if (t.c === 'C' || t.c === 'T') {
+        for (let k = 0; k < t.n; k++) {
+          const prev: number | null = level
+          const next: number = prev === null ? 0 : prev > 0.5 ? 0 : 1
+          if (prev !== null && prev !== next) shapes.push({ t: 'line', pts: [[x, y0 + prev * hgt], [x, y0 + next * hgt]], stroke: C, lw: 1 })
+          level = next
+          shapes.push({ t: 'line', pts: [[x, y0 + next * hgt], [x + u, y0 + next * hgt]], stroke: C, lw: 1 })
+          x += u
+        }
+        continue
+      }
+      if (t.c === 'H' || t.c === 'L' || t.c === 'Z') {
+        const next = t.c === 'H' ? 1 : t.c === 'L' ? 0 : 0.5
+        if (level !== null && level !== next) shapes.push({ t: 'line', pts: [[x, y0 + level * hgt], [x, y0 + next * hgt]], stroke: t.c === 'Z' ? '1565C0' : C, lw: 1 })
+        shapes.push({ t: 'line', pts: [[x, y0 + next * hgt], [x + w, y0 + next * hgt]], stroke: t.c === 'Z' ? '1565C0' : C, lw: 1 })
+        level = next
+      } else {
+        // D (data, its text) and X (unknown): a bus between the rails.
+        const e = Math.min(0.12, w / 4)
+        shapes.push({ t: 'poly', pts: [[x, y0 + hgt / 2], [x + e, y0 + hgt], [x + w - e, y0 + hgt], [x + w, y0 + hgt / 2], [x + w - e, y0], [x + e, y0]],
+          fill: t.c === 'X' ? 'F6D6D6' : 'FFFFFF', stroke: t.c === 'X' ? 'C62828' : C, lw: 0.9 })
+        if (t.c === 'D' && t.label) shapes.push(text(x + w / 2, y0 + hgt / 2, t.label, { size: 7.5 }))
+        level = null
+      }
+      x += w
+    }
+  })
+  return { w: W, h: H, shapes }
+}
+
 export function fieldRender(kind: FieldKind, data: unknown): FieldOut {
   const d = data as never
   switch (kind) {
@@ -435,6 +706,10 @@ export function fieldRender(kind: FieldKind, data: unknown): FieldOut {
     case 'ternary': return { drawing: ternaryDrawing(d), latex: ternaryLatex(d) }
     case 'rose': return { drawing: roseDrawing(d) }
     case 'stratcol': return { drawing: stratDrawing(d), latex: stratLatex(d) }
+    case 'quantum': return { drawing: quantumDrawing(d), latex: quantumLatex(d) }
+    case 'commdiag': return { drawing: commdiagDrawing(d), latex: commdiagLatex(d) }
+    case 'kmap': return { drawing: kmapDrawing(d), latex: kmapLatex(d) }
+    case 'timing': return { drawing: timingDrawing(d), latex: timingLatex(d) }
   }
 }
 
@@ -444,5 +719,9 @@ export function fieldPackages(kinds: Set<string>): { pkgs: string[]; defs: strin
   if (kinds.has('mccabe') || kinds.has('ternary')) { pkgs.push('pgfplots'); defs.push('\\pgfplotsset{compat=1.18}') }
   if (kinds.has('ternary')) defs.push('\\usepgfplotslibrary{ternary}')
   if (kinds.has('stratcol')) { pkgs.push('tikz'); defs.push('\\usetikzlibrary{patterns}') }
+  if (kinds.has('quantum')) pkgs.push('tikz', 'quantikz')
+  if (kinds.has('commdiag')) pkgs.push('amssymb', 'tikz-cd')
+  if (kinds.has('kmap')) pkgs.push('karnaugh-map')
+  if (kinds.has('timing')) pkgs.push('tikz-timing')
   return { pkgs, defs }
 }

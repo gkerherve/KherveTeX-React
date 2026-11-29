@@ -2,7 +2,7 @@
 // (core/office.ts): insert commands, the Edit… window of each element and
 // its tab's options.
 import { ENVELOPES, LABEL_SHEETS, OFFICE_KINDS, type OfficeKind } from '../../core/office.ts'
-import { LITHOLOGIES, PFD_TYPES } from '../../core/fieldsci.ts'
+import { CD_STYLES, LITHOLOGIES, PFD_TYPES } from '../../core/fieldsci.ts'
 import type { WidgetKind } from '../../core/widgets.ts'
 import * as C from '../../editor/commands.ts'
 import { editor } from '../../editor/controller.ts'
@@ -40,6 +40,35 @@ const SPECS: Record<OfficeKind, Spec> = {
     fields: d => [f('title', 'Title', d.title), f('unit', 'Flow unit', d.unit), f('ins', 'Inlet streams (up to 3, separated by commas)', d.ins), f('outs', 'Outlet streams (up to 3, separated by commas)', d.outs)],
     grids: d => [{ label: 'Components - totals and closure are worked out', cols: [{ name: 'Component', width: 12 }, ...['In 1', 'In 2', 'In 3', 'Out 1', 'Out 2', 'Out 3'].map(name => ({ name, width: 6, number: true }))], rows: d.rows }],
     apply: (d, v, g) => { d.title = v.title; d.unit = v.unit; d.ins = v.ins; d.outs = v.outs; d.rows = g[0] },
+  },
+  quantum: {
+    title: 'Quantum circuit', fields: () => [],
+    grids: d => [{ label: 'Qubits - one row each, the steps left to right (quantikz)',
+      help: 'A cell holds a gate (H, X, Y, Z, S, T, R_z(θ)...), •2 a control on qubit 2\'s gate, + the target ⊕ of a CNOT, M a measurement, ×2 a swap with qubit 2 (× on the other); empty is a plain wire. The label is the qubit\'s start, |0⟩.',
+      cols: [{ name: 'Qubit', width: 6 }, ...[1, 2, 3, 4, 5, 6, 7, 8].map(i => ({ name: String(i), width: 5 }))], rows: d.rows }],
+    apply: (d, _v, g) => { d.rows = g[0] },
+  },
+  commdiag: {
+    title: 'Commutative diagram', fields: () => [],
+    grids: d => [
+      { label: 'Objects - in a grid, as LaTeX maths (A, \\mathbb{Z}, G/H...)', cols: [1, 2, 3, 4].map(i => ({ name: `Column ${i}`, width: 8 })), rows: d.cells },
+      { label: 'Arrows (tikz-cd)', help: 'From and To are "row, column" of the objects (1, 1 is the top left). The label is maths; its side puts it above or left (or below or right) of the arrow.',
+        cols: [{ name: 'From', width: 5 }, { name: 'To', width: 5 }, { name: 'Label', width: 7 }, { name: 'Style', options: CD_STYLES }, { name: 'Side', options: ['above', 'left', 'below', 'right'] }], rows: d.arrows },
+    ],
+    apply: (d, _v, g) => { d.cells = g[0]; d.arrows = g[1] },
+  },
+  kmap: {
+    title: 'Karnaugh map',
+    fields: d => [f('vars', 'Variables', String(d.vars), { type: 'select', options: ['2', '3', '4'] }), f('names', 'Their names, first to last', d.names),
+      f('ones', 'Minterms that are 1 (m = 8A + 4B + 2C + D), separated by commas', d.ones), f('dontcare', 'Don\'t-cares, shown -', d.dontcare)],
+    grids: () => [],
+    apply: (d, v) => { d.vars = Math.min(4, Math.max(2, Math.round(n(v.vars, 4)))); d.names = v.names; d.ones = v.ones; d.dontcare = v.dontcare },
+  },
+  timing: {
+    title: 'Timing diagram', fields: () => [],
+    grids: d => [{ label: 'Signals (tikz-timing)', help: 'H high, L low, Z high impedance, X unknown, C a clock edge, D{text} data on a bus; a number repeats (4H, 3D{0x1A}), 8{C} repeats a group.',
+      cols: [{ name: 'Signal', width: 8 }, { name: 'Levels', width: 30 }], rows: d.rows }],
+    apply: (d, _v, g) => { d.rows = g[0] },
   },
   mccabe: {
     title: 'McCabe–Thiele diagram',

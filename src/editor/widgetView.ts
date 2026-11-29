@@ -264,6 +264,16 @@ export function drawingSvg(d: Drawing): HTMLElement {
         break
       case 'line':
         out.push(`<polyline points="${s.pts.map(([x, y]) => `${x},${Y(y)}`).join(' ')}" fill="none" stroke="${c(s.stroke)}" stroke-width="${(s.lw ?? 0.6) / 28.35}" stroke-linecap="round" stroke-linejoin="round"${s.dash ? ' stroke-dasharray="0.1 0.07"' : ''}/>`)
+        // Its head at the end, as the PDF's (a 2 mm LaTeX arrow tip).
+        if (s.arrow && s.pts.length > 1) {
+          const [x1, y1] = s.pts[s.pts.length - 2], [x2, y2] = s.pts[s.pts.length - 1]
+          const L = Math.hypot(x2 - x1, y2 - y1)
+          if (L > 1e-6) {
+            const ux = (x2 - x1) / L, uy = (y2 - y1) / L, len = 0.2, half = 0.075
+            const bx = x2 - ux * len, by = y2 - uy * len
+            out.push(`<polygon points="${x2},${Y(y2)} ${bx - uy * half},${Y(by + ux * half)} ${bx + uy * half},${Y(by - ux * half)}" fill="${c(s.stroke)}"/>`)
+          }
+        }
         break
       case 'poly':
         out.push(`<polygon points="${s.pts.map(([x, y]) => `${x},${Y(y)}`).join(' ')}" fill="${c(s.fill)}" stroke="${c(s.stroke)}" stroke-width="${(s.lw ?? 0.5) / 28.35}" stroke-linejoin="round"/>`)
