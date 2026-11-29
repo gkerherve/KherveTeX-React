@@ -9,7 +9,7 @@ import { loadKdocz } from '../../core/kdocz.ts'
 import { importMd } from '../../core/importers.ts'
 import * as C from '../../editor/commands.ts'
 import {
-  chapterAt, chapterEnd, chapterHooks, chapters, foldedChapters, hasChapterClass, outlineOf, moveChapter, setChapterCompiled, setChapterFolded, setFoldedChapters,
+  chapterAt, chapterEnd, chapterHooks, chapters, foldedChapters, hasChapterClass, outlineOf, moveChapter, setChapterCompiled, setChapterFolded, setFoldedChapters, foldLeftOut,
 } from '../../editor/chapters.ts'
 import { editor } from '../../editor/controller.ts'
 import { platform } from '../../platform/index.ts'
@@ -23,16 +23,7 @@ import { fileAccess, importTexFile } from './file.ts'
 const listeners = new Set<() => void>()
 const changed = () => { for (const l of listeners) l() }
 
-const foldSetting = () => {
-  const path = appStore().get().path
-  return path ? `chapters/folded/${path}` : null
-}
-
-chapterHooks.onFold = keys => {
-  const k = foldSetting()
-  if (k) setSetting(k, keys)
-  queueMicrotask(changed)
-}
+chapterHooks.onFold = () => { queueMicrotask(changed) }
 chapterHooks.openWindow = () => { void openChapters() }
 // The caret moved or the text changed: the panel's current chapter, and in
 // the one-at-a-time view the chapter it went into is the one shown.
@@ -63,11 +54,11 @@ function onStore(): void {
   const s = appStore().get()
   if (s.path !== lastPath) {
     lastPath = s.path
-    const k = foldSetting()
-    const keys = k ? setting<string[]>(k, []) : []
+    // Hidden is left out of the PDF: an opened document shows hidden the
+    // chapters its file leaves out, and only those.
     setTimeout(() => {
       const e = editor()
-      if (e && keys.length) e.run(setFoldedChapters(keys))
+      if (e) e.run(foldLeftOut())
     }, 0)
   }
   changed()

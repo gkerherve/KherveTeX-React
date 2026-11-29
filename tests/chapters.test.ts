@@ -5,7 +5,7 @@ import { EditorState } from 'prosemirror-state'
 import * as M from '../src/core/model.ts'
 import { NOT_COMPILE_END, NOT_COMPILE_START } from '../src/core/compiler.ts'
 import { docFromPM, docToPM } from '../src/editor/convert.ts'
-import { chapterEnd, chapters, chaptersPlugin, foldedChapters, moveChapter, setChapterCompiled, setChapterFolded } from '../src/editor/chapters.ts'
+import { chapterEnd, chapters, chaptersPlugin, foldedChapters, moveChapter, setChapterCompiled, setChapterFolded, setFoldedChapters, foldLeftOut } from '../src/editor/chapters.ts'
 
 const p = (s: string) => M.paragraph([M.text(s)])
 const h = (s: string, level = 1) => M.section(level, [M.text(s)])
@@ -45,10 +45,24 @@ describe('chapters', () => {
     expect(chapters(s.doc).map(c => c.title)).toEqual(['One', 'Three', 'Two'])
   })
 
-  it('fold in the editor only', () => {
-    const s = run(start(), setChapterFolded('Two', true))
+  // Shown and compiled are one: hidden is out of the PDF too, so the
+  // page view and the PDF show the same chapters.
+  it('hidden is left out of the compile, shown is put back', () => {
+    let s = run(start(), setChapterFolded('Two', true))
     expect([...foldedChapters(s)]).toEqual(['Two'])
+    expect(names(s)).toEqual(['Front', 'One', 'a1', 'Sub', 'a2', '[', 'Two', 'b1', ']', 'Three', 'c1'])
+    s = run(s, setChapterFolded('Two', false))
+    expect([...foldedChapters(s)]).toEqual([])
     expect(names(s)).toEqual(names(start()))
+  })
+
+  it('left out of the compile is hidden; an opened document hides what it leaves out', () => {
+    let s = run(start(), setChapterCompiled(2, false))
+    expect([...foldedChapters(s)]).toEqual(['Three'])
+    s = run(s, setFoldedChapters(['One']))
+    expect(chapters(s.doc).map(c => c.compiled)).toEqual([false, true, true])
+    const opened = EditorState.create({ doc: s.doc, plugins: [chaptersPlugin()] })
+    expect([...foldedChapters(run(opened, foldLeftOut()))]).toEqual(['One'])
   })
 
   it('a new chapter goes before the bibliography that ends the document', () => {

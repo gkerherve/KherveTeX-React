@@ -28,6 +28,10 @@ export interface PageEditing {
   // page's printed header and footer, painted on its sheet.
   setPageAnchors(pageCount: number, anchors: [number, string][], furniture?: PageFurniture[],
     typography?: PdfTypography): void
+  // The PDF page just before this document's first (a project's chapter
+  // starts further into the project's PDF): the PDF and the page view
+  // follow each other there. 0 for a document compiled alone.
+  setPdfPageOffset(n: number): void
   // The compiled PDF's pictures of the LaTeX blocks the page view cannot
   // draw itself (app/rawPictures.ts); null: none, the blocks show as code.
   setRawPictures(pictures: RawPictures | null): void

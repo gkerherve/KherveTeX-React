@@ -287,6 +287,31 @@ describe('test_documents_panel', () => {
     expect(proj.chapters.map(c => c.start_page)).toEqual([1, 6, 9])
   })
 
+  // The open document's page view follows its own pages of the project's
+  // PDF: chapter 3 open, the PDF's chapter 3 (and none when left out).
+  it('test_the_open_document_follows_its_pages_of_the_pdf', async () => {
+    const proj = await threeDocs()
+    const shown: ({ first: number; count: number } | null)[] = []
+    window.session.host.showChapterPdf = range => { shown.push(range) }
+    let kicks = 0
+    window.session.host.autoCompile = () => true
+    window.session.host.kickCompile = () => { kicks++ }
+    const pdf = join(tmp, 'out.pdf')
+    writeFileSync(pdf, '%PDF')
+    window.pdfs.set(pdf, Array(10).fill(''))
+    writeFileSync(join(tmp, 'out.log'), 'KDOC:0:1:0\nKDOC:1:6:5\nKDOC:2:9:8\n')
+    await window.session.switchChapter(1)
+    await window.session.pageCountsFromLog({ pdfPath: pdf, log: '' })
+    expect(shown.at(-1)).toEqual({ first: 5, count: 3 })
+    await window.session.switchChapter(2)
+    expect(shown.at(-1)).toEqual({ first: 8, count: 2 })
+    // Left out of the PDF: its pages are the page view's own, and the PDF compiles again.
+    await window.session.onChapterToggled(2, false)
+    expect(shown.at(-1)).toBeNull()
+    expect(kicks).toBe(1)
+    void proj
+  })
+
   it('test_saving_a_project_clears_modified', async () => {
     await threeDocs()
     window.modified = true

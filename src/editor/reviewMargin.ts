@@ -40,6 +40,22 @@ export function commentSpans(view: EditorView): CommentSpan[] {
   return [...byGid.values()]
 }
 
+// The first place of a comment's text the page shows: the markup views
+// hide insertions or deletions (display: none), and a hidden piece has no
+// place of its own - its card went to the top of the page view.
+function firstShown(v: EditorView, s: CommentSpan): number {
+  let at = -1
+  v.state.doc.nodesBetween(s.from, s.to, (node, pos) => {
+    if (at >= 0) return false
+    if (!node.isInline) return true
+    const dom = v.nodeDOM(pos)
+    const el = dom && (dom.nodeType === 1 ? dom as HTMLElement : dom.parentElement)
+    if (el && el.getClientRects().length) at = Math.max(pos, s.from)
+    return false
+  })
+  return at >= 0 ? at : s.from
+}
+
 function shortDate(ts: string): string {
   const d = new Date(ts)
   return isNaN(d.getTime()) ? ts : d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
@@ -120,7 +136,7 @@ export class ReviewMargin {
     let floor = 0
     for (const s of spans) {
       let want = 0
-      try { want = (v.coordsAtPos(s.from).top - box.top) / scale } catch { /* keep 0 */ }
+      try { want = (v.coordsAtPos(firstShown(v, s)).top - box.top) / scale } catch { /* keep 0 */ }
       const card = document.createElement('div')
       card.className = 'kt-review-card'
       if (selFrom <= s.to && selTo >= s.from) card.classList.add('active')

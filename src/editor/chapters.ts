@@ -8,7 +8,7 @@
 import type { Node as PMNode } from 'prosemirror-model'
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from 'prosemirror-state'
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view'
-import { setCompiled, topBlocks } from './noCompile.ts'
+import { ncHooks, setCompiled, topBlocks } from './noCompile.ts'
 
 export interface Chapter {
   index: number
@@ -34,6 +34,7 @@ export interface Chapter {
 let chapterClass = true
 export function setChapterClass(on: boolean): void { chapterClass = on }
 export function hasChapterClass(): boolean { return chapterClass }
+ncHooks.chapterHeading = node => chapterClass && node.type.name === 'section' && (node.attrs.level as number) <= 1
 
 export function chapters(doc: PMNode): Chapter[] {
   if (!chapterClass) return []
@@ -75,12 +76,53 @@ export function chapters(doc: PMNode): Chapter[] {
   return out
 }
 
-// Compile a chapter, or leave it out.
+// Shown and compiled are one: a chapter not hidden is in the page view and
+// in the PDF; a hidden one is folded to its bar and left out of the PDF (so
+// the pages around it follow the PDF, and a hide or show recompiles).
+// `hidden`: the keys of the chapters to hide; the others are shown.
+function showChapters(state: EditorState, hidden: ReadonlySet<string>): Transaction {
+  const list = chapters(state.doc)
+  const tops = topBlocks(state.doc)
+  let change = false
+  for (const c of list) {
+    const show = !hidden.has(c.key)
+    // A shown chapter keeps the parts of it left out on their own.
+    if (c.compiled === show) continue
+    change = true
+    for (const t of tops) if (!t.marker && t.pos >= c.from && t.pos < c.end) t.hidden = !show
+  }
+  const tr = change ? setCompiled(state, tops, () => false, true) : state.tr
+  const folded = new Set(list.filter(c => hidden.has(c.key)).map(c => c.key))
+  tr.setMeta(foldKey, { folded })
+  if (!change) tr.setMeta('addToHistory', false)
+  // The caret leaves what folds: to the heading of the chapter it was in.
+  const head = tr.mapping.map(state.selection.head)
+  for (const c of chapters(tr.doc)) {
+    if (!folded.has(c.key)) continue
+    const hEnd = c.heading + tr.doc.nodeAt(c.heading)!.nodeSize
+    if (head > hEnd && head < c.end) tr.setSelection(TextSelection.near(tr.doc.resolve(hEnd - 1)))
+  }
+  return tr
+}
+
+// Compile a chapter (and show it), or leave it out (and hide it).
 export function setChapterCompiled(index: number, on: boolean) {
   return (state: EditorState, dispatch?: (tr: Transaction) => void): boolean => {
     const c = chapters(state.doc)[index]
     if (!c) return false
-    if (dispatch) dispatch(setCompiled(state, topBlocks(state.doc), pos => pos >= c.from && pos < c.end, on))
+    const hidden = new Set(foldedChapters(state))
+    if (on) hidden.delete(c.key); else hidden.add(c.key)
+    if (dispatch) dispatch(showChapters(state, hidden))
+    return true
+  }
+}
+
+// Fold away exactly the chapters left out of the compile (a document
+// opened): what is hidden is what the PDF leaves out.
+export function foldLeftOut() {
+  return (state: EditorState, dispatch?: (tr: Transaction) => void): boolean => {
+    const keys = chapters(state.doc).filter(c => !c.compiled).map(c => c.key)
+    dispatch?.(state.tr.setMeta(foldKey, { folded: new Set(keys) }).setMeta('addToHistory', false))
     return true
   }
 }
@@ -112,27 +154,22 @@ export function foldedChapters(state: EditorState): ReadonlySet<string> {
   return foldKey.getState(state)?.folded ?? new Set()
 }
 
-// Fold (or show) one chapter; the caret leaves what folds.
+// Hide (or show) one chapter: out of (or back in) the PDF too.
 export function setChapterFolded(key: string, on: boolean) {
   return (state: EditorState, dispatch?: (tr: Transaction) => void): boolean => {
-    const folded = new Set(foldedChapters(state))
-    if (on) folded.add(key); else folded.delete(key)
-    if (dispatch) {
-      const tr = state.tr.setMeta(foldKey, { folded }).setMeta('addToHistory', false)
-      const c = chapters(state.doc).find(x => x.key === key)
-      const head = state.selection.head
-      if (on && c && head > c.heading + state.doc.nodeAt(c.heading)!.nodeSize && head < c.end) {
-        tr.setSelection(TextSelection.near(tr.doc.resolve(c.heading + state.doc.nodeAt(c.heading)!.nodeSize - 1)))
-      }
-      dispatch(tr)
-    }
+    const hidden = new Set(foldedChapters(state))
+    for (const c of chapters(state.doc)) if (!c.compiled) hidden.add(c.key)
+    if (on) hidden.add(key); else hidden.delete(key)
+    if (dispatch) dispatch(showChapters(state, hidden))
     return true
   }
 }
 
+// Hide exactly these chapters, show the others (Show all, Hide all, one
+// chapter at a time).
 export function setFoldedChapters(keys: Iterable<string>) {
   return (state: EditorState, dispatch?: (tr: Transaction) => void): boolean => {
-    dispatch?.(state.tr.setMeta(foldKey, { folded: new Set(keys) }).setMeta('addToHistory', false))
+    dispatch?.(showChapters(state, new Set(keys)))
     return true
   }
 }
@@ -188,7 +225,7 @@ function bar(view: EditorView, c: Chapter, folded: boolean): HTMLElement {
     note.textContent = `Hidden: ${describe(c)}`
     el.appendChild(note)
   }
-  button(folded ? 'Show' : 'Hide', folded ? 'Show this chapter in the editor again' : 'Fold this chapter away in the editor (it still compiles unless you untick Compile)',
+  button(folded ? 'Show' : 'Hide', folded ? 'Show this chapter again, in the editor and in the PDF' : 'Hide this chapter, in the editor and in the PDF (it is left out of the compile)',
     () => setChapterFolded(c.key, !folded)(view.state, view.dispatch))
   button(c.compiled ? '✓ Compile' : '✗ Not compiled', c.compiled ? 'Click to leave this chapter out of the PDF preview (Export keeps it)' : 'Click to compile this chapter again',
     () => setChapterCompiled(c.index, !c.compiled)(view.state, view.dispatch), c.compiled ? 'on' : 'off')

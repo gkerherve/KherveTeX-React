@@ -111,9 +111,9 @@ function ChapterList() {
               onDragEnd={() => { setDrag(null); setOver(null) }}
               onKeyDown={e => rowKeys(e, () => chaptersApi.toggleShown(i), () => chaptersApi.goTo(i))}
               onClick={() => chaptersApi.goTo(i)} title={`${r.title} - ${r.summary}\nSpace: hide or show · Enter: go to it`}>
-              <input type='checkbox' checked={r.compiled} title='Compile (in the PDF preview)' tabIndex={-1}
+              <input type='checkbox' checked={r.compiled} title='In the PDF and the page (unticked: hidden from both)' tabIndex={-1}
                 onClick={e => e.stopPropagation()} onChange={e => chaptersApi.setCompiled(i, e.target.checked)} />
-              <button type='button' tabIndex={-1} className={`ps-eye${r.shown ? '' : ' off'}`} title={r.shown ? 'Shown - click (or Space) to fold it away while you write' : 'Folded - click (or Space) to show it'}
+              <button type='button' tabIndex={-1} className={`ps-eye${r.shown ? '' : ' off'}`} title={r.shown ? 'Shown, in the page and the PDF - click (or Space) to hide it from both' : 'Hidden, from the page and the PDF - click (or Space) to show it in both'}
                 onClick={e => { e.stopPropagation(); chaptersApi.setShown(r.key, !r.shown) }}>{r.shown ? '👁' : '–'}</button>
               <span className='ps-text'>{i + 1}. {r.title}</span>
             </div>

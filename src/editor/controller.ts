@@ -45,7 +45,7 @@ import { setCommandChecked } from '../ui/commands.ts'
 import * as C from './commands.ts'
 import { docFromPM, docToPM } from './convert.ts'
 import { selectionHidden } from './noCompile.ts'
-import { chaptersPlugin, foldedChapters } from './chapters.ts'
+import { chapters, chaptersPlugin, foldedChapters } from './chapters.ts'
 import { editorKeymaps } from './keymap.ts'
 import { loadFonts, pdfFont, primaryFamily } from './latexFonts.ts'
 import { anchorTargets, screenFontFor, type DocLayout, type PageAnchor, type PageGeometry } from './layout.ts'
@@ -214,7 +214,7 @@ export class EditorController implements ViewHost {
       },
       geometry: () => this.layout.geometry,
       sheets: () => this.sheets,
-      pageLabel: k => this.labels[k] ?? String(k + this.firstPage),
+      pageLabel: k => this.shownLabel(this.labels[k] ?? String(k + 1)),
       pageCount: () => this.sheets,
       bodyFont: () => ({ family: this.layout.bodyChar.family, sizePx: this.layout.bodyChar.sizePx }),
       resolveImage: p => this.resolveImage(p),
@@ -588,15 +588,16 @@ export class EditorController implements ViewHost {
     void loadFonts(this.families()).then(() => this.relayout())
   }
 
-  // _sheet_labels: each sheet named for the PDF page it shows; a sheet that
-  // only exists because the editor's page overflowed reads "N (cont.)".
+  // _sheet_labels: each sheet named for the PDF page it shows, counted
+  // from this document's first page (1); a sheet that only exists because
+  // the editor's page overflowed reads "N (cont.)". shownLabel prints it.
   private sheetLabels(sheets: number): string[] {
     const H = this.layout.geometry.heightPx
     const anchors = layoutKey.getState(this.view.state)!.anchors
     if (!anchors.length) {
-      return Array.from({ length: sheets }, (_, k) => String(k + this.firstPage))
+      return Array.from({ length: sheets }, (_, k) => String(k + 1))
     }
-    const starts = new Map<number, number>([[0, this.firstPage]])
+    const starts = new Map<number, number>([[0, 1]])
     const z = this.zoom()
     const top0 = this.flowEl.getBoundingClientRect().top
     for (const t of anchorTargets(this.view.state.doc, anchors)) {
@@ -633,8 +634,24 @@ export class EditorController implements ViewHost {
   }
 
   private firstPage = 1
+  // The PDF page before this document's first: a project's chapter starts
+  // further into the project's PDF (setPdfPageOffset); 0 for a document
+  // compiled alone.
+  private pdfOffset = 0
   // The last painted sheet labels (sheetLabels), for pdfSpotAt.
   private labels: string[] = []
+
+  // A sheet's label as printed: a project document's pages continue from
+  // the documents before it.
+  private shownLabel(label: string): string {
+    if (this.firstPage === 1) return label
+    return label.replace(/^\d+/, n => String(Number(n) + this.firstPage - 1))
+  }
+
+  // setPdfPageOffset: where this document's pages start in the PDF shown.
+  setPdfPageOffset(n: number): void {
+    this.pdfOffset = Math.max(0, Math.trunc(n || 0))
+  }
 
   // The PDF page a point of the page view shows: its sheet's label ("7",
   // or "7 (cont.)" for the run-on of page 7, whose end it then shows).
@@ -643,8 +660,8 @@ export class EditorController implements ViewHost {
     if (!H || !this.flowEl.isConnected) return null
     const y = (clientY - this.flowEl.getBoundingClientRect().top) / this.zoom()
     const k = Math.max(0, Math.min(this.sheets - 1, Math.floor(y / H)))
-    const label = this.labels[k] ?? String(k + this.firstPage)
-    const page = parseInt(label, 10)
+    const label = this.labels[k] ?? String(k + 1)
+    const page = parseInt(label, 10) + this.pdfOffset
     if (!Number.isFinite(page)) return null
     const frac = label.includes('cont') ? 1 : Math.max(0, Math.min(1, (y - k * H) / H))
     return { page, frac }
@@ -658,8 +675,8 @@ export class EditorController implements ViewHost {
     if (!H || !this.flowEl.isConnected) return null
     let k = -1
     for (let i = 0; i < this.sheets; i++) {
-      const label = this.labels[i] ?? String(i + this.firstPage)
-      if (parseInt(label, 10) === page && !label.includes('cont')) { k = i; break }
+      const label = this.labels[i] ?? String(i + 1)
+      if (parseInt(label, 10) + this.pdfOffset === page && !label.includes('cont')) { k = i; break }
     }
     if (k < 0) return null
     return this.flowEl.getBoundingClientRect().top + (k + frac) * H * this.zoom()
@@ -967,7 +984,8 @@ export class EditorController implements ViewHost {
     const old = pagesKey.getState(this.view.state)!.spacers
     // Chapters folded away: the page no longer matches the PDF's pages, so
     // the breaks are worked out from the page alone.
-    const own = foldedChapters(this.view.state).size > 0
+    const folded = foldedChapters(this.view.state)
+    const own = folded.size > 0 && chapters(this.view.state.doc).some(c => folded.has(c.key) && c.compiled)
     const pdfPaged = !own && layoutKey.getState(this.view.state)!.anchors.length > 0
     // Every page of the PDF found in the text (its start, or the blank
     // pages before one): break only where the PDF does.
@@ -1197,7 +1215,7 @@ export class EditorController implements ViewHost {
         const g = k < sheets - 1 ? gap / 2 : 0
         const size = L.bodyChar.sizePx * 0.9
         out.push(`<div class="kt-cont" style="left:0;right:0;top:${(k + 1) * H - geo.bottomPx / 2 - g - size * 0.6}px;`
-          + `font-family:${L.bodyChar.family};font-size:${size}px">${esc(label)}</div>`)
+          + `font-family:${L.bodyChar.family};font-size:${size}px">${esc(this.shownLabel(label))}</div>`)
         continue
       }
       // Headers and footers of the document's own replace the class's.
@@ -1218,7 +1236,7 @@ export class EditorController implements ViewHost {
         Object.assign(fields, { h2: firstH2[0], num2: firstH2[1] })
         for (const h of starts.get(k) ?? []) if (h.level !== 1) Object.assign(fields, { h2: h.title, num2: h.number })
       }
-      const number = label.split(' ')[0]
+      const number = this.shownLabel(label).split(' ')[0]
       const pageNo = /^\d+$/.test(number) ? Number(number) : k + 1
       const kind = k === 0 ? 'first' : opensChapter && 'chapter' in furniture ? 'chapter'
         : pageNo % 2 === 0 ? 'even' : 'odd'
@@ -1226,7 +1244,7 @@ export class EditorController implements ViewHost {
       const top = k * H
       // Compiled: the PDF page's own header and footer, at its positions,
       // with the class's rules.
-      const pdfPage = this.pdfFurniture && this.firstPage === 1 && /^\d+$/.test(label)
+      const pdfPage = this.pdfFurniture && /^\d+$/.test(label)
         ? this.pdfFurniture[Number(label) - 1] : undefined
       if (pdfPage) {
         for (const item of furniture[kind] ?? []) {
@@ -1419,6 +1437,7 @@ export class EditorController implements ViewHost {
       },
       pdfSpotAt: y => this.pdfSpotAt(y),
       spotClientY: (page, frac) => this.spotClientY(page, frac),
+      setPdfPageOffset: n => this.setPdfPageOffset(n),
       // The contextual Equation tab (src/app/actions/math.ts).
       equationNumbered: () => C.currentEquationNumbered(this.view.state),
       setEquationNumbered: on => { this.run(C.setEquationNumbered(on)) },

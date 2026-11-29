@@ -147,9 +147,14 @@ function summary(inner: Top[]): string {
   return [title, what].filter(Boolean).join(' · ')
 }
 
+// A whole chapter left out is the chapter's to fold (chapters.ts: its
+// heading stays, with the chapter's Show), not this bar's.
+export const ncHooks = { chapterHeading: (_node: PMNode): boolean => false }
+
 function foldDecos(doc: PMNode, open: number[]): DecorationSet {
   const decos: Decoration[] = []
   for (const { start, inner } of parts(doc)) {
+    if (inner.length && ncHooks.chapterHeading(inner[0].node)) continue
     const isOpen = open.includes(start.pos)
     if (!isOpen) for (const t of inner) decos.push(Decoration.node(t.pos, t.pos + t.node.nodeSize, { class: 'kt-folded kt-nc-folded' }))
     const at = start.pos

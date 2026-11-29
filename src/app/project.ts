@@ -441,6 +441,11 @@ export interface ProjectHost {
   compileMaster(source: string, sourceDir: string): Promise<CompileResult | null>
   // The compiled PDF's page count and each page's text (pymupdf).
   pdfPages(pdfPath: string): Promise<string[]>
+  // The document in the editor is pages [first, first + count) of the
+  // project's PDF (0-based), or not in it (null: left out of the compile,
+  // or not compiled yet): the page view takes those pages' breaks and the
+  // two follow each other there. `reveal`: the PDF scrolls to its start.
+  showChapterPdf?(range: { first: number; count: number } | null, reveal: boolean): void
 }
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -453,6 +458,9 @@ export class ProjectSession {
   // cached docs
   chapterDocs = new Map<number, Document>()
   lastCompileResult: CompileResult | null = null
+  // Where each document's pages are in the last compiled PDF (by chapter
+  // index): [first page, 0-based; page count].
+  pdfRanges = new Map<number, { first: number; count: number }>()
   readonly sidebar = new SidebarModel()
 
   readonly host: ProjectHost
@@ -547,6 +555,7 @@ export class ProjectSession {
     this.projectPath = path
     this.chapterIdx = -1
     this.chapterDocs.clear()
+    this.pdfRanges.clear()
     this.sidebar.setProject(proj)
     this.host.showDock()
     this.publish()
@@ -641,6 +650,8 @@ export class ProjectSession {
     this.projectPath = null
     this.chapterIdx = -1
     this.chapterDocs.clear()
+    this.pdfRanges.clear()
+    this.host.showChapterPdf?.(null, false)
     // The list no longer shows the project's documents: only the document
     // open now (its name comes with the window title).
     this.sidebar.setSingle('Untitled')
@@ -688,8 +699,16 @@ export class ProjectSession {
     this.host.setDocument(doc)
     this.host.setHeadingOffset(offset)
     this.syncFirstPageNumber()
+    this.showChapterPdf(true)
     this.publish()
     this.updateTitle()
+  }
+
+  // The open document's pages in the project's PDF, to the editor.
+  showChapterPdf(reveal: boolean): void {
+    const ch = this.project?.chapters[this.chapterIdx]
+    const range = ch && ch.enabled ? this.pdfRanges.get(this.chapterIdx) ?? null : null
+    this.host.showChapterPdf?.(range, reveal)
   }
 
   // The Visual tab's footer continues from the previous documents' pages,
@@ -730,9 +749,14 @@ export class ProjectSession {
   }
 
   // The numbers stay: an unticked document still counts.
+  // A document ticked in or out of the PDF: the PDF is compiled again
+  // (when it compiles by itself), and the page view of the open document
+  // follows the PDF only while it is in it.
   async onChapterToggled(idx: number, enabled: boolean): Promise<void> {
     if (this.project === null) return
     this.project.chapters[idx].enabled = enabled
+    if (idx === this.chapterIdx) this.showChapterPdf(false)
+    if (this.host.autoCompile()) await this.host.kickCompile()
   }
 
   // Put the project's documents in `order` (old indices). LaTeX numbers
@@ -747,6 +771,9 @@ export class ProjectSession {
     const old = [...proj.chapters]
     proj.chapters.splice(0, proj.chapters.length, ...order.map(i => old[i]))
     this.chapterDocs = this.remap(order)
+    // The PDF's pages are in the old order until the next compile.
+    this.pdfRanges.clear()
+    this.showChapterPdf(false)
     if (this.chapterIdx >= 0) this.chapterIdx = order.indexOf(this.chapterIdx)
     await this.afterProjectChange()
   }
@@ -778,6 +805,7 @@ export class ProjectSession {
     const order = [...proj.chapters.keys()].filter(i => i !== idx)
     proj.chapters.splice(idx, 1)
     this.chapterDocs = this.remap(order)
+    this.pdfRanges.clear()
     if (wasCurrent) {
       this.chapterIdx = -1
       await this.afterProjectChange()
@@ -1035,12 +1063,15 @@ export class ProjectSession {
     } catch {
       total = marks[marks.length - 1][2] + 1
     }
+    this.pdfRanges.clear()
     marks.forEach(([i, , shipped], k) => {
       const end = k + 1 < marks.length ? marks[k + 1][2] : total
       chapters[i].last_known_pages = Math.max(1, end - shipped)
+      this.pdfRanges.set(i, { first: shipped, count: Math.max(1, end - shipped) })
     })
     this.sidebar.recomputeAutoPages()
     this.syncFirstPageNumber()
+    this.showChapterPdf(false)
     this.publish()
     return true
   }
@@ -1078,12 +1109,14 @@ export class ProjectSession {
           }
         }
       })
+      this.pdfRanges.clear()
       if (chStarts.length) {
         // Sort by page number and compute page counts
         chStarts.sort((a, b) => a[1] - b[1])
         chStarts.forEach(([ci, startPage], j) => {
           const pagesOf = j + 1 < chStarts.length ? chStarts[j + 1][1] - startPage : totalPages - startPage
           enabled[ci].last_known_pages = Math.max(1, pagesOf)
+          this.pdfRanges.set(this.project!.chapters.indexOf(enabled[ci]), { first: startPage, count: Math.max(1, pagesOf) })
         })
       } else {
         // Fallback: divide evenly
@@ -1099,6 +1132,7 @@ export class ProjectSession {
     }
     this.sidebar.recomputeAutoPages()
     this.syncFirstPageNumber()
+    this.showChapterPdf(false)
     this.publish()
   }
 }

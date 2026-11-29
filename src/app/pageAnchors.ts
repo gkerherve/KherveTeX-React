@@ -287,28 +287,33 @@ function bodyText(page: PdfTextDict): boolean {
   return false
 }
 
-export async function pageAnchors(pdf: Uint8Array): Promise<[number, [number, string][], PageFurniture[], PdfTypography]> {
+// A project's PDF holds every document: `first` (0-based) and `count` take
+// one document's pages, numbered from 1 as if it were compiled alone.
+export async function pageAnchors(pdf: Uint8Array, first = 0, count?: number): Promise<[number, [number, string][], PageFurniture[], PdfTypography]> {
   const src = await openPdfSource(pdf)
   try {
     const anchors: [number, string][] = []
     const furniture: PageFurniture[] = []
     const dicts: PdfTextDict[] = []
-    for (let i = 0; i < src.pageCount; i++) {
+    const start = Math.max(0, Math.min(first, src.pageCount))
+    const end = count === undefined ? src.pageCount : Math.min(src.pageCount, start + Math.max(0, count))
+    for (let i = start; i < end; i++) {
       const dict = await src.textDict(i)
+      const r = i - start
       dicts.push(dict)
       furniture.push(pageFurniture(dict))
-      if (i === 0) continue
+      if (r === 0) continue
       // Only a running head and a folio (a two-sided book's blank page): blank.
       if (!bodyText(dict)) continue
       const snippets = pageStartSnippets(dict)
-      if (snippets.length) anchors.push([i + 1, snippets.join('\n')])
+      if (snippets.length) anchors.push([r + 1, snippets.join('\n')])
       // Text but no line to find it by (a contents page continued): listed
       // with no snippet, so it is not taken for a blank page.
-      else anchors.push([i + 1, ''])
+      else anchors.push([r + 1, ''])
     }
     const typo = pdfTypography(dicts)
     if (typo.cols > 1) typo.columnStarts = columnStarts(dicts, typo.cols)
-    return [src.pageCount, anchors, furniture, typo]
+    return [end - start, anchors, furniture, typo]
   } finally {
     await src.close()
   }

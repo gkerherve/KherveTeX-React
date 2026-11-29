@@ -20,6 +20,8 @@ import {
 import { editorApi, type EditorApi } from '../editorApi'
 import { ProjectSession, type ProjectFs, type ProjectHost } from '../project'
 import { appStore, replaceDoc } from '../store'
+import { pageAnchors } from '../pageAnchors'
+import { pdfApi } from '../../preview/PdfView'
 import type { PageEditing } from './page'
 import {
   fileAccess, importTexFile, newBlank, saveAs, setProjectHooks, updateTitle,
@@ -162,6 +164,28 @@ const host: ProjectHost = {
       await src.close()
     }
   },
+}
+
+// The open document's pages of the project's PDF: their breaks and their
+// printed headers and footers go to the page view, which then follows the
+// PDF there (and the PDF it) - chapter 3 open, the PDF's chapter 3.
+let chapterPdfSerial = 0
+host.showChapterPdf = (range, reveal) => {
+  const serial = ++chapterPdfSerial
+  const ed = editorApi() as (EditorApi & Partial<PageEditing>) | null
+  ed?.setPdfPageOffset?.(range ? range.first : 0)
+  const pdf = appStore().get().compile.pdf
+  if (!range || !pdf) {
+    // Not in the PDF: its pages are the page view's own.
+    ed?.setPageAnchors?.(0, [])
+    return
+  }
+  if (reveal) pdfApi()?.showSpot(range.first + 1, 0)
+  void pageAnchors(pdf, range.first, range.count).then(([count, anchors, furniture, typography]) => {
+    if (serial !== chapterPdfSerial) return
+    const now = editorApi() as (EditorApi & Partial<PageEditing>) | null
+    now?.setPageAnchors?.(count, anchors, furniture, typography)
+  }).catch(() => {})
 }
 
 export const session = new ProjectSession(host)
