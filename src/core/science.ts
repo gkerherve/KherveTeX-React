@@ -207,24 +207,53 @@ export function parseCircuit(text: string): { kind: string; label: string }[] {
   })
 }
 
+// circuitikz's name of each component (IEC symbols: the european option).
+const CIRCUITIKZ: Record<string, string> = {
+  battery: 'battery', cell: 'battery1', resistor: 'R', lamp: 'lamp', switch: 'nos', capacitor: 'C', inductor: 'L',
+  diode: 'D', led: 'leD', ammeter: 'ammeter', voltmeter: 'voltmeter', motor: 'Telmech=M', fuse: 'fuse', wire: 'short',
+}
+const n3 = (v: number) => String(Math.round(v * 1000) / 1000)
+
 export function circuitDrawing(d: CircuitData): Drawing {
+  return circuitBuild(d).drawing
+}
+
+// The circuit for the PDF: circuitikz, its components where the page draws
+// them (the same layout, a little larger: circuitikz's symbols are 1.4 cm).
+export function circuitLatex(d: CircuitData): string {
+  const { tikz } = circuitBuild(d)
+  return `\\begin{center}\n\\begin{circuitikz}[scale=1.4, color={rgb,255:red,${parseInt(hex(d.color).slice(0, 2), 16)};green,${parseInt(hex(d.color).slice(2, 4), 16)};blue,${parseInt(hex(d.color).slice(4, 6), 16)}}]\n${tikz.join('\n')}\n\\end{circuitikz}\n\\end{center}\n`
+}
+
+function circuitBuild(d: CircuitData): { drawing: Drawing; tikz: string[] } {
   const C = hex(d.color)
   const parts = parseCircuit(d.components)
   const shapes: Shape[] = []
-  const wire = (pts: [number, number][]) => shapes.push({ t: 'line', pts, stroke: C, lw: 0.9 })
+  const tikz: string[] = []
+  const wire = (pts: [number, number][]) => {
+    shapes.push({ t: 'line', pts, stroke: C, lw: 0.9 })
+    if (Math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]) > 1e-6) tikz.push(`\\draw (${n3(pts[0][0])},${n3(pts[0][1])}) -- (${n3(pts[1][0])},${n3(pts[1][1])});`)
+  }
+  const place = (kind: string, label: string, cx: number, cy: number, vertical: boolean) => {
+    shapes.push(...part(kind, label, cx, cy, vertical, C))
+    const a = vertical ? [cx, cy - 0.6] : [cx - 0.6, cy], b = vertical ? [cx, cy + 0.6] : [cx + 0.6, cy]
+    const lab = label.trim() ? `, l=${'{'}${texMath(label.trim())}${'}'}` : ''
+    tikz.push(`\\draw (${n3(a[0])},${n3(a[1])}) to[${CIRCUITIKZ[kind] ?? 'R'}${lab}] (${n3(b[0])},${n3(b[1])});`)
+  }
+  const dot = (x: number, y: number) => { shapes.push({ t: 'circle', x, y, r: 0.05, fill: C }); tikz.push(`\\node[circ] at (${n3(x)},${n3(y)}) {};`) }
   if (d.layout === 'parallel' && parts.length > 1) {
     // The first part on the left; the others side by side between two rails.
     const n = parts.length - 1, gap = 2.2, W = 1.5 + n * gap + 0.5, H = 3.2
     wire([[0.8, 0.4], [W - 0.6, 0.4]]); wire([[0.8, H - 0.4], [W - 0.6, H - 0.4]])
     wire([[0.8, 0.4], [0.8, H / 2 - 0.6]]); wire([[0.8, H / 2 + 0.6], [0.8, H - 0.4]])
-    shapes.push(...part(parts[0].kind, parts[0].label, 0.8, H / 2, true, C))
+    place(parts[0].kind, parts[0].label, 0.8, H / 2, true)
     parts.slice(1).forEach((p, i) => {
       const x = 0.8 + (i + 1) * gap
       wire([[x, 0.4], [x, H / 2 - 0.6]]); wire([[x, H / 2 + 0.6], [x, H - 0.4]])
-      shapes.push(...part(p.kind, p.label, x, H / 2, true, C))
-      shapes.push({ t: 'circle', x, y: 0.4, r: 0.05, fill: C }, { t: 'circle', x, y: H - 0.4, r: 0.05, fill: C })
+      place(p.kind, p.label, x, H / 2, true)
+      dot(x, 0.4); dot(x, H - 0.4)
     })
-    return pad({ w: W, h: H + 0.3, shapes }, 1.4, 0.2)
+    return { drawing: pad({ w: W, h: H + 0.3, shapes }, 1.4, 0.2), tikz }
   }
   // Series: the parts spread around a rectangle, clockwise from the left.
   const n = Math.max(1, parts.length)
@@ -256,8 +285,8 @@ export function circuitDrawing(d: CircuitData): Drawing {
     wire(vert ? [[ax, start], [ax, b]] : [[start, ay], [b, ay]])
   }
   void corners
-  parts.forEach((p, i) => { const s = slots[i]; if (s) shapes.push(...part(p.kind, p.label, s.cx, s.cy, s.v, C)) })
-  return pad({ w: W + 0.2, h: H, shapes }, 1.4, 0.6)
+  parts.forEach((p, i) => { const s = slots[i]; if (s) place(p.kind, p.label, s.cx, s.cy, s.v) })
+  return { drawing: pad({ w: W + 0.2, h: H, shapes }, 1.4, 0.6), tikz }
 }
 
 // -------------------------------------------------------------- Feynman
@@ -329,6 +358,33 @@ export function feynmanDrawing(d: FeynmanData): Drawing {
       return { w: 5.8, h: 3.4, shapes }
     }
   }
+}
+
+// The diagram for the PDF: tikz-feynman, its vertices where the page
+// draws them (fermion lines with their arrows, photons wavy, the W boson).
+export function feynmanLatex(d: FeynmanData): string {
+  const L = (i: number) => labelTex(d.labels[i] ?? '')
+  const v = (name: string, x: number, y: number, label?: string) => `\\vertex (${name}) at (${x},${y})${label !== undefined ? ` {${label}}` : ''};`
+  let vs: string[], edges: string
+  switch (d.process) {
+    case 'scattering':
+      vs = [v('a', 0.6, 3.4, L(0)), v('b', 0.6, 0, L(1)), v('c', 4.4, 3.4, L(2)), v('d', 4.4, 0, L(3)), v('v1', 2.5, 2.7), v('v2', 2.5, 0.7)]
+      edges = `(a) -- [fermion] (v1) -- [fermion] (c), (b) -- [fermion] (v2) -- [fermion] (d), (v1) -- [photon, edge label=${L(4)}] (v2)`
+      break
+    case 'compton':
+      vs = [v('a', 0.6, 0.2, L(0)), v('p', 0.6, 3.2, L(1)), v('c', 5, 0.2, L(2)), v('q', 5, 3.2, L(3)), v('v1', 2, 1.7), v('v2', 3.6, 1.7)]
+      edges = `(a) -- [fermion] (v1) -- [fermion, edge label'=${L(4)}] (v2) -- [fermion] (c), (p) -- [photon] (v1), (v2) -- [photon] (q)`
+      break
+    case 'beta':
+      vs = [v('a', 0.6, 1.2, L(0)), v('b', 5, 0.4, L(1)), v('c', 5.2, 3.2, L(2)), v('d', 5.2, 1.7, L(3)), v('v1', 2.4, 1.2), v('v2', 3.8, 2.4)]
+      edges = `(a) -- [fermion] (v1) -- [fermion] (b), (v1) -- [boson, edge label=${L(4)}] (v2), (v2) -- [fermion] (c), (d) -- [fermion] (v2)`
+      break
+    default:
+      vs = [v('a', 0.5, 3.2, L(0)), v('b', 0.5, 0.2, L(1)), v('c', 5.1, 3.2, L(2)), v('d', 5.1, 0.2, L(3)), v('v1', 1.8, 1.7), v('v2', 3.8, 1.7)]
+      edges = `(a) -- [fermion] (v1) -- [fermion] (b), (v1) -- [photon, edge label=${L(4)}] (v2), (v2) -- [fermion] (c), (d) -- [fermion] (v2)`
+  }
+  const rgb = hex(d.color)
+  return `\\begin{center}\n\\begin{tikzpicture}[color={rgb,255:red,${parseInt(rgb.slice(0, 2), 16)};green,${parseInt(rgb.slice(2, 4), 16)};blue,${parseInt(rgb.slice(4, 6), 16)}}]\n\\begin{feynman}\n${vs.join('\n')}\n\\diagram* { ${edges} };\n\\end{feynman}\n\\end{tikzpicture}\n\\end{center}\n`
 }
 
 // ------------------------------------------------------------ MO diagram
@@ -412,6 +468,44 @@ export function moDrawing(d: MoData): Drawing {
   shapes.push({ t: 'line', pts: [[0.2, 0.4], [0.2, 5.3]], stroke: GREY, lw: 0.6, arrow: true })
   shapes.push({ t: 'text', x: 0.05, y: 2.9, s: 'Energy', size: 8.5, color: '777777', rotate: 90, anchor: 'south' })
   return { w: 8, h: 5.5, shapes }
+}
+
+// The diagram for the PDF: modiagram, with the same levels and electrons
+// as the page (σ2p under π2p from O2 on, over it before), an energy axis.
+export function moLatex(d: MoData): string {
+  const sym = d.molecule.replace(/2$/, '')
+  const z = element(sym)?.z ?? 8
+  const one = (e: number) => (e >= 2 ? 'pair' : e === 1 ? 'up' : '')
+  const many = (e: number, levels: number) => {
+    const out = Array.from({ length: levels }, () => '')
+    for (const [k, up] of fill(e, levels)) out[k] = up ? 'up' : 'pair'
+    return out
+  }
+  const name = sym.replace(/[^A-Za-z]/g, '')
+  const head = `\\begin{center}\n\\begin{modiagram}[labels, names]\n`
+  const foot = `\\EnergyAxis\n\\end{modiagram}\n\\end{center}\n`
+  if (z <= 2) {
+    const ao = one(z), mo = 2 * z
+    return head + `\\atom[${name}]{left}{1s={;${ao}}}\n\\atom[${name}]{right}{1s={;${ao}}}\n`
+      + `\\molecule[${name}$_2$]{1sMO={.75;${one(Math.min(2, mo))},${one(Math.max(0, mo - 2))}}}\n` + foot
+  }
+  const val = z - 2
+  const swap = z >= 8
+  // (modiagram's order: σ, πy, πz, πy*, πz*, σ*.)
+  const atom = `2s={;${one(Math.min(2, val))}}, 2p={6.2;${many(Math.max(0, val - 2), 3).join(',')}}`
+  // The MOs from the bottom, as the page fills them.
+  const order: [string, number][] = [['s', 1], ['sa', 1], ...(swap ? [['sp', 1], ['pp', 2]] as [string, number][] : [['pp', 2], ['sp', 1]] as [string, number][]), ['pa', 2], ['spa', 1]]
+  let left = 2 * val
+  const e: Record<string, string[]> = {}
+  for (const [k, n] of order) {
+    const got = Math.min(left, 2 * n)
+    left -= got
+    e[k] = n === 1 ? [one(got)] : many(got, 2)
+  }
+  // How far each MO lies below / above its 2p AO (cm): σ2p under π2p from O2.
+  const energy = swap ? '1.6/1.8,.8/.6' : '.8/1.8,1.5/.6'
+  return head + `\\atom[${name}]{left}{${atom}}\n\\atom[${name}]{right}{${atom}}\n`
+    + `\\molecule[${name}$_2$]{2sMO={.75;${e.s[0]},${e.sa[0]}}, 2pMO={${energy};${e.sp[0]},${e.pp.join(',')},${e.pa.join(',')},${e.spa[0]}}}\n` + foot
 }
 
 // ----------------------------------------------------------- Bohr model

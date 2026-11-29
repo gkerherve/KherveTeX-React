@@ -13,7 +13,7 @@ import {
 } from './widgetsMore.ts'
 
 import {
-  algorithmLatex, bohrDrawing, circuitDrawing, elementTilesDrawing, feynmanDrawing, hazardLatex, moDrawing, notebookLatex, plotDrawing,
+  algorithmLatex, bohrDrawing, circuitLatex, elementTilesDrawing, feynmanLatex, hazardLatex, moLatex, notebookLatex, plotDrawing,
   schemeLatex, SCIENCE_DEFAULTS, scienceDrawn, type AlgorithmData, type BohrData, type CircuitData, type ElementTileData, type FeynmanData,
   type HazardData, type MoData, type NotebookData, type PlotData, type SchemeData,
 } from './science.ts'
@@ -143,9 +143,10 @@ export function widgetLatex<K extends WidgetKind>(kind: K, data: WidgetData[K]):
     case 'gantt': return drawnLatex(ganttDrawing(data as GanttData))
     case 'chart': return drawnLatex(chartDrawing(data as ChartData))
     case 'plot': return scienceDrawn(plotDrawing(data as PlotData))
-    case 'circuit': return scienceDrawn(circuitDrawing(data as CircuitData))
-    case 'feynman': return scienceDrawn(feynmanDrawing(data as FeynmanData))
-    case 'mo': return scienceDrawn(moDrawing(data as MoData))
+    // LaTeX's own packages for these: circuitikz, tikz-feynman, modiagram.
+    case 'circuit': return circuitLatex(data as CircuitData)
+    case 'feynman': return feynmanLatex(data as FeynmanData)
+    case 'mo': return moLatex(data as MoData)
     case 'bohr': return scienceDrawn(bohrDrawing(data as BohrData))
     case 'element': return scienceDrawn(elementTilesDrawing(data as ElementTileData))
     case 'hazard': return hazardLatex(data as HazardData)
@@ -325,7 +326,10 @@ export function widgetPreamble(texts: string[]): [string[], string] {
   if (kinds.has('scheme')) pkgs.push('chemfig')
   if (kinds.has('algorithm')) pkgs.push('algorithm', 'algpseudocode')
   if (TIKZ.some(k => kinds.has(k))) pkgs.push('tikz')
-  if (kinds.has('steps') || kinds.has('mo')) defs.push('\\usetikzlibrary{arrows.meta,positioning}')
+  if (kinds.has('steps')) defs.push('\\usetikzlibrary{arrows.meta,positioning}')
+  if (kinds.has('circuit')) pkgs.push('[european,cuteinductors]circuitikz')
+  if (kinds.has('feynman')) pkgs.push('tikz-feynman')
+  if (kinds.has('mo')) pkgs.push('modiagram')
   if (kinds.has('pullquote') || kinds.has('sidebar')) { pkgs.push('tcolorbox'); defs.push('\\tcbuselibrary{breakable,skins}') }
   if (kinds.has('sidebar')) pkgs.push('wrapfig')
   if (icons) { pkgs.push('fontawesome5'); defs.push(ICON_DEF) }
