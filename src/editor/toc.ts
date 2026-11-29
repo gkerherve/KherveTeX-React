@@ -6,6 +6,7 @@
 import { rawFloats } from '../core/references.ts'
 import type { Node as PMNode } from 'prosemirror-model'
 import { captionText } from './convert.ts'
+import { hasChapterClass } from './chapters.ts'
 
 export type TocKind = 'tableofcontents' | 'listoffigures' | 'listoftables'
 
@@ -22,7 +23,10 @@ export function tocLatex(kind: TocKind, depth: number | null = null): string {
   return (depth !== null && kind === 'tableofcontents' ? `\\setcounter{tocdepth}{${depth}}\n` : '') + `\\${kind}`
 }
 
-export interface TocEntry { level: number; number: string; text: string; pos: number }
+export interface TocEntry { level: number; number: string; text: string; pos: number
+  // A list of figures or tables: the first entry of a chapter (LaTeX adds
+  // a little room above it, as above a chapter's entry in the contents).
+  chapterStart?: boolean }
 
 export const TOC_TITLES: Record<TocKind, string> = {
   tableofcontents: 'Contents', listoffigures: 'List of Figures', listoftables: 'List of Tables',
@@ -33,11 +37,22 @@ export const TOC_TITLES: Record<TocKind, string> = {
 export function tocEntries(doc: PMNode, kind: TocKind, depth: number | null,
   numbers: Map<number, string>): TocEntry[] {
   const out: TocEntry[] = []
-  const hasChapters = (() => { let c = false; doc.forEach(n => { if (n.type.name === 'section' && n.attrs.level === 0) c = true }); return c })()
-  // LaTeX's default tocdepth: 3 (article), 2 with chapters (report, book).
+  // In a class with chapters (report, book, a thesis) Heading 1 is the
+  // chapter and each level below counts one up (Heading 2 a \section):
+  // LaTeX's own level of each heading, 0 = chapter.
+  const classCh = hasChapterClass()
+  const hasChapters = classCh || (() => { let c = false; doc.forEach(n => { if (n.type.name === 'section' && n.attrs.level === 0) c = true }); return c })()
+  const texLevel = (lv: number) => (classCh ? Math.max(0, lv - 1) : lv)
+  // LaTeX's default tocdepth: 3 (article), 2 with chapters (report, book):
+  // down to \subsection there (1.2.1), \subsubsection in an article.
   const maxLevel = depth ?? (hasChapters ? 2 : 3)
+  // A whole project in the page view: its documents are written without
+  // \addcontentsline for their unnumbered headings, so the PDF's contents
+  // leaves them out (Declaration, Acknowledgements...); so does this one.
+  let project = false
+  doc.forEach(n => { if (n.type.name === 'raw_latex' && n.textContent.includes('KHERVETEX DOCUMENT: ')) project = true })
   let figs = 0, tabs = 0, chapter = 0
-  // After \\appendix the chapters are lettered.
+  // After \appendix the chapters are lettered.
   let appendix = false
   doc.forEach((node, pos) => {
     const name = node.type.name
@@ -46,21 +61,24 @@ export function tocEntries(doc: PMNode, kind: TocKind, depth: number | null,
     // from the PDF; the ones after it are numbered after it).
     if (name === 'raw_latex') for (const f of rawFloats(node.textContent)) { if (f.kind === 'figure') figs += 1; else if (f.kind === 'table') tabs += 1 }
     if (name === 'section') {
-      if (node.attrs.level === 0 && node.attrs.numbered) chapter += 1
+      const level = texLevel(node.attrs.level as number)
+      if (level === 0 && hasChapters && node.attrs.numbered) { chapter += 1; figs = 0; tabs = 0 }
       // Unnumbered headings are listed too, without a number, as in Word
-      // (the serializer adds \\addcontentsline for them).
+      // (the serializer adds \addcontentsline for them) - not in a project.
       if (kind !== 'tableofcontents' || !node.textContent.trim()) return
-      const level: number = node.attrs.level
+      if (!node.attrs.numbered && project) return
       if (level > maxLevel) return
       // A chapter's number is painted as its "Chapter N" line, not before it.
       const own = level === 0 && hasChapters ? (appendix ? String.fromCharCode(64 + chapter) : String(chapter)) : ''
       out.push({ level: hasChapters ? level : level - 1, number: node.attrs.numbered ? (numbers.get(pos) || own) : '', text: node.textContent, pos })
     } else if (name === 'figure' && node.attrs.caption) {
       figs += 1
-      if (kind === 'listoffigures') out.push({ level: 0, number: hasChapters ? `${chapter}.${figs}` : String(figs), text: captionText(node.attrs.caption), pos })
+      const ch = appendix ? String.fromCharCode(64 + chapter) : String(chapter)
+      if (kind === 'listoffigures') out.push({ level: 0, number: hasChapters ? `${ch}.${figs}` : String(figs), text: captionText(node.attrs.caption), pos, chapterStart: hasChapters && figs === 1 })
     } else if (name === 'table' && node.attrs.caption) {
       tabs += 1
-      if (kind === 'listoftables') out.push({ level: 0, number: hasChapters ? `${chapter}.${tabs}` : String(tabs), text: captionText(node.attrs.caption), pos })
+      const ch = appendix ? String.fromCharCode(64 + chapter) : String(chapter)
+      if (kind === 'listoftables') out.push({ level: 0, number: hasChapters ? `${ch}.${tabs}` : String(tabs), text: captionText(node.attrs.caption), pos, chapterStart: hasChapters && tabs === 1 })
     }
   })
   return out
@@ -81,7 +99,7 @@ export interface TocStyle {
   titleTop: number; titleBelow: number; rowPx: number; rowGap: number; chapterGap: number
 }
 
-export function tocWidget(kind: TocKind, entries: TocEntry[], pages: (number | null)[],
+export function tocWidget(kind: TocKind, entries: TocEntry[], pages: (number | string | null)[],
   go: (pos: number) => void, remove?: () => void, look?: TocStyle): HTMLElement {
   const box = document.createElement('div')
   box.className = 'kt-toc'
@@ -132,7 +150,10 @@ export function tocWidget(kind: TocKind, entries: TocEntry[], pages: (number | n
       row.style.lineHeight = `${look.rowPx}px`
       // Each entry a paragraph: \\parskip above it, and 1em more above a
       // chapter's.
-      row.style.marginTop = `${(i > 0 ? look.rowGap : 0) + (e.level === 0 && i > 0 ? look.chapterGap : 0)}px`
+      // In a list of figures or tables only a chapter's first entry has it
+      // (every entry had it: the lists ran a page longer than the PDF's).
+      const opens = kind === 'tableofcontents' ? e.level === 0 : !!e.chapterStart
+      row.style.marginTop = `${(i > 0 ? look.rowGap : 0) + (opens && i > 0 ? look.chapterGap : 0)}px`
     }
     const num = document.createElement('span')
     num.className = 'kt-toc-num'

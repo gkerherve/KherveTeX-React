@@ -645,9 +645,36 @@ export function captionHtml(latex: string): string {
   }
   const RE = /\\(textit|emph|textsl|textbf|underline|texttt|textsc|textsuperscript|textsubscript|textrm|textup)\{([^{}]*)\}/g
   for (let prev = ''; prev !== s;) { prev = s; s = s.replace(RE, (_m, c: string, b: string) => TAGS[c][0] + b + TAGS[c][1]) }
-  s = s.replace(/\$([^$]*)\$/g, '<i>$1</i>').replace(/\^\{?([^{}\s])\}?/g, '<sup>$1</sup>')
-  return s.replace(/\\([%&_#$])/g, '$1').replace(/(?<!\\)~/g, ' ').replace(/\\,/g, ' ')
-    .replace(/\\textendash\b\s*|--/g, '–').replace(/\\textemdash\b\s*|---/g, '—').replace(/[{}]/g, '')
+  s = s.replace(/(?<!\\)\$([^$]*)\$/g, (_m, m: string) => mathHtml(m))
+  // Outside maths too (a caption written "Cu K\alpha", 2\theta).
+  s = s.replace(MATH_SYMBOL_RE, (_m, c: string) => MATH_SYMBOLS[c])
+  return s.replace(/\\([%&_#$])/g, '$1').replace(/(?<!\\)~/g, ' ').replace(/\\,/g, ' ')
+    .replace(/\\textemdash\b\s*|---/g, '—').replace(/\\textendash\b\s*|--/g, '–').replace(/[{}]/g, '')
+}
+
+// A caption's maths as the PDF prints it, near enough for a line of text:
+// letters in italics, Greek letters and common symbols as characters,
+// sub- and superscripts set as such.
+const MATH_SYMBOLS: Record<string, string> = {
+  alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ε', varepsilon: 'ε', zeta: 'ζ', eta: 'η', theta: 'θ', vartheta: 'ϑ',
+  iota: 'ι', kappa: 'κ', lambda: 'λ', mu: 'μ', nu: 'ν', xi: 'ξ', pi: 'π', rho: 'ρ', sigma: 'σ', tau: 'τ', upsilon: 'υ',
+  phi: 'φ', varphi: 'φ', chi: 'χ', psi: 'ψ', omega: 'ω', Gamma: 'Γ', Delta: 'Δ', Theta: 'Θ', Lambda: 'Λ', Xi: 'Ξ', Pi: 'Π',
+  Sigma: 'Σ', Phi: 'Φ', Psi: 'Ψ', Omega: 'Ω', circ: '∘', degree: '°', pm: '±', mp: '∓', times: '×', cdot: '·', approx: '≈',
+  sim: '∼', le: '≤', leq: '≤', ge: '≥', geq: '≥', neq: '≠', ne: '≠', to: '→', rightarrow: '→', leftarrow: '←', infty: '∞',
+  partial: '∂', propto: '∝', ell: 'ℓ', AA: 'Å',
+}
+const MATH_SYMBOL_RE = new RegExp(`\\\\(${Object.keys(MATH_SYMBOLS).join('|')})(?![A-Za-z])`, 'g')
+function mathHtml(m: string): string {
+  let s = m.replace(/\\(?:mathrm|text|textrm|mathup|operatorname)\{([^{}]*)\}/g, '\u0001$1\u0002')
+  s = s.replace(MATH_SYMBOL_RE, (_x, c: string) => MATH_SYMBOLS[c])
+  // Spaces in maths print nothing (but in \mathrm{...}, \text{...}).
+  s = s.replace(/\s+(?![^\u0001]*\u0002)/g, '')
+  s = s.replace(/\\[,;:!]\s*/g, ' ').replace(/\\(?:left|right|big|Big)(?![A-Za-z])/g, '').replace(/\\([{}])/g, '$1')
+  // Letters in italics, as maths sets them; digits, symbols and the
+  // upright parts (\mathrm) not.
+  s = s.replace(/\u0001[^\u0002]*\u0002|[A-Za-z]+/g, x => (x.startsWith('\u0001') ? `{${x.slice(1, -1)}}` : `<i>${x}</i>`))
+  return s.replace(/\^\{([^{}]*)\}|\^(<i>[^<]*<\/i>|\S)/g, (_x, a?: string, b?: string) => `<sup>${a ?? b}</sup>`)
+    .replace(/_\{([^{}]*)\}|_(<i>[^<]*<\/i>|\S)/g, (_x, a?: string, b?: string) => `<sub>${a ?? b}</sub>`)
 }
 
 export function captionText(latex: string): string {

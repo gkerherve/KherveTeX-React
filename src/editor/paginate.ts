@@ -340,7 +340,9 @@ const isPageBreak = (node: import('prosemirror-model').Node) => node.type.name =
 // a position inside a paragraph, whose line then starts the sheet as a
 // block the PDF starts a page with does. `blanks`: empty PDF pages just
 // before it (a chapter kept to a right-hand page), drawn as blank sheets.
-export interface PageStart { pos: number; inline: boolean; blanks: number; page?: number }
+export interface PageStart { pos: number; inline: boolean; blanks: number; page?: number
+  // An entry of a table of contents (its row, the title's being 0).
+  row?: number }
 
 // Mark the units the compiled PDF starts its pages with as forced (a block
 // by its position, a line inside a paragraph by the position it holds);
@@ -349,7 +351,10 @@ function forcePageStarts(units: Unit[], pageStarts: readonly PageStart[]): Map<n
   const blanks = new Map<number, number>()
   for (const s of pageStarts) {
     let hit = -1
-    if (s.inline) {
+    if (s.row !== undefined) {
+      hit = units.findIndex(u => u.kind === 'toc' && u.pos === s.pos && u.row === s.row)
+      if (hit > 0) { if (!units[hit].forced) units[hit].pdfStart = true; units[hit].forced = true; units[hit].page = s.page }
+    } else if (s.inline) {
       for (let i = 0; i < units.length && units[i].pos <= s.pos; i++) hit = i
       if (hit > 0 && units[hit].kind === 'inline') Object.assign(units[hit], { forced: true, gap: 0, pdfStart: !units[hit].forced, page: s.page })
       // On the block's first line (a few words in, the editor's line

@@ -8,7 +8,8 @@ import { FANCY_RULE_GREY, parseFancy, tint } from '../core/fancyTable.ts'
 import { autoTableAlignment, tableIsLong } from '../core/serializer.ts'
 import type { Node as PMNode } from 'prosemirror-model'
 import type { EditorView, NodeView, ViewMutationRecord } from 'prosemirror-view'
-import { TextSelection } from 'prosemirror-state'
+import { Plugin, TextSelection } from 'prosemirror-state'
+import { Decoration, DecorationSet } from 'prosemirror-view'
 import { placementButton } from './placement.ts'
 import { inlineInto } from './rawLook.ts'
 import type { Inline } from '../core/model.ts'
@@ -518,27 +519,75 @@ export function columnFractions(spec: string): (number | null)[] {
   return out
 }
 
+// The maths of a cell's LaTeX ($...$ not escaped), if it has any.
+const CELL_MATH_RE = /(?<!\\)\$((?:\\.|[^$\\])+)\$/g
+export function cellHasMath(raw: string): boolean {
+  CELL_MATH_RE.lastIndex = 0
+  return CELL_MATH_RE.test(raw)
+}
+
 // A table cell: its text, editable, under a strip with the cell's pictures
-// (\includegraphics in its LaTeX), drawn at the cell's width.
+// (\includegraphics in its LaTeX), drawn at the cell's width. A cell whose
+// LaTeX holds maths ($\beta$, µmol h$^{-1}$) shows it as the PDF prints it
+// until the caret goes into it; its LaTeX is then there to edit.
 class TableCellView implements NodeView {
   dom: HTMLElement
   contentDOM: HTMLElement
   private pics: HTMLElement
+  private look: HTMLElement
   private shown = ''
+  private looked = ''
   private node: PMNode
   private host: ViewHost
-  constructor(node: PMNode, host: ViewHost) {
+  constructor(node: PMNode, host: ViewHost, view?: EditorView, getPos?: () => number | undefined) {
     this.node = node
     this.host = host
     this.dom = document.createElement('td')
     this.pics = document.createElement('div')
     this.pics.className = 'kt-cell-pics'
     this.pics.contentEditable = 'false'
+    this.look = document.createElement('div')
+    this.look.className = 'kt-cell-look'
+    this.look.contentEditable = 'false'
+    // A click on the drawn maths: the caret into the cell, to edit it.
+    this.look.addEventListener('mousedown', e => {
+      const p = getPos?.()
+      if (!view || p === undefined) return
+      e.preventDefault()
+      const end = p + this.node.nodeSize - 1
+      view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, end)))
+      view.focus()
+    })
     this.contentDOM = document.createElement('div')
     this.contentDOM.className = 'kt-cell-text'
-    this.dom.append(this.pics, this.contentDOM)
+    this.dom.append(this.pics, this.look, this.contentDOM)
     this.spans()
     this.render()
+  }
+  // The cell's LaTeX drawn: its text as the page shows it, its maths
+  // typeset - while the cell's text is still its LaTeX's (not edited).
+  private renderLook() {
+    const raw: string = this.node.attrs.raw ?? ''
+    // Maths, or dashes (-- printed as an en dash).
+    const on = (cellHasMath(raw) || /(?<!-)--/.test(raw)) && this.node.textContent.trim() === cellDisplayText(raw)
+    const key = on ? `${raw}|${this.host.bodyPx()}` : ''
+    this.dom.classList.toggle('kt-has-look', on)
+    if (key === this.looked) return
+    this.looked = key
+    this.look.replaceChildren()
+    if (!on) return
+    let last = 0
+    CELL_MATH_RE.lastIndex = 0
+    for (const m of raw.matchAll(CELL_MATH_RE)) {
+      const before = cellDisplayText(raw.slice(last, m.index))
+      if (before) this.look.append(document.createTextNode((m.index! > last && /\s$/.test(raw.slice(last, m.index)) ? before + ' ' : before)))
+      this.look.append(mathEl(m[1], false, this.host.bodyPx()))
+      last = m.index! + m[0].length
+    }
+    const after = cellDisplayText(raw.slice(last))
+    if (after) this.look.append(document.createTextNode((/^\s/.test(raw.slice(last)) ? ' ' : '') + after))
+    // Its dashes as printed: -- an en dash, --- an em dash.
+    for (const n of this.look.childNodes) if (n.nodeType === 3) n.nodeValue = n.nodeValue!.replace(/---/g, '\u2014').replace(/--/g, '\u2013')
   }
   private spans() {
     const a = this.node.attrs
@@ -546,6 +595,7 @@ class TableCellView implements NodeView {
     if (a.rowspan !== 1) this.dom.setAttribute('rowspan', String(a.rowspan)); else this.dom.removeAttribute('rowspan')
   }
   render() {
+    this.renderLook()
     const pics = cellPictures(this.node.attrs.raw ?? '')
     const paths = pics.map((p) => p.path)
     const srcs = paths.map((p) => this.host.resolveImage(p))
@@ -579,8 +629,26 @@ class TableCellView implements NodeView {
     return true
   }
   ignoreMutation(m: { type: string; target: Node }) {
-    return m.type !== 'selection' && this.pics.contains(m.target)
+    return m.type !== 'selection' && (this.pics.contains(m.target) || this.look.contains(m.target))
   }
+}
+
+// The cell the caret is in: its LaTeX shown to edit, not its drawn maths.
+export function cellEditPlugin(): Plugin {
+  return new Plugin({
+    props: {
+      decorations(state) {
+        const $h = state.selection.$head
+        for (let d = $h.depth; d > 0; d--) {
+          if ($h.node(d).type.name === 'table_cell') {
+            const at = $h.before(d)
+            return DecorationSet.create(state.doc, [Decoration.node(at, at + $h.node(d).nodeSize, { class: 'kt-cell-editing' })])
+          }
+        }
+        return DecorationSet.empty
+      },
+    },
+  })
 }
 
 // Is all the text of a cell's LaTeX inside \<cmd>{...}?
@@ -897,9 +965,9 @@ export function nodeViews(host: ViewHost, atoms: Set<{ render(): void }>) {
       return Object.assign(v, { destroy: () => { atoms.delete(v) } })
     },
     table: (node: PMNode, view: EditorView, getPos: () => number | undefined) => new TableView(node, view, getPos),
-    table_cell: (node: PMNode) => {
+    table_cell: (node: PMNode, view: EditorView, getPos: () => number | undefined) => {
       // Registered so a cell's picture shows once it has loaded.
-      const v = new TableCellView(node, host)
+      const v = new TableCellView(node, host, view, getPos)
       atoms.add(v)
       return Object.assign(v, { destroy: () => { atoms.delete(v) } })
     },

@@ -560,7 +560,9 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
   // Captioned figures and tables, numbered as \caption does (by chapter
   // where there are chapters).
   let figs = 0, tabs = 0
-  const floatPrefix = () => hasChapters ? `${appendix ? letterOf(counters[0]) : counters[0]}.` : ''
+  // Before the first chapter (a thesis's front matter) the PDF numbers them
+  // 1, 2 - not 0.1.
+  const floatPrefix = () => hasChapters && (appendix || counters[0] > 0) ? `${appendix ? letterOf(counters[0]) : counters[0]}.` : ''
   // After \appendix: the top level restarts and is lettered (A, B, C),
   // a chapter called "Appendix A" (the contents list does the same, toc.ts).
   let appendix = false

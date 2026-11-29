@@ -48,7 +48,7 @@ import { selectionHidden } from './noCompile.ts'
 import { chapters, chaptersPlugin, foldedChapters } from './chapters.ts'
 import { editorKeymaps } from './keymap.ts'
 import { loadFonts, pdfFont, primaryFamily } from './latexFonts.ts'
-import { anchorTargets, screenFontFor, type DocLayout, type PageAnchor, type PageGeometry } from './layout.ts'
+import { anchorTargets, normalizeForMatch, screenFontFor, type DocLayout, type PageAnchor, type PageGeometry } from './layout.ts'
 import { computeColumnSpacers, computeSpacers, refreshColumns, sameSpacers, type PageStart } from './paginate.ts'
 import { layoutKey, layoutPlugin, widgetGuardPlugin, runInHitPlugin, pagesKey, pagesPlugin, type Spacer } from './plugins.ts'
 import { bibliographyPlugin } from './bibView.ts'
@@ -59,7 +59,8 @@ import { setRibbonWidgets } from './ribbonState.ts'
 import { SPELL_CURRENT, SPELL_REFRESH, spellCurrentPlugin, spellPlugin } from './spell.ts'
 import { misspellings, replaceWord } from './spellList.ts'
 import { spellHighlighter } from '../spell/shared.ts'
-import { nodeViews, type ViewHost } from './views.ts'
+import { cellEditPlugin, nodeViews, type ViewHost } from './views.ts'
+import { tocBlock } from './toc.ts'
 import { resetReviewColumn, ReviewMargin } from './reviewMargin.ts'
 import { absoluteFigurePaths, imageFiles, isPicturePaste } from './pictureTransfer.ts'
 import { resolvedSourceDir } from '../app/compile.ts'
@@ -389,7 +390,7 @@ export class EditorController implements ViewHost {
     return [
       layoutPlugin(meta), widgetGuardPlugin(), runInHitPlugin(), chaptersPlugin(), ncFoldPlugin(), boxStartPlugin(), selectionLookPlugin(),
       rawLookPlugin(st => layoutKey.getState(st)?.meta ?? meta, () => { try { return this.bodyPx() } catch { return 16 } }),
-      bibliographyPlugin(), moderncvPlugin(), ...posterPlugin(), pageBreakPlugin(), spaceMarksPlugin(), pagesPlugin(), spellPlugin(), spellCurrentPlugin(),
+      bibliographyPlugin(), moderncvPlugin(), ...posterPlugin(), pageBreakPlugin(), spaceMarksPlugin(), pagesPlugin(), cellEditPlugin(), spellPlugin(), spellCurrentPlugin(),
       autoBibliographyPlugin(() => extraBib, () => { void runAction('manage_references') }),
       ...editorKeymaps({ run: id => { void runAction(id); return true } }),
       history(), tableEditing(), gapCursor(), dropCursor(), trackPlugin(), autocorrectPlugin(), blockMoverPlugin(), caretPlugin(),
@@ -965,11 +966,61 @@ export class EditorController implements ViewHost {
     const anchors = layoutKey.getState(this.view.state)!.anchors
     if (!anchors.length) return []
     const listed = new Set(anchors.map(([n]) => n))
-    return anchorTargets(this.view.state.doc, anchors).map(t => {
+    const targets = anchorTargets(this.view.state.doc, anchors)
+    const starts: PageStart[] = targets.map(t => {
       let blanks = 0
       for (let p = t.page - 1; p >= 2 && !listed.has(p); p--) blanks++
       return t.offset > 0 ? { pos: t.pos + 1 + t.offset, inline: true, blanks, page: t.page } : { pos: t.pos, inline: false, blanks, page: t.page }
     })
+    return starts.concat(this.tocPageStarts(anchors, targets))
+  }
+
+  // The pages a table of contents (a list of figures, of tables) runs
+  // over: the PDF page that starts in the middle of one is found by the
+  // entry it starts with, and the list breaks there (it ran on by its own
+  // height before, a page longer than the PDF's).
+  private tocPageStarts(anchors: readonly PageAnchor[], targets: readonly { page: number; pos: number }[]): PageStart[] {
+    const typo = layoutKey.getState(this.view.state)!.typography as { listStarts?: [number, string][] } | null
+    const found = new Set(targets.map(t => t.page))
+    const lists: { pos: number; rows: string[] }[] = []
+    this.view.state.doc.forEach((node, pos) => {
+      if (node.type.name !== 'raw_latex' || !tocBlock(node.textContent)) return
+      const box = (this.view.nodeDOM(pos) as HTMLElement | null)?.nextElementSibling
+      if (!(box instanceof HTMLElement) || !box.classList.contains('kt-toc')) return
+      lists.push({ pos, rows: [...box.querySelectorAll('.kt-toc-row')].map(r => normalizeForMatch(r.querySelector('.kt-toc-text')?.textContent ?? '')) })
+    })
+    if (!lists.length) return []
+    // The pages a list runs over: after the page it begins on, up to the
+    // next page found in the text. Their first entry: from the PDF's list
+    // pages (listStarts), else the page's first line.
+    const listPos = new Set(lists.map(l => l.pos))
+    const sorted = [...targets].sort((a, b) => a.page - b.page)
+    const inList = (page: number) => {
+      let last: { page: number; pos: number } | undefined
+      for (const t of sorted) { if (t.page < page) last = t; else break }
+      return !!last && listPos.has(last.pos)
+    }
+    const firstOf = new Map<number, string>()
+    for (const [page, snippet] of anchors) if (snippet) firstOf.set(page, snippet.split('\n')[0])
+    for (const [page, text] of typo?.listStarts ?? []) firstOf.set(page, text)
+    const pages = [...firstOf.entries()].filter(([p]) => !found.has(p) && inList(p)).sort((a, b) => a[0] - b[0])
+    const out: PageStart[] = []
+    let li = 0, ri = 1
+    for (const [page, text] of pages) {
+      const key = normalizeForMatch(text.replace(/(?:\s*\.){2,}.*$/, '')).slice(0, 30)
+      // The next entry (from where the last page broke) the page begins with.
+      search: for (let l = li; l < lists.length; l++) {
+        for (let r = l === li ? ri : 1; r < lists[l].rows.length; r++) {
+          const row = lists[l].rows[r]
+          if (row.startsWith(key) || (row.length >= 6 && key.startsWith(row))) {
+            out.push({ pos: lists[l].pos, inline: false, blanks: 0, page, row: r })
+            li = l; ri = r + 1
+            break search
+          }
+        }
+      }
+    }
+    return out
   }
 
   // Where the compiled PDF starts each column after a page's first (in a

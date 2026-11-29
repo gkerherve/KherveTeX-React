@@ -72,6 +72,22 @@ const TOC_ENTRY_RE = /(?:\.\s?){3,}\s*\S*$|\D\s*\d+$/
 const LEADER_RE = /(?:\.\s?){3,}\s*\S*$/
 const LIST_TITLE_RE = /^(?:(?:table of )?contents|list of (?:figures|tables)|index|inhalt|inhaltsverzeichnis|abbildungsverzeichnis|tabellenverzeichnis|table des mati|sommaire|table des figures|liste des|[ií]ndice|sommario|elenco|содержание|оглавление|список|inhoud|spis|innehåll|indholds|sisällys|obsah)/i
 
+// A page that continues a table of contents (a list of figures, of
+// tables): the entry it starts with, as the page view lists it (no number,
+// no leader dots, no page) - or null for any other page, and for the page
+// a list begins on (its title starts it).
+export function listPageFirstEntry(page: PdfTextDict): string | null {
+  const all = textLines(page).filter(l => l.trim())
+  const words = all.filter(l => !NUMBER_RE.test(l.trim()))
+  const entry = (l: string) => TOC_ENTRY_RE.test(l.trim())
+  const dotted = words.filter(l => LEADER_RE.test(l)).length >= 2
+  if (!(words.length >= 4 && dotted && words.filter(entry).length >= words.length * 0.4)) return null
+  if (LIST_TITLE_RE.test(words[0]?.trim() ?? '')) return null
+  const first = words[0].trim().replace(LEADER_RE, '').replace(/\s+\d+$/, '')
+    .replace(/^(?:\d+(?:\.\d+)*|[A-Z](?:\.\d+)*)\s+(?=\S)/, '').trim()
+  return first.length >= 3 ? first : null
+}
+
 export function pageStartSnippets(page: PdfTextDict, maxLines = 10, maxChars = 24): string[] {
   const out: string[] = []
   const add = (s: string) => { if (s && !out.includes(s)) out.push(s) }
@@ -155,6 +171,26 @@ export interface PdfTypography {
   // [page + column / 10, candidate first lines] (1.1 = page 1's second
   // column), for the editor to break its columns where the PDF's do.
   columnStarts?: [number, string][]
+  // The pages that continue a list (contents, figures, tables) and the
+  // entry each starts with: [page, entry text].
+  listStarts?: [number, string][]
+  // Each page's number as printed (its folio: "iii", "12"), by page; ''
+  // where none is printed. A table of contents in the page view gives
+  // these, as LaTeX's does.
+  pageLabels?: string[]
+}
+
+// The number printed in a page's head or foot (a roman one in the front
+// matter): the folio nearest the paper's edge.
+export function folioOf(f: PageFurniture): string {
+  let best = '', edge = Infinity
+  for (const s of f.spans) {
+    const t = s.text.trim()
+    if (!/^(?:\d{1,4}|[ivxlcdm]{1,8})$/i.test(t)) continue
+    const d = Math.min(s.top, f.height - s.bottom)
+    if (d < edge) { edge = d; best = t }
+  }
+  return best
 }
 
 // Each page's columns after the first: the lines whose left edge falls in
@@ -313,6 +349,10 @@ export async function pageAnchors(pdf: Uint8Array, first = 0, count?: number): P
     }
     const typo = pdfTypography(dicts)
     if (typo.cols > 1) typo.columnStarts = columnStarts(dicts, typo.cols)
+    typo.pageLabels = furniture.map(folioOf)
+    const lists: [number, string][] = []
+    dicts.forEach((d, r) => { const e = r > 0 ? listPageFirstEntry(d) : null; if (e) lists.push([r + 1, e]) })
+    typo.listStarts = lists
     return [end - start, anchors, furniture, typo]
   } finally {
     await src.close()

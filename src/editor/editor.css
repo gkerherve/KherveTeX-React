@@ -385,6 +385,10 @@ body.kt-latex-source .kt-inline-raw-shown > .kt-raw-source {
   position: relative;
 }
 .kt-cell-text { white-space: var(--kt-cell-ws, pre-wrap); }
+/* A cell with maths: drawn as printed; its LaTeX while the caret is in it. */
+.kt-cell-look { display: none; white-space: var(--kt-cell-ws, pre-wrap); cursor: text; }
+td.kt-has-look:not(.kt-cell-editing) > .kt-cell-look { display: block; }
+td.kt-has-look:not(.kt-cell-editing) > .kt-cell-text { display: none; }
 .kt-cell-pics img { display: block; width: 100%; height: auto; margin: 2px 0; }
 .kt-cell-pics + .kt-cell-text:empty { display: none; }
 .kt-table td.selectedCell { background: rgba(26, 109, 216, 0.18) !important; }

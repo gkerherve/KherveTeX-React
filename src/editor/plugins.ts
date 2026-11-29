@@ -309,7 +309,7 @@ export function justifySpacing(nodeName: string, align: string): string {
   return align === 'justify' && (nodeName === 'paragraph' || nodeName === 'list_item') ? 'word-spacing:-0.05em;' : ''
 }
 
-function buildDecorations(doc: PMNode, layout: DocLayout, anchors: readonly PageAnchor[] = []): DecorationSet {
+function buildDecorations(doc: PMNode, layout: DocLayout, anchors: readonly PageAnchor[] = [], typography: PdfTypography | null = null): DecorationSet {
   const decos: Decoration[] = []
   const byPos = new Map<number, BlockLayout>()
   for (const L of layout.blocks) byPos.set(L.pos, L)
@@ -364,7 +364,9 @@ function buildDecorations(doc: PMNode, layout: DocLayout, anchors: readonly Page
     const entries = tocEntries(doc, t.kind, t.depth, numbers)
     if (starts === null) starts = anchors.length ? anchorTargets(doc, anchors).map(a => ({ page: a.page, pos: a.pos })).sort((a, b) => a.pos - b.pos) : []
     const st = starts
-    const pages = entries.map(e => pageOf(e.pos, st))
+    // As the PDF prints them (roman in the front matter, then 1, 2...).
+    const labels = typography?.pageLabels
+    const pages = entries.map(e => { const p = pageOf(e.pos, st); return p === null ? null : labels?.[p - 1] || String(p) })
     const key = 'toc' + JSON.stringify([t, entries.map(e => [e.number, e.text, e.level]), pages])
     decos.push(Decoration.widget(pos + node.nodeSize, view => tocWidget(t.kind, entries, pages, p => {
       const d = view.state.doc
@@ -554,7 +556,7 @@ export function layoutPlugin(meta: DocMeta): Plugin<LayoutPluginState> {
     setChapterClass(hasChapters(m.documentclass || ''))
     const layout = layoutDocument(doc, m, off, anchors.length ? pdfPageStartBlocks(doc, anchors) : new Set(),
       anchors.length > 0, anchors.length ? typography : null)
-    return { meta: m, headingOffset: off, anchors, typography, layout, decos: buildDecorations(doc, layout, anchors) }
+    return { meta: m, headingOffset: off, anchors, typography, layout, decos: buildDecorations(doc, layout, anchors, typography) }
   }
   return new Plugin<LayoutPluginState>({
     key: layoutKey,
