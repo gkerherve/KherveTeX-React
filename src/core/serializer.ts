@@ -814,6 +814,9 @@ function serializeTable(node: Table, floatH = true, breakTables = false): string
       out.push(t)
       c += cs
     }
+    // A row opening with "[" ([NaCl] (M)) would be read as the optional
+    // argument of the \\ or \toprule before it: "Missing number".
+    if (out[0]?.trimStart().startsWith('[')) out[0] = '{}' + out[0]
     let rowStr = out.join(' & ') + ' \\\\'
     if (style === 'striped' && i > 0 && i % 2 === 0) rowStr = `\\rowcolor[HTML]{${STRIPE}}` + rowStr
     if (fancy && i === 0 && (fancyHead === 'banded' || fancyHead === 'header')) rowStr = `\\rowcolor[HTML]{${fancy.color}}` + rowStr

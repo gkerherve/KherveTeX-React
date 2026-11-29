@@ -973,3 +973,12 @@ describe('a heading keeps its \\label', () => {
     expect(serializeDocument(doc)).toContain('\\chapter{Introduction}\n\\label{ch:intro}')
   })
 })
+
+describe('a table row opening with [', () => {
+  it('is not read as the optional argument of the line before', () => {
+    const doc = document([table({ rows: [['[NaCl] (M)', 'Rate'], ['[0.47]', '398']], alignment: 'lc', style: 'booktabs', header: false })])
+    const tex = serializeDocument(doc)
+    expect(tex).toContain('{}[NaCl] (M) & Rate')
+    expect(tex).toContain('{}[0.47] & 398')
+  })
+})
