@@ -1308,3 +1308,23 @@ body.kt-latex-source .kt-verb-hide { display: inline; color: #8a8a8a; }
 .kt-caret { position: fixed; z-index: 30; pointer-events: none; border-radius: 0.5px; }
 .kt-caret-blink { animation: kt-caret-blink 1.06s steps(1, end) infinite; animation-delay: 0.5s; }
 @keyframes kt-caret-blink { 0%, 50% { opacity: 1; } 50.01%, 100% { opacity: 0; } }
+
+/* A table's and an equation's grip, (1) and × sit in the margins, outside
+   the block whose hover shows them: they stay a moment after the mouse
+   leaves it, and each reaches back to the block with an invisible strip,
+   so the mouse can go from the block to them without losing them. */
+.kt-eq-grip, .kt-eq-num, .kt-math-block > .kt-eq-close, .kt-tbl-grip, .kt-table-wrap > .kt-tbl-close {
+  display: block; visibility: hidden; opacity: 0; transition: visibility 0s linear .5s, opacity .15s linear .35s;
+}
+.kt-math-block:hover > .kt-eq-grip, .kt-math-block:hover > .kt-eq-num, .kt-math-block:hover > .kt-eq-close,
+.ProseMirror-selectednode.kt-math-block > .kt-eq-grip, .ProseMirror-selectednode.kt-math-block > .kt-eq-num,
+.ProseMirror-selectednode.kt-math-block > .kt-eq-close,
+.kt-table-wrap:hover > .kt-tbl-grip, .kt-table-wrap:hover > .kt-tbl-close,
+.ProseMirror-selectednode.kt-table-wrap > .kt-tbl-grip, .ProseMirror-selectednode.kt-table-wrap > .kt-tbl-close {
+  visibility: visible; opacity: 1; transition: visibility 0s, opacity .1s;
+}
+.kt-eq-grip::after, .kt-tbl-grip::after { content: ''; position: absolute; left: 100%; top: -8px; bottom: -8px; width: 14px; }
+.kt-eq-num::before, .kt-math-block > .kt-eq-close::before { content: ''; position: absolute; right: 100%; top: -8px; bottom: -8px; width: 14px; }
+body.kt-moving .kt-eq-grip, body.kt-moving .kt-eq-num, body.kt-moving .kt-eq-close,
+body.kt-moving .kt-tbl-grip, body.kt-moving .kt-tbl-close { display: none !important; }
+@media print { .kt-eq-grip, .kt-eq-num, .kt-eq-close, .kt-tbl-grip, .kt-tbl-close { display: none !important; } }
