@@ -344,7 +344,8 @@ body.kt-latex-source .kt-inline-raw-shown > .kt-raw-source {
   border-radius: 3px; white-space: nowrap; pointer-events: none; z-index: 3;
 }
 .kt-figure-missing { font-family: Consolas, 'Courier New', monospace; font-size: 13.33px; color: #999999; }
-.kt-figure-caption { font-style: normal; color: inherit; }  /* as the PDF prints it; \textit parts in italics */
+.kt-figure-caption { font-style: normal; color: inherit; }
+.kt-fig-word::after { content: var(--kt-floatno, ''); }  /* as the PDF prints it; \textit parts in italics */
 /* The label is a tag in the box's corner, not a row: a row made every
    figure 31 px taller than the PDF's, and a full page with a figure ran
    over onto a "(cont.)" sheet of its own. */

@@ -6,15 +6,15 @@
 // compile) comes in through ProjectHost, so Vitest drives it on real
 // folders exactly as test_documents_panel.py drives MainWindow.
 import * as kdocz from '../core/kdocz.ts'
-import type { CompileResult } from '../core/compiler.ts'
+import { applyNotCompileRanges, type CompileResult } from '../core/compiler.ts'
 import {
-  chapterEntry, document, fromJson, project as newProject, projectToJson, section, text,
+  chapterEntry, classSupportsChapter, document, fromJson, project as newProject, projectToJson, rawLatex, section, text, toJson,
 } from '../core/model.ts'
 import type { ChapterEntry, Document, Project } from '../core/model.ts'
 import { basename, dirname, isAbsolute, join, normalize, withSuffix } from '../core/paths.ts'
 import * as projectStore from '../core/projectStore.ts'
 import type { StoreFs } from '../core/projectStore.ts'
-import { chapterStem, serializeChapterBody, serializeProjectMaster } from '../core/serializer.ts'
+import { chapterStem, countersBefore, serializeChapterBody, serializeProjectMaster } from '../core/serializer.ts'
 import { strFromU8, strToU8 } from 'fflate'
 
 // Written at the top of each project document's .tex: the log then says
@@ -446,6 +446,21 @@ export interface ProjectHost {
   // or not compiled yet): the page view takes those pages' breaks and the
   // two follow each other there. `reveal`: the PDF scrolls to its start.
   showChapterPdf?(range: { first: number; count: number } | null, reveal: boolean): void
+  // The whole project in the editor: bring the start of this document
+  // (its file name, as its marker names it) into view.
+  revealDocument?(path: string): void
+}
+
+// The whole project in the editor (ProjectSession.wholeView): each document
+// ticked opens with a block that names its file, so the text is cut back
+// into the documents it came from. It prints nothing; the commands the
+// master puts between documents (\appendix) come with it, so the page view
+// numbers the appendices as the PDF does.
+export const DOC_MARK = '% ===== KHERVETEX DOCUMENT: '
+const DOC_MARK_RE = /^% ===== KHERVETEX DOCUMENT: (.*?) =====$/m
+export function docMarkPath(text: string): string | null {
+  const m = DOC_MARK_RE.exec(text)
+  return m ? m[1] : null
 }
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -458,6 +473,10 @@ export class ProjectSession {
   // cached docs
   chapterDocs = new Map<number, Document>()
   lastCompileResult: CompileResult | null = null
+  // The editor holds every document ticked, one after another, as the PDF
+  // prints them (the app); off, one document at a time (kept for the
+  // tests of the documents' own files).
+  wholeView = false
   // Where each document's pages are in the last compiled PDF (by chapter
   // index): [first page, 0-based; page count].
   pdfRanges = new Map<number, { first: number; count: number }>()
@@ -560,8 +579,9 @@ export class ProjectSession {
     this.host.showDock()
     this.publish()
     this.updateTitle()
-    // Open the first chapter
-    if (proj.chapters.length) await this.switchChapter(0)
+    // Open the first chapter (the whole project, in the whole view)
+    if (this.wholeView && proj.chapters.length) await this.showWhole()
+    else if (proj.chapters.length) await this.switchChapter(0)
     this.host.showMessage(`Opened project: ${proj.meta.title} (${proj.chapters.length} chapters)`, 5000)
   }
 
@@ -661,6 +681,7 @@ export class ProjectSession {
   // Save the editor's current document back to the chapter file.
   async flushCurrentChapter(): Promise<void> {
     if (this.project === null || this.projectPath === null || this.chapterIdx < 0) return
+    if (this.wholeView) { await this.flushWhole(); return }
     const doc = this.host.getDocument()
     const idx = this.chapterIdx
     this.chapterDocs.set(idx, doc)
@@ -671,6 +692,7 @@ export class ProjectSession {
   async switchChapter(idx: number): Promise<void> {
     if (this.project === null || this.projectPath === null) return
     if (idx < 0 || idx >= this.project.chapters.length) return
+    if (this.wholeView) { await this.goToDocument(idx); return }
     // Save current chapter first
     await this.flushCurrentChapter()
     const ch = this.project.chapters[idx]
@@ -704,8 +726,151 @@ export class ProjectSession {
     this.updateTitle()
   }
 
+  // ---- the whole project in the editor ----
+
+  // A document of the project (cached, else read; an empty one if its
+  // file is missing), or null when it cannot be read.
+  async loadDoc(idx: number): Promise<Document | null> {
+    const cached = this.chapterDocs.get(idx)
+    if (cached !== undefined) return cached
+    const ch = this.project!.chapters[idx]
+    const chPath = join(dirname(this.projectPath!), ch.path)
+    let doc: Document
+    if (await this.fs.exists(chPath)) {
+      try {
+        doc = await projectStore.readDoc(chPath, this.fs)
+      } catch (exc) {
+        await this.host.warning('Chapter load failed', `Could not load ${ch.path}:\n${errText(exc)}`)
+        return null
+      }
+    } else {
+      doc = document([], this.project!.meta)
+    }
+    this.chapterDocs.set(idx, doc)
+    return doc
+  }
+
+  // Every document ticked, in order, each after its marker: what the PDF
+  // prints, in one page view. A document left out is not in it.
+  async wholeDocument(): Promise<Document> {
+    const proj = this.project!
+    const children: Document['children'] = []
+    let appendix = false
+    const metas: Document['meta'][] = []
+    // The heading numbers before each document, as the master counts them
+    // (a document left out still counts): set again after one left out.
+    const all: (Document | null)[] = []
+    for (let i = 0; i < proj.chapters.length; i++) all.push(await this.loadDoc(i))
+    const klass = (proj.meta.documentclass || '').toLowerCase()
+    const hasChapter = classSupportsChapter(proj.meta.documentclass || '')
+    const counts = all.every(d => d !== null)
+      ? countersBefore(proj, all as Document[], hasChapter, ['book', 'memoir', 'scrbook', 'amsbook'].includes(klass)) : null
+    const NAMES = ['chapter', 'section', 'subsection', 'subsubsection']
+    let skipped = false
+    for (const [i, ch] of proj.chapters.entries()) {
+      const doc = all[i]
+      if (!ch.enabled || doc === null) { skipped = true; continue }
+      metas.push(doc.meta)
+      const lines: string[] = []
+      if ((ch.chapter_type ?? 'chapter') === 'appendix' && !appendix) { lines.push('\\appendix'); appendix = true }
+      if (skipped && counts) {
+        const top = hasChapter ? 0 : 1
+        for (let k = top; k < NAMES.length; k++) lines.push(`\\setcounter{${NAMES[k]}}{${counts[i][k]}}`)
+      }
+      skipped = false
+      lines.push(`${DOC_MARK}${ch.path} =====`)
+      children.push(rawLatex(lines.join('\n')), ...structuredClone(doc.children))
+    }
+    // The project's settings; its documents' design and reference library
+    // when it has none (the master takes them so too).
+    const meta = structuredClone(proj.meta)
+    if (!meta.design || !Object.keys(meta.design).length) {
+      const d = metas.map(m => m.design).find(x => x && Object.keys(x).length)
+      if (d) meta.design = structuredClone(d)
+    }
+    if (!meta.ref_library) meta.ref_library = metas.map(m => m.ref_library).find(Boolean) ?? ''
+    return document(children, meta)
+  }
+
+  // Put the whole project in the editor (opened, or a document ticked in
+  // or out, added, removed or moved).
+  async showWhole(): Promise<void> {
+    if (this.project === null || this.projectPath === null) return
+    const proj = this.project
+    if (this.chapterIdx < 0 || this.chapterIdx >= proj.chapters.length) {
+      this.chapterIdx = Math.max(0, proj.chapters.findIndex(c => c.enabled))
+    }
+    this.sidebar.setActiveIndex(this.chapterIdx)
+    this.host.setImportSourceDir(dirname(this.projectPath))
+    this.host.setDocument(await this.wholeDocument())
+    this.host.setHeadingOffset(null)
+    this.host.setFirstPageNumber(1)
+    this.showChapterPdf(false)
+    this.publish()
+    this.updateTitle()
+  }
+
+  // The editor's text cut back into its documents, each written when it
+  // changed. A document whose marker was deleted keeps its file (its text
+  // runs on in the document before it).
+  async flushWhole(): Promise<void> {
+    const proj = this.project!
+    const whole = this.host.getDocument()
+    const parts = new Map<number, Document['children']>()
+    let cur = -1
+    for (const block of whole.children) {
+      const path = block.type === 'RawLatex' ? docMarkPath(block.text) : null
+      if (path !== null) {
+        const i = proj.chapters.findIndex(c => c.path === path)
+        if (i >= 0) { cur = i; if (!parts.has(i)) parts.set(i, []); continue }
+      }
+      if (cur < 0) {
+        cur = proj.chapters.findIndex(c => c.enabled)
+        if (cur < 0) return
+        parts.set(cur, [])
+      }
+      parts.get(cur)!.push(block)
+    }
+    // The project's own settings (Design, Layout) are the editor's.
+    const { design: _d, ref_library: _r, ...rest } = whole.meta
+    void _d; void _r
+    Object.assign(proj.meta, rest)
+    if (whole.meta.design && Object.keys(whole.meta.design).length) proj.meta.design = whole.meta.design
+    const projDir = dirname(this.projectPath!)
+    for (const [i, children] of parts) {
+      const was = this.chapterDocs.get(i)
+      const doc = document(children, was?.meta ?? structuredClone(proj.meta))
+      if (was && toJson(was) === toJson(doc)) continue
+      this.chapterDocs.set(i, doc)
+      await projectStore.writeDoc(doc, join(projDir, proj.chapters[i].path), this.fs)
+    }
+  }
+
+  // A document chosen in the list: its start brought into view (shown in
+  // the page and the PDF first, if it was left out).
+  async goToDocument(idx: number): Promise<void> {
+    const ch = this.project!.chapters[idx]
+    this.chapterIdx = idx
+    this.sidebar.setActiveIndex(idx)
+    if (!ch.enabled) {
+      await this.flushWhole()
+      ch.enabled = true
+      this.sidebar.setProject(this.project!)
+      await this.showWhole()
+      if (this.host.autoCompile()) await this.host.kickCompile()
+    }
+    this.publish()
+    this.updateTitle()
+    this.host.revealDocument?.(ch.path)
+  }
+
   // The open document's pages in the project's PDF, to the editor.
   showChapterPdf(reveal: boolean): void {
+    if (this.wholeView) {
+      // The whole project is the whole PDF.
+      this.host.showChapterPdf?.(this.lastCompileResult?.ok || this.pdfRanges.size ? { first: 0, count: Number.MAX_SAFE_INTEGER } : null, false)
+      return
+    }
     const ch = this.project?.chapters[this.chapterIdx]
     const range = ch && ch.enabled ? this.pdfRanges.get(this.chapterIdx) ?? null : null
     this.host.showChapterPdf?.(range, reveal)
@@ -754,6 +919,16 @@ export class ProjectSession {
   // follows the PDF only while it is in it.
   async onChapterToggled(idx: number, enabled: boolean): Promise<void> {
     if (this.project === null) return
+    if (this.wholeView) {
+      // What the PDF shows, the page shows: in or out of both.
+      await this.flushWhole()
+      this.project.chapters[idx].enabled = enabled
+      this.pdfRanges.clear()
+      await this.showWhole()
+      if (this.projectPath !== null) await this.saveProject()
+      if (this.host.autoCompile()) await this.host.kickCompile()
+      return
+    }
     this.project.chapters[idx].enabled = enabled
     if (idx === this.chapterIdx) this.showChapterPdf(false)
     if (this.host.autoCompile()) await this.host.kickCompile()
@@ -809,7 +984,7 @@ export class ProjectSession {
     if (wasCurrent) {
       this.chapterIdx = -1
       await this.afterProjectChange()
-      await this.switchChapter(Math.min(idx, proj.chapters.length - 1))
+      if (!this.wholeView) await this.switchChapter(Math.min(idx, proj.chapters.length - 1))
       return
     }
     if (this.chapterIdx > idx) this.chapterIdx -= 1
@@ -822,7 +997,8 @@ export class ProjectSession {
     this.sidebar.setProject(this.project!)
     this.sidebar.setActiveIndex(this.chapterIdx)
     this.publish()
-    if (this.chapterIdx >= 0) this.host.setHeadingOffset(await this.headingOffsetBefore(this.chapterIdx))
+    if (this.wholeView) await this.showWhole()
+    else if (this.chapterIdx >= 0) this.host.setHeadingOffset(await this.headingOffsetBefore(this.chapterIdx))
     if (this.projectPath !== null) await this.saveProject()
     if (this.host.autoCompile()) await this.host.kickCompile()
   }
@@ -907,6 +1083,7 @@ export class ProjectSession {
       this.sidebar.setProject(proj)
       this.publish()
       await this.saveProject()
+      if (this.wholeView) await this.showWhole()
       this.host.showMessage(`Added ${added} document${added > 1 ? 's' : ''}`, 5000)
     }
   }
@@ -970,8 +1147,10 @@ export class ProjectSession {
     const chPath = await projectStore.uniquePath(projDir, safeName(label).toLowerCase(), this.fs)
     const doc = document([section(1, [text(label)])], proj.meta)
     await projectStore.writeDoc(doc, chPath, this.fs)
+    if (this.wholeView) await this.flushWhole()
     proj.chapters.push(chapterEntry({ path: basename(chPath), label, enabled: true }))
     this.sidebar.setProject(proj)
+    if (this.wholeView) await this.showWhole()
     await this.switchChapter(proj.chapters.length - 1)
   }
 
@@ -988,7 +1167,8 @@ export class ProjectSession {
       try {
         const doc = this.chapterDocs.get(i) ?? await projectStore.readDoc(chPath, this.fs)
         await this.fs.write(join(work, `${chapterStem(ch)}.tex`),
-          strToU8(pageMark(i) + await chapterBodyTex(doc, dirname(chPath), projDir, this.fs)))
+          // Its parts left out (hidden chapters too) between \iffalse and \fi, as a single document's are.
+          strToU8(pageMark(i) + applyNotCompileRanges(await chapterBodyTex(doc, dirname(chPath), projDir, this.fs))))
         docs.push(doc)
       } catch (exc) {
         failed.push(`${ch.label || ch.path}: ${errText(exc)}`)

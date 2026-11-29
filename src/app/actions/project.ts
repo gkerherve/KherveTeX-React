@@ -18,7 +18,8 @@ import {
   buildDir, compileProjectMaster, compileUi, kickCompile, setImportSourceDir, setProjectCompiler,
 } from '../compile'
 import { editorApi, type EditorApi } from '../editorApi'
-import { ProjectSession, type ProjectFs, type ProjectHost } from '../project'
+import { docMarkPath, ProjectSession, type ProjectFs, type ProjectHost } from '../project'
+import { Selection } from 'prosemirror-state'
 import { appStore, replaceDoc } from '../store'
 import { pageAnchors } from '../pageAnchors'
 import { pdfApi } from '../../preview/PdfView'
@@ -188,7 +189,27 @@ host.showChapterPdf = (range, reveal) => {
   }).catch(() => {})
 }
 
+// The whole project in the editor: a document's start, brought into view.
+host.revealDocument = path => {
+  const e = editor()
+  if (!e) return
+  const v = e.view
+  let at = -1
+  v.state.doc.forEach((node, pos) => {
+    if (at < 0 && node.type.name === 'raw_latex' && docMarkPath(node.textContent) === path) at = pos + node.nodeSize
+  })
+  if (at < 0) return
+  v.dispatch(v.state.tr.setSelection(Selection.near(v.state.doc.resolve(Math.min(at, v.state.doc.content.size)))).scrollIntoView())
+  // Its first line at the top of the window, not just somewhere in it.
+  requestAnimationFrame(() => {
+    const dom = v.nodeDOM(at)
+    if (dom instanceof HTMLElement) dom.scrollIntoView({ block: 'start' })
+  })
+}
+
 export const session = new ProjectSession(host)
+// Every document ticked in the page view at once, as the PDF shows them.
+session.wholeView = true
 
 setProjectHooks({
   isOpen: () => session.project !== null,

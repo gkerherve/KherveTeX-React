@@ -272,7 +272,9 @@ class FigureView implements NodeView {
     if (a.caption) {
       const cap = document.createElement('div')
       cap.className = 'kt-figure-row kt-figure-caption'
-      cap.innerHTML = `Figure: ${captionHtml(a.caption)}`
+      // "Figure 4.2:" as the PDF prints it: the number comes from the
+      // layout (--kt-floatno on the figure), as the figures are counted.
+      cap.innerHTML = `<span class="kt-fig-word">Figure</span>: ${captionHtml(a.caption)}`
       rows.push(cap)
     }
     if (a.label) {

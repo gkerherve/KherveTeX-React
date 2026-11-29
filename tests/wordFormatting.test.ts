@@ -49,6 +49,10 @@ describe('Word formatting', () => {
     expect(all).toContain('\\usepackage[markup=underlined,authormarkup=none]{changes}')
     expect(all).toContain('\\definechangesauthor[name={Ann Lee}, color=blue]{AnnLee}')
     expect(all).toContain('was \\deleted[id=AnnLee]{heated}\\added[id=AnnLee]{annealed}')
+    // As the page shows them: deletions red, insertions blue, whoever made them.
+    expect(all).toContain('\\setdeletedmarkup{{\\color{ktdeleted}\\sout{#1}}}')
+    expect(all).toContain('\\setaddedmarkup{{\\color{ktinserted}\\uline{#1}}}')
+    expect(all).toContain('\\definecolor{ktdeleted}{HTML}{C62828}')
     expect(tracked('original')).toContain('was heated\n')
     expect(tracked('simple')).toContain('was annealed\n')
   })

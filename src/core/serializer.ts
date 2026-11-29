@@ -203,6 +203,13 @@ const CHANGE_COLORS = ['blue', 'red!80!black', 'green!50!black', 'orange', 'viol
 function changesPreamble(authors: string[], mode: string): string {
   if (!authors.length || mode === 'original') return ''
   const lines = [mode === 'simple' || mode === 'none' ? '\\usepackage[final]{changes}' : '\\usepackage[markup=underlined,authormarkup=none]{changes}']
+  // As the page shows them: an insertion underlined in blue, a deletion
+  // struck through in red, whoever made it (the author's colour, which
+  // the package gives both, made the first author's deletions blue).
+  if (mode !== 'simple' && mode !== 'none') {
+    lines.push('\\definecolor{ktinserted}{HTML}{1A5FD0}', '\\definecolor{ktdeleted}{HTML}{C62828}',
+      '\\setaddedmarkup{{\\color{ktinserted}\\uline{#1}}}', '\\setdeletedmarkup{{\\color{ktdeleted}\\sout{#1}}}')
+  }
   const seen = new Set<string>()
   authors.forEach((a, k) => {
     const id = changeAuthorId(a)
@@ -2040,7 +2047,7 @@ function classAuthors(cls: string, children: Block[]): string {
 // of the project, every document counted, ticked or not: an unticked
 // document keeps its place in the numbering, as the Documents panel and
 // the page view show it.
-function countersBefore(proj: Project, chapterDocs: Document[], hasChapter: boolean,
+export function countersBefore(proj: Project, chapterDocs: Document[], hasChapter: boolean,
   hasMatter: boolean): number[][] {
   let counters = [0, 0, 0, 0, 0, 0]
   const out: number[][] = []

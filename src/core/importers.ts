@@ -781,6 +781,10 @@ function scanBracketArgMacro(body: string, start: number): [number, number] | nu
   return best
 }
 
+// Commands that print a list of their own (contents, figures, tables,
+// index), one to a line and nothing else.
+const WHOLE_LIST_PARA = /^(?:\\(?:tableofcontents|listoffigures|listoftables|listofalgorithms|printindex|printglossary|printglossaries)(?![A-Za-z])\s*(?:\n\s*|$))+$/
+
 // A paragraph that is one frame: [\medskip][\noindent]\fbox{\parbox[pos]{width}{BODY}}
 // and nothing else. Anything else in the paragraph leaves it as it was.
 const BOX_HEAD = /^(?:\\(?:noindent|medskip|smallskip|bigskip|par)(?![a-zA-Z])\s*)*\\fbox\s*\{\s*\\parbox\s*(?:\[[^\]]*\]\s*)?\{[^{}]*\}\s*(?=\{)/
@@ -844,6 +848,14 @@ function parseBlocks(body: string): Block[] {
         if (/^\\null(?![A-Za-z])\s*$/.test(para)) { blocks.push(M.paragraph([])); continue }
         const framed = parseBoxParagraph(para)
         if (framed) { blocks.push(framed); continue }
+        // \tableofcontents, \listoffigures... on lines of their own: a
+        // block of LaTeX (the page draws the contents from it), not words
+        // of a paragraph.
+        if (WHOLE_LIST_PARA.test(para.trim())) {
+          // One block each: the page draws each list from its own block.
+          for (const line of para.trim().split('\n')) if (line.trim()) blocks.push(M.rawLatex(line.trim()))
+          continue
+        }
         const children = parseInlines(para)
         if (children.length) blocks.push(M.paragraph(children))
       }

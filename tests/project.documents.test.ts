@@ -10,6 +10,7 @@ import { docMeta, document, paragraph, section, text, toJson, chapterEntry, proj
 import type { Project } from '../src/core/model.ts'
 import { readDoc } from '../src/core/projectStore.ts'
 import { serializeProjectMaster } from '../src/core/serializer.ts'
+import { docMarkPath } from '../src/app/project.ts'
 import { FakeWindow, projectFs } from './projectHarness.ts'
 
 let tmp: string
@@ -285,6 +286,38 @@ describe('test_documents_panel', () => {
     expect(await window.session.pageCountsFromLog({ pdfPath: pdf, log: '' })).toBe(true)
     expect(proj.chapters.map(c => c.last_known_pages)).toEqual([5, 3, 2])
     expect(proj.chapters.map(c => c.start_page)).toEqual([1, 6, 9])
+  })
+
+  // The whole project in the page view: every document ticked, one after
+  // another as the PDF prints them; edits go back to each file, a
+  // document left out is not shown, and keeps its numbers' place.
+  it('test_the_whole_project_is_in_the_page_view', async () => {
+    await threeDocs()
+    await window.session.saveProject()
+    window.session.wholeView = true
+    await window.session.openProjectFromPath(window.session.projectPath!)
+    const proj = window.session.project!
+    const marks = () => window.doc.children.filter(b => b.type === 'RawLatex' && docMarkPath(b.text) !== null)
+      .map(b => docMarkPath((b as { text: string }).text))
+    expect(marks()).toEqual(proj.chapters.map(c => c.path))
+    expect(JSON.stringify(window.doc)).toContain('Methods')
+    expect(JSON.stringify(window.doc)).toContain('Results')
+    // Typed into the second document: only its file holds it.
+    const at = window.doc.children.findIndex(b => b.type === 'RawLatex' && docMarkPath(b.text) === proj.chapters[1].path)
+    window.doc.children.splice(at + 1, 0, paragraph([text('typed in Methods')]))
+    await window.session.saveProject()
+    const methods = await readDoc(join(tmp, proj.chapters[1].path), projectFs)
+    expect(JSON.stringify(methods)).toContain('typed in Methods')
+    expect(JSON.stringify(methods)).not.toContain('KHERVETEX DOCUMENT')
+    expect(JSON.stringify(await readDoc(join(tmp, proj.chapters[2].path), projectFs))).not.toContain('typed in Methods')
+    // Methods left out: gone from the page; Results keeps section 3 (an article).
+    await window.session.onChapterToggled(1, false)
+    expect(marks()).toEqual([proj.chapters[0].path, proj.chapters[2].path])
+    expect(JSON.stringify(window.doc)).not.toContain('typed in Methods')
+    const mark = window.doc.children.find(b => b.type === 'RawLatex' && docMarkPath(b.text) === proj.chapters[2].path) as { text: string }
+    expect(mark.text).toContain('\\setcounter{section}{2}')
+    await window.session.onChapterToggled(1, true)
+    expect(marks()).toEqual(proj.chapters.map(c => c.path))
   })
 
   // The open document's page view follows its own pages of the project's

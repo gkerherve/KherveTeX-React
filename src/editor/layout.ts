@@ -18,6 +18,7 @@ import { baselineskipPt, pdfFont, type ScreenFont } from './latexFonts.ts'
 // Where Qt puts the baseline within a fixed-height line, from the line's
 // top (Latin Modern's ascent over its line height).
 import { tocBlock } from './toc.ts'
+import { rawFloats } from '../core/references.ts'
 import { parseWidget } from '../core/widgets.ts'
 // 1 -> A, 26 -> Z, 27 -> AA (LaTeX's \\Alph stops at Z).
 function letterOf(n: number): string {
@@ -163,6 +164,9 @@ export interface BlockLayout {
   numberGap: number
   numberStyle: 'heading' | 'theorem' | 'proof' | 'callout' | null
   equationNumber: string
+  // A captioned figure's or table's number as its caption prints it
+  // ("4.2" in a class with chapters, "3" in an article).
+  floatNumber?: string
   above: PaintedLabel[]
   runIn: PaintedLabel | null
   breakBefore: boolean
@@ -553,10 +557,15 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
   // project's second document was "Chapter 1" again, its sections 1.1.
   const counters = classChapters ? [offset[0] + (offset[1] ?? 0), ...offset.slice(2), 0] : [...offset]
   let eq = 0, thm = 0
+  // Captioned figures and tables, numbered as \caption does (by chapter
+  // where there are chapters).
+  let figs = 0, tabs = 0
+  const floatPrefix = () => hasChapters ? `${appendix ? letterOf(counters[0]) : counters[0]}.` : ''
   // After \appendix: the top level restarts and is lettered (A, B, C),
   // a chapter called "Appendix A" (the contents list does the same, toc.ts).
   let appendix = false
   const APPENDIX_RE = /^\s*\\appendix\b/
+  const COUNTER_NAMES = ['chapter', 'section', 'subsection', 'subsubsection', 'paragraph', 'subparagraph']
   let prevState: number | null = null
   let prevLead = body.leading
   const out: BlockLayout[] = []
@@ -593,6 +602,8 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
     if (i > 0) onSheet = (out[i - 1].breakBefore ? false : onSheet) || !isBreakAt(i - 1)
     out.push(L)
     if (b.isTable) {
+      if (b.node.attrs.caption && b.node.type.name === 'figure') L.floatNumber = floatPrefix() + (++figs)
+      else if (b.node.attrs.caption && b.node.type.name === 'table') L.floatNumber = floatPrefix() + (++tabs)
       // A figure or table float set in the text: \\intextsep above and below.
       L.top = intextPx
       // The text after it is a new paragraph: its \parskip too.
@@ -659,10 +670,22 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
     if (geometry.cols <= 1 && isBreakAt(i - 1) && onSheet) startsSheet = true
     const textBreak = geometry.cols <= 1 && isBreakAt(i - 1) && onSheet
     if (state === S.RAW && PAGE_BREAK_RE.test(text)) { L.top = 0; L.bottom = 0 }
+    // Figures and tables written by hand count in the numbers of the others.
+    if (state === S.RAW && /\\begin\{(?:figure|table)/.test(text)) {
+      for (const f of rawFloats(text)) { if (f.kind === 'figure') figs++; else if (f.kind === 'table') tabs++ }
+    }
     if (state === S.RAW && APPENDIX_RE.test(text)) {
       appendix = true
       const top = hasChapters ? 0 : 1
       for (let k = top; k < counters.length; k++) counters[k] = 0
+    }
+    // \setcounter / \addtocounter on a heading counter (a project's
+    // document left out of the PDF: the next keeps its number).
+    if (state === S.RAW && /\\(?:set|addto)counter/.test(text)) {
+      for (const m of text.matchAll(/^\s*\\(set|addto)counter\s*\{(chapter|section|subsection|subsubsection|paragraph|subparagraph)\}\s*\{\s*(-?\d+)\s*\}/gm)) {
+        const k = COUNTER_NAMES.indexOf(m[2])
+        counters[k] = m[1] === 'set' ? Number(m[3]) : counters[k] + Number(m[3])
+      }
     }
     // A LaTeX block right under the title (a table of contents, an exam's
     // cover) keeps the room for the date the title prints over it.
@@ -681,7 +704,7 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
       startsSheet = true
     }
     if (level !== null) {
-      if (level === 0) eq = 0
+      if (level === 0) { eq = 0; figs = 0; tabs = 0 }
       counters[level] += 1
       for (let k = level + 1; k < counters.length; k++) counters[k] = 0
       const start = hasChapters ? 0 : 1

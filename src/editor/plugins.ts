@@ -411,9 +411,11 @@ function buildDecorations(doc: PMNode, layout: DocLayout, anchors: readonly Page
       const attrs: Record<string, string> = { style: gapCss(pos, L.gap) }
       if (L.breakBefore) attrs['data-break'] = L.pdfBreak ? 'pdf' : '1'
       if (L.breakBefore && L.oddPage) attrs['data-odd'] = '1'
+      // Its number as \\caption prints it (layout.ts counts them by chapter).
+      if (node.type.name === 'figure' && L.floatNumber) attrs.style += `--kt-floatno:" ${L.floatNumber}";`
       if (node.type.name === 'table') {
         tables += 1
-        if (node.attrs.caption) attrs['data-caption'] = `Table ${tables}: ${captionText(node.attrs.caption)}`
+        if (node.attrs.caption) attrs['data-caption'] = `Table ${L.floatNumber ?? tables}: ${captionText(node.attrs.caption)}`
         for (const c of tableCellStyles(node)) {
           const cell = node.nodeAt(c.offset - 1)
           if (cell) decos.push(Decoration.node(pos + c.offset, pos + c.offset + cell.nodeSize, { style: c.style }))
