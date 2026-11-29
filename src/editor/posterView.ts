@@ -129,16 +129,7 @@ export function posterLook(look: Look, meta: DocMeta, doc: PMNode | null): Look 
     g.left = g.right = TP.margin
     g.top = TP.titleTop
     g.bottom = TP.margin
-    const start = isFreePoster(doc) ? -1 : raws.findIndex(t => /\\begin\{columns\}/.test(t))
-    if (start >= 0) {
-      let n = 0
-      for (const t of raws.slice(start)) {
-        n += (t.match(/\\column\b/g) ?? []).length
-        if (/\\end\{columns\}/.test(t)) break
-      }
-      g.cols = Math.max(1, n)
-      g.colsep = TP.colsep
-    }
+    // Its columns are laid out by the page itself (the plugin below).
     for (const k of ['title', 'author'] as const) {
       const spec = (out as unknown as Record<string, { wide?: boolean } | undefined>)[k]
       if (spec) spec.wide = true
@@ -270,7 +261,10 @@ function tabularHtml(text: string): string | null {
 
 // The title line of the block the element `el` stands in.
 function headAt(view: EditorView, el: HTMLElement): number {
-  const $p = view.state.doc.resolve(view.posAtDOM(el, 0))
+  if (!el.isConnected) return -1
+  const at = view.posAtDOM(el, 0)
+  if (at < 0) return -1
+  const $p = view.state.doc.resolve(at)
   return $p.depth >= 1 ? $p.before(1) : -1
 }
 
@@ -314,14 +308,171 @@ function rewriteHead(view: EditorView, at: number, h: PosterHead): void {
   if (text !== node.textContent) view.dispatch(view.state.tr.replaceWith(at + 1, at + node.nodeSize - 1, view.state.schema.text(text)))
 }
 
-function blockBar(view: EditorView, head: PosterHead, sheet: { wCm: number; hCm: number }): HTMLElement {
+// The sheet in cm, and where the text's flow starts on it (px).
+export interface Sheet { wCm: number; hCm: number; leftPx: number; topPx: number }
+
+// Every placed block: its title line's position, its \kTblock settings
+// and how tall it is (cm, as last measured).
+export interface FreeBlock { at: number; head: PosterHead; hCm: number }
+export function freeBlocks(state: EditorState): FreeBlock[] {
+  const ms = freeMeasures(state)
+  const out: FreeBlock[] = []
+  let i = -1
+  state.doc.forEach((n, p) => {
+    if (n.type.name !== 'raw_latex') return
+    const h = parsePosterHead(n.textContent)
+    if (h) i += 1
+    if (h?.free) out.push({ at: p, head: h, hCm: (ms[i]?.height ?? 0) / PX_PER_CM })
+  })
+  return out
+}
+
+// A placed block dragged by its title bar: it follows the mouse in half-
+// centimetre steps, and snaps to the edges of the other blocks, the
+// sheet's margins and its centre line when near them (a blue guide shows
+// which); its place in cm shows beside it. Esc puts it back. A press that
+// does not move is a click (onClick).
+const SNAP_PX = 9
+
+// The outline that follows the mouse while a block is dragged or
+// widened: the page's own boxes are left alone (the editor would draw
+// them again) and the block jumps to its place when let go.
+function ghostOf(doms: HTMLElement[], title: string, color: string): { el: HTMLElement; rect: DOMRect } {
+  let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity
+  for (const d of doms) {
+    const q = d.getBoundingClientRect()
+    if (!q.width && !q.height) continue
+    l = Math.min(l, q.left); t = Math.min(t, q.top); r = Math.max(r, q.right); b = Math.max(b, q.bottom)
+  }
+  const rect = new DOMRect(l, t, Math.max(0, r - l), Math.max(0, b - t))
+  const el = document.createElement('div')
+  el.className = 'kt-tp-ghost'
+  el.style.cssText = `left:${rect.left}px;top:${rect.top}px;width:${rect.width}px;height:${rect.height}px;--kt-ghost:${color};`
+  const label = document.createElement('div')
+  label.className = 'kt-tp-ghost-title'
+  label.textContent = title.replace(/\\[a-zA-Z]+\*?|[{}$]/g, '').trim() || 'Untitled block'
+  el.appendChild(label)
+  el.hidden = true
+  document.body.appendChild(el)
+  return { el, rect }
+}
+const blockColor = (el: HTMLElement, head: PosterHead) => head.color ? '#' + head.color : getComputedStyle(el).getPropertyValue('--kt-tp-two').trim() || '#6d93cf'
+
+function dragFree(view: EditorView, el: HTMLElement, head: PosterHead, sheet: Sheet, e: MouseEvent, onClick: () => void): void {
+  const at = headAt(view, el)
+  if (at < 0) return
+  const doms = blockDoms(view, at)
+  const flow = view.dom as HTMLElement
+  const zoom = flow.getBoundingClientRect().width / (flow.offsetWidth || 1) || 1
+  const ghost = ghostOf(doms, head.title, blockColor(el, head))
+  const all = freeBlocks(view.state)
+  const me = all.find(b => b.at === at)
+  const others = all.filter(b => b.at !== at)
+  const ownH = me?.hCm ?? 0
+  const tol = SNAP_PX / zoom / PX_PER_CM
+  const margin = sheet.leftPx / PX_PER_CM
+  // Lines a block's edges are drawn to: x for its left or right edge (or
+  // its centre), y for its top or foot.
+  const xs: number[] = [margin, sheet.wCm - margin]
+  const ys: number[] = []
+  for (const o of others) {
+    xs.push(o.head.x, o.head.x + o.head.w)
+    ys.push(o.head.y, o.head.y + o.hCm, o.head.y + o.hCm + 1)
+  }
+  const snapAxis = (v: number, size: number, lines: number[], centre: number | null) => {
+    let best = Math.round(v / SNAP_CM) * SNAP_CM
+    let line: number | null = null
+    let d = tol
+    for (const l of lines) {
+      if (Math.abs(v - l) < d) { d = Math.abs(v - l); best = l; line = l }
+      if (Math.abs(v + size - l) < d) { d = Math.abs(v + size - l); best = l - size; line = l }
+    }
+    if (centre !== null && Math.abs(v + size / 2 - centre) < d) { best = centre - size / 2; line = centre }
+    return { v: best, line }
+  }
+  const guideX = document.createElement('div')
+  const guideY = document.createElement('div')
+  const tip = document.createElement('div')
+  guideX.className = 'kt-tp-guide kt-tp-guide-x'
+  guideY.className = 'kt-tp-guide kt-tp-guide-y'
+  tip.className = 'kt-tp-readout'
+  guideX.hidden = guideY.hidden = tip.hidden = true
+  document.body.append(guideX, guideY, tip)
+  // Sheet cm to the screen.
+  const fr0 = flow.getBoundingClientRect()
+  const sx = (cm: number) => fr0.left + (cm * PX_PER_CM - sheet.leftPx) * zoom
+  const sy = (cm: number) => fr0.top + (cm * PX_PER_CM - sheet.topPx) * zoom
+  const x0 = e.clientX, y0 = e.clientY
+  let nx = head.x, ny = head.y, moved = false
+  document.body.classList.add('kt-moving')
+  const move = (ev: MouseEvent) => {
+    const dx = (ev.clientX - x0) / zoom, dy = (ev.clientY - y0) / zoom
+    if (!moved && Math.abs(dx) + Math.abs(dy) < 4) return
+    moved = true
+    // An axis the mouse has hardly moved along stays as it was.
+    const still = (d: number) => Math.abs(d / PX_PER_CM) < tol
+    const ax = still(dx) ? { v: head.x, line: null } : snapAxis(head.x + dx / PX_PER_CM, head.w, xs, sheet.wCm / 2)
+    const ay = still(dy) ? { v: head.y, line: null } : snapAxis(head.y + dy / PX_PER_CM, ownH, ys, null)
+    nx = Math.max(0, Math.min(sheet.wCm - head.w, ax.v))
+    ny = Math.max(0, Math.min(Math.max(0, sheet.hCm - Math.max(ownH, 2)), ay.v))
+    ghost.el.hidden = false
+    ghost.el.style.left = `${ghost.rect.left + (nx - head.x) * PX_PER_CM * zoom}px`
+    ghost.el.style.top = `${ghost.rect.top + (ny - head.y) * PX_PER_CM * zoom}px`
+    guideX.hidden = ax.line === null || nx !== ax.v
+    if (!guideX.hidden) { guideX.style.left = `${sx(ax.line!)}px`; guideX.style.top = `${sy(0)}px`; guideX.style.height = `${sheet.hCm * PX_PER_CM * zoom}px` }
+    guideY.hidden = ay.line === null || ny !== ay.v
+    if (!guideY.hidden) { guideY.style.top = `${sy(ay.line!)}px`; guideY.style.left = `${sx(0)}px`; guideY.style.width = `${sheet.wCm * PX_PER_CM * zoom}px` }
+    tip.hidden = false
+    tip.textContent = `x ${fmtCm(nx)} cm · y ${fmtCm(ny)} cm`
+    tip.style.left = `${ev.clientX + 14}px`
+    tip.style.top = `${ev.clientY + 16}px`
+  }
+  const finish = (keep: boolean) => {
+    window.removeEventListener('mousemove', move, true)
+    window.removeEventListener('mouseup', up, true)
+    window.removeEventListener('keydown', key, true)
+    document.body.classList.remove('kt-moving')
+    guideX.remove(); guideY.remove(); tip.remove(); ghost.el.remove()
+    if (!moved) { if (keep) onClick(); return }
+    // The block's title line is where it was: nothing changed the text
+    // while dragging.
+    const node = view.state.doc.nodeAt(at)
+    if (keep && node && parsePosterHead(node.textContent) && (nx !== head.x || ny !== head.y)) {
+      rewriteHead(view, at, { ...head, x: nx, y: ny })
+      view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, at)))
+    }
+    view.focus()
+  }
+  const up = () => finish(true)
+  const key = (ev: KeyboardEvent) => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); finish(false) } }
+  window.addEventListener('mousemove', move, true)
+  window.addEventListener('mouseup', up, true)
+  window.addEventListener('keydown', key, true)
+}
+const fmtCm = (v: number) => (Math.round(v * 10) / 10).toString()
+
+// A press that turns into a drag past a few pixels (onDrag), or a click.
+function pressOrDrag(e: MouseEvent, onDrag: () => void, onClick: () => void): void {
+  const x0 = e.clientX, y0 = e.clientY
+  const move = (ev: MouseEvent) => {
+    if (Math.abs(ev.clientX - x0) + Math.abs(ev.clientY - y0) < 5) return
+    done()
+    onDrag()
+  }
+  const up = () => { done(); onClick() }
+  const done = () => { window.removeEventListener('mousemove', move, true); window.removeEventListener('mouseup', up, true) }
+  window.addEventListener('mousemove', move, true)
+  window.addEventListener('mouseup', up, true)
+}
+
+function blockBar(view: EditorView, head: PosterHead, sheet: Sheet): HTMLElement {
   const title = head.title
   const el = document.createElement('div')
   el.className = 'kt-tp-head-title' + (head.free ? ' kt-tp-free' : '')
   el.contentEditable = 'false'
   el.title = head.free
     ? 'Poster block: drag the bar to move it, the right-hand handle to widen it; click the title to rename it, the swatch for its colour, × removes it'
-    : 'Poster block: click the title to rename it, drag ⋮⋮ to move it, × removes it'
+    : 'Poster block: drag the bar to move it to another place in the columns; click the title to rename it, × removes it'
   const text = document.createElement('span')
   text.className = 'kt-tp-head-text'
   text.innerHTML = title.trim() ? latexToHtml(title, '#fff') : '<i>Untitled block</i>'
@@ -385,17 +536,28 @@ function blockBar(view: EditorView, head: PosterHead, sheet: { wCm: number; hCm:
       const doms = blockDoms(view, at)
       const flow = view.dom as HTMLElement
       const zoom = flow.getBoundingClientRect().width / (flow.offsetWidth || 1) || 1
+      const ghost = ghostOf(doms, head.title, blockColor(el, head))
+      const tip = document.createElement('div')
+      tip.className = 'kt-tp-readout'
+      tip.hidden = true
+      document.body.appendChild(tip)
       const x0 = e.clientX
       let w = head.w
       const move = (ev: MouseEvent) => {
-        w = Math.max(6, Math.min(sheet.wCm - head.x, head.w + (ev.clientX - x0) / zoom / PX_PER_CM))
-        for (const d of doms) d.style.width = `${w * PX_PER_CM}px`
+        w = Math.round(Math.max(6, Math.min(sheet.wCm - head.x, head.w + (ev.clientX - x0) / zoom / PX_PER_CM)) / SNAP_CM) * SNAP_CM
+        ghost.el.hidden = false
+        ghost.el.style.width = `${ghost.rect.width + (w - head.w) * PX_PER_CM * zoom}px`
+        tip.hidden = false
+        tip.textContent = `width ${fmtCm(w)} cm`
+        tip.style.left = `${ev.clientX + 14}px`
+        tip.style.top = `${ev.clientY + 16}px`
       }
       const up = () => {
         window.removeEventListener('mousemove', move, true)
         window.removeEventListener('mouseup', up, true)
-        for (const d of doms) d.style.width = ''
-        rewriteHead(view, at, { ...head, w: Math.round(w / SNAP_CM) * SNAP_CM })
+        ghost.el.remove(); tip.remove()
+        if (w !== head.w) rewriteHead(view, at, { ...head, w })
+        view.focus()
       }
       window.addEventListener('mousemove', move, true)
       window.addEventListener('mouseup', up, true)
@@ -410,33 +572,10 @@ function blockBar(view: EditorView, head: PosterHead, sheet: { wCm: number; hCm:
     const at = headAt(view, el)
     if (at < 0) return
     const select = () => { view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, at))); view.focus() }
-    if (!head.free) { select(); return }
-    // Placed freely: the bar drags the block anywhere on the sheet (half-cm steps).
-    const doms = blockDoms(view, at)
-    const flow = view.dom as HTMLElement
-    const zoom = flow.getBoundingClientRect().width / (flow.offsetWidth || 1) || 1
-    const sx = e.clientX, sy = e.clientY
-    let dx = 0, dy = 0, moved = false
-    document.body.classList.add('kt-moving')
-    const move = (ev: MouseEvent) => {
-      dx = (ev.clientX - sx) / zoom
-      dy = (ev.clientY - sy) / zoom
-      if (Math.abs(dx) + Math.abs(dy) > 3) moved = true
-      for (const d of doms) d.style.translate = `${dx}px ${dy}px`
-    }
-    const up = () => {
-      window.removeEventListener('mousemove', move, true)
-      window.removeEventListener('mouseup', up, true)
-      document.body.classList.remove('kt-moving')
-      for (const d of doms) d.style.translate = ''
-      if (!moved) { select(); return }
-      const snap = (v: number) => Math.round(v / SNAP_CM) * SNAP_CM
-      const nx = Math.max(0, Math.min(sheet.wCm - head.w, snap(head.x + dx / PX_PER_CM)))
-      const ny = Math.max(0, Math.min(sheet.hCm - 2, snap(head.y + dy / PX_PER_CM)))
-      rewriteHead(view, at, { ...head, x: nx, y: ny })
-    }
-    window.addEventListener('mousemove', move, true)
-    window.addEventListener('mouseup', up, true)
+    // In columns: dragged between the blocks (a line shows where it lands).
+    if (!head.free) { pressOrDrag(e, () => startMove(view, at), select); return }
+    // Placed freely: the bar drags the block anywhere on the sheet.
+    dragFree(view, el, head, sheet, e, select)
   })
   x.addEventListener('mousedown', e => {
     stop(e)
@@ -449,8 +588,7 @@ function blockBar(view: EditorView, head: PosterHead, sheet: { wCm: number; hCm:
     view.dispatch(tr.scrollIntoView())
     view.focus()
   })
-  text.addEventListener('mousedown', e => {
-    stop(e)
+  const rename = () => {
     const input = document.createElement('input')
     input.className = 'kt-tp-head-input'
     input.value = title
@@ -475,6 +613,11 @@ function blockBar(view: EditorView, head: PosterHead, sheet: { wCm: number; hCm:
     text.replaceWith(input)
     input.focus()
     input.select()
+  }
+  text.addEventListener('mousedown', e => {
+    stop(e)
+    if (head.free) dragFree(view, el, head, sheet, e, rename)
+    else pressOrDrag(e, () => { const at = headAt(view, el); if (at >= 0) startMove(view, at) }, rename)
   })
   return el
 }
@@ -512,21 +655,68 @@ export function posterPlugin(): Plugin[] {
     const vars = `--kt-tp-two:${colors.two};--kt-tp-border:${TP.border}pt;--kt-tp-pad:${TP.pad}pt;`
       + `--kt-tp-gap:${TP.gap}pt;--kt-tp-head:${TP.head}pt;--kt-tp-head-size:${TP.headSize}pt;--kt-tp-margin:${TP.margin}pt;`
     const g = ls.layout.geometry
-    const sheet = { wCm: g.widthPx / PX_PER_CM, hCm: g.heightPx / PX_PER_CM }
+    const sheet: Sheet = { wCm: g.widthPx / PX_PER_CM, hCm: g.heightPx / PX_PER_CM, leftPx: g.leftPx, topPx: g.topPx }
     const measures = measureKey.getState(state) ?? []
-    let freeIndex = -1
-    // The style that puts every node of the current free block at its place.
+    // Every block's place, as the PDF has it: a block placed freely at its
+    // x, y and width; a block in tikzposter's columns at its column's left
+    // and width (\column{share} of the text width), under the one before
+    // in its column; a block outside the columns across the page. Each is
+    // drawn moved there from where it stands in the text's flow (its
+    // measure): the page never uses CSS columns for a poster, whose boxes
+    // WebKit (the desktop app's engine) places wrongly when asked.
+    const placeOf = new Map<number, { style: string; height: number }>()
+    if (cls === 'tikzposter') {
+      const PT = 96 / 72
+      const textW = g.widthPx - 2 * g.leftPx, colsep = TP.colsep * PT, gap = TP.gap * PT
+      let x = 0, w = textW, inCols = false, col = -1
+      let cursor: number | null = null
+      const colY = new Map<number, number>()
+      let k = -1
+      state.doc.forEach((n, p) => {
+        if (n.type.name !== 'raw_latex') return
+        const t = n.textContent
+        const base = () => cursor ?? measures[0]?.top ?? 0
+        if (/\\begin\{columns\}/.test(t)) { inCols = true; x = 0; w = 0; cursor = base() }
+        for (const c of t.matchAll(/\\column\s*\{([\d.]+)\}/g)) {
+          if (w) x += w + colsep
+          const f = parseFloat(c[1]) || 0.5
+          w = f * textW + f * colsep - colsep
+          col += 1
+          colY.set(col, base())
+        }
+        if (/\\end\{columns\}/.test(t)) {
+          inCols = false
+          x = 0
+          w = textW
+          if (colY.size) cursor = Math.max(...colY.values())
+          colY.clear()
+        }
+        const head = parsePosterHead(t)
+        if (!head) return
+        k += 1
+        const m = measures[k]
+        if (!m) return
+        if (head.free) {
+          const dx = head.x * PX_PER_CM - g.leftPx - m.left
+          const dy = head.y * PX_PER_CM - g.topPx - m.top
+          placeOf.set(p, { height: m.height, style: `width:${head.w * PX_PER_CM}px;transform:translate(${dx}px,${dy}px);` + (head.color ? `--kt-tp-two:#${head.color};` : '') })
+          return
+        }
+        const top = inCols ? colY.get(col) ?? base() : base()
+        placeOf.set(p, { height: m.height, style: `width:${Math.max(40, w)}px;transform:translate(${x - m.left}px,${top - m.top}px);` })
+        if (inCols) colY.set(col, top + m.height + gap)
+        else cursor = top + m.height + gap
+      })
+    }
+    // The style that puts every node of the current block at its place.
     let place = ''
+    let placeH = 0
     let inBlock = false
-    let columnsDone = false
-    let breakNext = false
-    let seenColumn = false
+    let front = false
     let titleDone = false
     state.doc.forEach((node, pos) => {
       const name = node.type.name
       const text = name === 'raw_latex' ? node.textContent : ''
-      const span = columnsDone ? 'column-span:all;' : ''
-      const brk = breakNext ? 'break-before:column;' : ''
       if (cls === 'tikzposter') {
         if (name === 'title' || name === 'author') {
           decos.push(Decoration.node(pos, pos + node.nodeSize, { class: `kt-tp-titlebox kt-tp-${name}`, style: vars }))
@@ -544,31 +734,20 @@ export function posterPlugin(): Plugin[] {
           return
         }
         if (name === 'raw_latex') {
-          if (/\\end\{columns\}/.test(text)) columnsDone = true
-          if (/\\column\b/.test(text)) {
-            if (seenColumn) breakNext = true
-            seenColumn = true
-          }
           if (MARK_RE.test(text)) { hideRaw(pos, node); return }
           const head = parsePosterHead(text)
           if (head) {
             inBlock = true
-            place = ''
-            if (head.free) {
-              // Drawn at x, y on the sheet, its width; moved there from
-              // where it stands in the flow (its measure), in its colour.
-              freeIndex += 1
-              const m = measures[freeIndex]
-              const dx = head.x * PX_PER_CM - g.leftPx - (m?.left ?? 0)
-              const dy = head.y * PX_PER_CM - g.topPx - (m?.top ?? 0)
-              place = `width:${head.w * PX_PER_CM}px;transform:translate(${dx}px,${dy}px);`
-                + (head.color ? `--kt-tp-two:#${head.color};` : '')
-            }
-            const style = vars + (head.free ? '' : brk + span) + place
-            breakNext = false
+            const pl = placeOf.get(pos)
+            place = pl?.style ?? ''
+            placeH = pl?.height ?? 0
+            // The block holding the caret (or selected) is drawn over the others.
+            const r = atomicRange(state.doc, pos)
+            front = !!r && state.selection.from >= pos && state.selection.from < r.to
+            const style = vars + place
             // An object, as a box is: its title edited on the bar, × to
             // remove it; never its LaTeX.
-            decos.push(Decoration.node(pos, pos + node.nodeSize, { class: 'kt-tp-head' + (head.free ? ' kt-tp-placed' : ''), style }))
+            decos.push(Decoration.node(pos, pos + node.nodeSize, { class: 'kt-tp-head' + (place ? ' kt-tp-placed' : '') + (place && front ? ' kt-tp-front' : ''), style }))
             decos.push(Decoration.widget(pos + 1, v => blockBar(v, head, sheet),
               { key: `tp-head:${text}:${sheet.wCm.toFixed(1)}`, side: -1, ignoreSelection: true, stopEvent: () => true }))
             return
@@ -577,9 +756,8 @@ export function posterPlugin(): Plugin[] {
             inBlock = false
             // A placed block takes no room in the flow: the next one starts
             // where it did.
-            const m = place ? measures[freeIndex] : undefined
-            const out = place ? place + (m ? `margin-bottom:calc(${-m.height}px - var(--kt-tp-gap));` : '') : span
-            decos.push(Decoration.node(pos, pos + node.nodeSize, { class: 'kt-tp-foot' + (place ? ' kt-tp-placed' : ''), style: vars + out }))
+            const out = place ? place + `margin-bottom:calc(${-placeH}px - var(--kt-tp-gap));` : ''
+            decos.push(Decoration.node(pos, pos + node.nodeSize, { class: 'kt-tp-foot' + (place ? ' kt-tp-placed' : '') + (place && front ? ' kt-tp-front' : ''), style: vars + out }))
             place = ''
             return
           }
@@ -587,11 +765,8 @@ export function posterPlugin(): Plugin[] {
         if (inBlock) {
           const L = ls.layout.blocks.find(b => b.pos === pos)
           decos.push(Decoration.node(pos, pos + node.nodeSize, {
-            class: 'kt-tp-body' + (place ? ' kt-tp-placed' : ''), style: vars + (place || span) + `margin-top:0;padding-top:${L?.gap ?? 0}px;`,
+            class: 'kt-tp-body' + (place ? ' kt-tp-placed' : '') + (place && front ? ' kt-tp-front' : ''), style: vars + place + `margin-top:0;padding-top:${L?.gap ?? 0}px;`,
           }))
-        } else if (span || brk) {
-          decos.push(Decoration.node(pos, pos + node.nodeSize, { style: span + brk }))
-          breakNext = false
         }
         return
       }
@@ -631,7 +806,7 @@ export function posterPlugin(): Plugin[] {
     v.state.doc.forEach((n, p) => {
       if (n.type.name !== 'raw_latex') return
       const h = parsePosterHead(n.textContent)
-      if (h?.free) { head = v.nodeDOM(p) as HTMLElement | null; return }
+      if (h) { head = v.nodeDOM(p) as HTMLElement | null; return }
       if (head && /^\s*\}\s*$/.test(n.textContent)) {
         const foot = v.nodeDOM(p) as HTMLElement | null
         if (foot) {
@@ -654,7 +829,8 @@ export function posterPlugin(): Plugin[] {
       let frame = 0
       const check = () => {
         frame = 0
-        if (!isFreePoster(v.state.doc)) return
+        const ls = layoutKey.getState(v.state)
+        if (!ls || posterClass(ls.meta) !== 'tikzposter') return
         const m = measure(v)
         if (!same(m, measureKey.getState(v.state) ?? [])) v.dispatch(v.state.tr.setMeta(measureKey, m).setMeta('addToHistory', false))
       }
@@ -670,6 +846,38 @@ export function posterPlugin(): Plugin[] {
       viewRef = v
       return { destroy() { viewRef = null } }
     },
-    props: { decorations: decorate },
+    props: {
+      decorations: decorate,
+      // A block selected (its bar clicked): the arrows move a placed one
+      // (half a centimetre, 2 cm with Shift), Delete removes it whole.
+      handleKeyDown(v, e) {
+        const sel = v.state.selection
+        if (!(sel instanceof NodeSelection) || sel.node.type.name !== 'raw_latex') return false
+        const head = parsePosterHead(sel.node.textContent)
+        if (!head) return false
+        if (e.key === 'Delete' || e.key === 'Backspace') {
+          const r = atomicRange(v.state.doc, sel.from)
+          if (!r) return false
+          const tr = v.state.tr.delete(r.from, r.to)
+          if (!tr.doc.childCount) tr.insert(0, v.state.schema.nodes.paragraph.create())
+          tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(r.from, tr.doc.content.size))))
+          v.dispatch(tr.scrollIntoView())
+          return true
+        }
+        const dirs: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
+        const d = dirs[e.key]
+        if (!d || !head.free || e.metaKey || e.ctrlKey || e.altKey) return false
+        const ls = layoutKey.getState(v.state)
+        const g = ls?.layout.geometry
+        const wCm = g ? g.widthPx / PX_PER_CM : 1e4, hCm = g ? g.heightPx / PX_PER_CM : 1e4
+        const step = e.shiftKey ? 2 : SNAP_CM
+        const x = Math.max(0, Math.min(wCm - head.w, head.x + d[0] * step))
+        const y = Math.max(0, Math.min(hCm - 2, head.y + d[1] * step))
+        const at = sel.from
+        rewriteHead(v, at, { ...head, x, y })
+        v.dispatch(v.state.tr.setSelection(NodeSelection.create(v.state.doc, at)))
+        return true
+      },
+    },
   }), measurer]
 }

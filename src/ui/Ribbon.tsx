@@ -269,6 +269,42 @@ function ParaField({ field }: { field: keyof typeof PARA_FIELDS }) {
   )
 }
 
+// Poster ▸ Position: the block's place and width on the sheet (cm).
+const POSTER_FIELDS = {
+  x: { label: 'Left', icon: 'indent_inc', tip: 'From the sheet\'s left edge to the block' },
+  y: { label: 'Top', icon: 'space_before', tip: 'From the sheet\'s top edge to the block' },
+  w: { label: 'Width', icon: 'indent_dec', tip: 'The block\'s width' },
+} as const
+function PosterField({ field }: { field: keyof typeof POSTER_FIELDS }) {
+  const w = useRibbonWidgets()
+  const f = POSTER_FIELDS[field]
+  const on = !!w.poster?.free
+  const cur = w.poster ? w.poster[field] : 0
+  const shown = on ? `${Math.round(cur * 10) / 10} cm` : ''
+  const [value, setValue] = useState(shown)
+  useEffect(() => setValue(shown), [shown])
+  const commit = (v: number) => {
+    if (!on || !isFinite(v)) { setValue(shown); return }
+    void runAction(`posterfield:${field}`, String(Math.round(v * 10) / 10))
+  }
+  return (
+    <div className='rb-parafield rb-posterfield' title={on ? `${f.tip}, in cm` : 'Click in a block placed freely (Place Freely on)'}>
+      <Icon name={f.icon} size={16} />
+      <span className='rb-parafield-label'>{f.label}:</span>
+      <div className='rb-spin'>
+        <input value={value} disabled={!on} aria-label={`${f.label} (cm)`}
+          onChange={e => setValue(e.target.value)}
+          onKeyDown={e => { if (e.key === 'Enter') commit(parseFloat(value)) }}
+          onBlur={() => { if (value !== shown) commit(parseFloat(value)) }} />
+        <div className='rb-spin-arrows'>
+          <button type='button' disabled={!on} aria-label='Up' onClick={() => commit(cur + 0.5)}>▴</button>
+          <button type='button' disabled={!on} aria-label='Down' onClick={() => commit(cur - 0.5)}>▾</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 // Header & Footer ▸ Position: Header from Top / Footer from Bottom (cm).
 const HF_FIELDS = {
   header_cm: { label: 'Header from Top', icon: 'hf_top' },
@@ -549,6 +585,7 @@ function Item({ it, ctx, large, text }: {
     if (it.widget === 'fontfamily') return <FontFamilyCombo ctx={ctx} />
     if (it.widget === 'parafield') return <ParaField field={it.field} />
     if (it.widget === 'hffield') return <HFField field={it.field} />
+    if (it.widget === 'posterfield') return <PosterField field={it.field} />
     if (it.widget === 'styles') return <StyleGallery ctx={ctx} />
     if (it.widget === 'classes') return <ClassGallery ctx={ctx} />
     if (it.widget === 'stylesets') return <StyleSetGallery ctx={ctx} />

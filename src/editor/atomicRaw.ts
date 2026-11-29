@@ -51,6 +51,19 @@ export function atomicRange(doc: PMNode, pos: number): { from: number; to: numbe
   return { from: pos, to: pos + n.nodeSize }
 }
 
+// The poster block holding the selection (its title line's position and
+// settings), or null.
+export function posterBlockAt(state: EditorState): { at: number; head: PosterHead } | null {
+  const pos = state.selection.from
+  let found: { at: number; head: PosterHead } | null = null
+  state.doc.forEach((n, p) => {
+    if (p > pos || n.type.name !== 'raw_latex') return
+    const h = parsePosterHead(n.textContent)
+    if (h) { const r = posterBlockRange(state.doc, p); found = r && pos < r.to ? { at: p, head: h } : null }
+  })
+  return found
+}
+
 export const POSTER_BLOCK_RE = /^\s*\\block\s*\{([\s\S]*)\}\s*\{\s*$/
 // A block placed freely on the poster (serializer.ts posterFreeOpen):
 // \kTblock{x}{y}{width}{colour}{Title}{ - x, y from the paper's top left,

@@ -85,7 +85,7 @@ export function currentTheorem(state: EditorState): { node: PMNode; pos: number 
 }
 
 // "table", "figure", "equation", "theorem" or null (context_object).
-export type ObjectContext = 'table' | 'figure' | 'equation' | 'theorem' | 'callout'
+export type ObjectContext = 'table' | 'figure' | 'equation' | 'theorem' | 'callout' | 'poster'
   | 'checklist' | 'progress' | 'timeline' | 'qrcode' | 'code' | 'marginnote' | 'dropcap'
   | 'pullquote' | 'sidebar' | 'rating' | 'gauge' | 'steps' | 'gantt' | 'chart' | 'icon'
   | 'plot' | 'circuit' | 'feynman' | 'mo' | 'bohr' | 'element' | 'hazard' | 'scheme' | 'algorithm' | 'notebook'

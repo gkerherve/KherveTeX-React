@@ -15,13 +15,15 @@ describe('poster page view', () => {
     expect(xcolor('nosuchcolour')).toBeNull()
   })
 
-  it('lays a tikzposter out on its paper in its columns', () => {
+  // Its columns are drawn by the page itself (each block moved into its
+  // column), never as CSS columns: one column of text here.
+  it('lays a tikzposter out on its paper, its columns drawn by the page', () => {
     const meta = docMeta({ documentclass: 'tikzposter', class_options: 'a1paper,portrait,25pt',
       preamble_extras: '\\usecolorstyle[colorTwo=blue!20]{Default}\n\\colorlet{backgroundcolor}{blue!4}' })
     const doc = docToPM(document([rawLatex('\\begin{columns}\n\\column{0.5}'), paragraph([text('a')]),
       rawLatex('\\column{0.5}'), paragraph([text('b')]), rawLatex('\\end{columns}')], meta))
     const g = posterLook(lookFor('tikzposter', 12), meta, doc).geometry
-    expect([g.page_w, g.page_h, g.cols, g.left]).toEqual([1683.78, 2383.94, 2, 42.5])
+    expect([g.page_w, g.page_h, g.cols, g.left]).toEqual([1683.78, 2383.94, 1, 42.5])
     expect(posterBackground(meta)).toBe('#f5f5ff')
   })
 

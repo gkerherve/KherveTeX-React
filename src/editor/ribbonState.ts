@@ -19,13 +19,15 @@ export interface RibbonWidgets {
   // null outside a paragraph (Layout ▸ Indent / Spacing).
   para: { left_cm: number; right_cm: number; before_pt: number; after_pt: number } | null
   hf: { header_cm: number; footer_cm: number }
+  // Poster tab: the block holding the caret (cm on the sheet), or null.
+  poster: { x: number; y: number; w: number; free: boolean; color: string } | null
   // Design tab: the document's design (style set, colours...).
   design: Design
 }
 
 let state: RibbonWidgets = {
   docClass: 'article', fontSize: '12', fontFamily: 'default', styleLevel: 0, numbered: true, numberedEnabled: false,
-  disabledStyles: {}, para: null, design: {}, hf: { header_cm: 1.25, footer_cm: 1.25 },
+  disabledStyles: {}, para: null, poster: null, design: {}, hf: { header_cm: 1.25, footer_cm: 1.25 },
 }
 const listeners = new Set<() => void>()
 

@@ -78,6 +78,7 @@ export type Widget =
   | { widget: 'parafield', field: 'left_cm' | 'right_cm' | 'before_pt' | 'after_pt' }
   // Header & Footer ▸ Position: Header from Top / Footer from Bottom (cm).
   | { widget: 'hffield', field: 'header_cm' | 'footer_cm' }
+  | { widget: 'posterfield', field: 'x' | 'y' | 'w' }
 
 export type RibbonItem = string | Widget
 
@@ -91,7 +92,11 @@ export interface RibbonGroup {
   keep?: boolean
 }
 
-export type ContextKind = 'table' | 'figure' | 'theorem' | 'callout' | 'equation' | 'headerfooter'
+// The Poster tab's colour schemes and backgrounds (actions/poster.ts).
+const POSTER_SCHEME_NAMES = ['Blue', 'Teal', 'Green', 'Burgundy', 'Purple', 'Orange', 'Grey']
+const POSTER_BG_NAMES = ['White', 'Light grey', 'Light blue', 'Light green', 'Cream', 'Light pink']
+
+export type ContextKind = 'table' | 'figure' | 'theorem' | 'callout' | 'equation' | 'headerfooter' | 'poster'
   | 'checklist' | 'progress' | 'timeline' | 'qrcode' | 'code' | 'marginnote' | 'dropcap'
   | 'pullquote' | 'sidebar' | 'rating' | 'gauge' | 'steps' | 'gantt' | 'chart' | 'icon'
   | 'plot' | 'circuit' | 'feynman' | 'mo' | 'bohr' | 'element' | 'hazard' | 'scheme' | 'algorithm' | 'notebook'
@@ -100,7 +105,7 @@ export type ContextKind = 'table' | 'figure' | 'theorem' | 'callout' | 'equation
 
 // The contextual tab a selected element opens at once (as the Box tab).
 export const AUTO_TABS: Partial<Record<ContextKind, string>> = {
-  callout: 'Box', theorem: 'Theorem', checklist: 'Checklist', progress: 'Progress Bars', timeline: 'Timeline', qrcode: 'QR Code',
+  callout: 'Box', theorem: 'Theorem', poster: 'Poster', checklist: 'Checklist', progress: 'Progress Bars', timeline: 'Timeline', qrcode: 'QR Code',
   code: 'Code', marginnote: 'Margin Note', dropcap: 'Drop Cap',
   pullquote: 'Pull Quote', sidebar: 'Sidebar', rating: 'Rating', gauge: 'Gauge', steps: 'Steps', gantt: 'Gantt Chart',
   chart: 'Chart Design', icon: 'Icon',
@@ -518,6 +523,38 @@ const cmds: Command[] = [
   { id: 'multicol', text: '&Multi-column region (2)...' },
   { id: 'poster_block', text: 'Poster block', icon: 'callout' },
   { id: 'poster_window', text: 'Poster blocks…', icon: 'callout' },
+  // The Poster tab (actions/poster.ts).
+  { id: 'poster_add', text: 'Add Block', icon: 'element', iconArg: 'poster_add', tooltip: 'A new block: under the lowest one when they are placed freely, else after the block the cursor is in' },
+  { id: 'poster_all', text: 'All Blocks', icon: 'element', iconArg: 'poster_all', tooltip: 'Every block in one window: titles, places, widths and colours' },
+  { id: 'poster_dup', text: 'Duplicate', icon: 'element', iconArg: 'poster_dup', tooltip: 'A copy of the block, with its text, just below and to the right' },
+  { id: 'poster_del', text: 'Delete Block', icon: 'element', iconArg: 'delete', tooltip: 'Remove the block with its text (Ctrl+Z brings it back)' },
+  { id: 'poster_free', text: 'Place Freely', icon: 'element', iconArg: 'poster_free', checkable: true, tooltip: 'On: every block can be dragged anywhere on the sheet, at any width and colour. Off: back to tikzposter\'s columns, side by side blocks becoming columns' },
+  { id: 'poster_front', text: 'Bring to Front', icon: 'element', iconArg: 'poster_front', tooltip: 'Over the blocks it overlaps' },
+  { id: 'poster_back', text: 'Send to Back', icon: 'element', iconArg: 'poster_back', tooltip: 'Under the blocks it overlaps' },
+  { id: 'poster_align_left', text: 'Left', icon: 'align_left', tooltip: 'Against the sheet\'s left margin' },
+  { id: 'poster_align_center', text: 'Centre', icon: 'align_center', tooltip: 'Centred across the sheet' },
+  { id: 'poster_align_right', text: 'Right', icon: 'align_right', tooltip: 'Against the sheet\'s right margin' },
+  { id: 'poster_full', text: 'Full Width', icon: 'element', iconArg: 'poster_full', tooltip: 'Across the sheet from margin to margin' },
+  { id: 'poster_color', text: 'Block Colour', icon: 'element', iconArg: 'poster_color', popup: 'instant', tooltip: 'The block\'s title bar and frame',
+    menu: [['', 'Theme'], ['1F6FB5', 'Blue'], ['00838F', 'Teal'], ['2E7D32', 'Green'], ['E65100', 'Orange'], ['C62828', 'Red'], ['AD1457', 'Pink'], ['6A1B9A', 'Purple'], ['455A64', 'Slate'], ['212121', 'Black']].map(([, n]): MenuItem => ({ text: n, command: `poster_color_${n.toLowerCase()}` })) },
+  ...[['', 'Theme'], ['1F6FB5', 'Blue'], ['00838F', 'Teal'], ['2E7D32', 'Green'], ['E65100', 'Orange'], ['C62828', 'Red'], ['AD1457', 'Pink'], ['6A1B9A', 'Purple'], ['455A64', 'Slate'], ['212121', 'Black']].map(([, n]): Command => ({ id: `poster_color_${n.toLowerCase()}`, text: n })),
+  { id: 'poster_scheme', text: 'Colours', icon: 'element', iconArg: 'poster_scheme', popup: 'instant', tooltip: 'The poster\'s colours: title, frames and block bars, highlights and a pale background',
+    menu: POSTER_SCHEME_NAMES.map((n): MenuItem => ({ text: n, command: `poster_scheme_${n.toLowerCase()}` })) },
+  ...POSTER_SCHEME_NAMES.map((n): Command => ({ id: `poster_scheme_${n.toLowerCase()}`, text: n })),
+  { id: 'poster_bg', text: 'Background', icon: 'element', iconArg: 'poster_bg', popup: 'instant', tooltip: 'The colour of the sheet behind the blocks',
+    menu: POSTER_BG_NAMES.map((n): MenuItem => ({ text: n, command: `poster_bg_${n.toLowerCase().replace(/\s+/g, '_')}` })) },
+  ...POSTER_BG_NAMES.map((n): Command => ({ id: `poster_bg_${n.toLowerCase().replace(/\s+/g, '_')}`, text: n })),
+  { id: 'poster_paper', text: 'Size', icon: 'element', iconArg: 'poster_paper', popup: 'instant', tooltip: 'The poster\'s paper',
+    menu: [['a0paper', 'A0 (84 × 119 cm)'], ['a1paper', 'A1 (59 × 84 cm)'], ['a2paper', 'A2 (42 × 59 cm)']].map(([k, n]): MenuItem => ({ text: n, command: `poster_paper_${k}`, checkable: true })) },
+  ...['a0paper', 'a1paper', 'a2paper'].map((k): Command => ({ id: `poster_paper_${k}`, text: k.slice(0, 2).toUpperCase(), checkable: true, group: 'posterpaper' })),
+  { id: 'poster_orient', text: 'Orientation', icon: 'element', iconArg: 'poster_orient', popup: 'instant',
+    menu: [{ text: 'Portrait', command: 'poster_portrait', checkable: true }, { text: 'Landscape', command: 'poster_landscape', checkable: true }] },
+  { id: 'poster_portrait', text: 'Portrait', checkable: true, group: 'posterorient' },
+  { id: 'poster_landscape', text: 'Landscape', checkable: true, group: 'posterorient' },
+  { id: 'poster_textsize', text: 'Text Size', icon: 'element', iconArg: 'poster_textsize', popup: 'instant', tooltip: 'The size of the body text (tikzposter\'s class option)',
+    menu: ['12pt', '14pt', '17pt', '20pt', '25pt'].map((z): MenuItem => ({ text: z, command: `poster_size_${z}`, checkable: true })) },
+  ...['12pt', '14pt', '17pt', '20pt', '25pt'].map((z): Command => ({ id: `poster_size_${z}`, text: z, checkable: true, group: 'postersize' })),
+  { id: 'poster_institute', text: 'Institute', icon: 'element', iconArg: 'poster_institute', tooltip: 'The line under the authors: department, university, place' },
   // Layout ▸ Book: packages a book is set with.
   { id: 'book_microtype', text: 'Fine typesetting', checkable: true, checkbox: true, tooltip: 'microtype: finer justification, fewer hyphens and gaps' },
   { id: 'book_emptypage', text: 'Blank pages blank', checkable: true, checkbox: true, tooltip: 'emptypage: no header or page number on the blank page before a chapter' },
@@ -1269,6 +1306,14 @@ export const RIBBON_TABS: RibbonTab[] = [
     { label: 'Insert', large: ['thm_proof_after'], rows: [['thm_text_after']], text: true },
     { label: 'Move', large: ['block_up', 'block_down'] },
     { label: 'Theorem', rows: [['thm_remove'], ['thm_delete']], text: true },
+  ] },
+  { name: 'Poster', context: 'poster', groups: [
+    { label: 'Blocks', large: ['poster_add', 'poster_all'], rows: [['poster_dup'], ['poster_del']], text: true },
+    { label: 'Arrange', large: ['poster_free'], rows: [['poster_front'], ['poster_back']], text: true },
+    { label: 'Position', rows: [[{ widget: 'posterfield', field: 'x' }], [{ widget: 'posterfield', field: 'y' }], [{ widget: 'posterfield', field: 'w' }]] },
+    { label: 'Align', rows: [['poster_align_left', 'poster_align_center'], ['poster_align_right', 'poster_full']], text: true },
+    { label: 'Colour', large: ['poster_color', 'poster_scheme', 'poster_bg'] },
+    { label: 'Poster', large: ['poster_paper', 'poster_orient', 'poster_textsize', 'poster_institute'] },
   ] },
   { name: 'Box', context: 'callout', groups: [
     { label: 'Type', rows: [boxKinds.slice(0, 3), boxKinds.slice(3, 6), boxKinds.slice(6)], text: true },

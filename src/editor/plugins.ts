@@ -13,7 +13,7 @@ import { parseWidget } from '../core/widgets.ts'
 import { deleteBlockAt, selectBlockAt, updateWidget } from './widgetCommands.ts'
 import { deleteCalloutAt } from './commands.ts'
 import { widgetElement } from './widgetView.ts'
-import { atomicRange, isAtomicRaw, isPageBreak } from './atomicRaw.ts'
+import { atomicRange, isAtomicRaw, isPageBreak, parsePosterHead } from './atomicRaw.ts'
 import { rawFloats } from '../core/references.ts'
 
 // A double-click on an element: the app opens its edit dialog.
@@ -149,6 +149,8 @@ export function widgetGuardPlugin(): Plugin {
           view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, back ? edge - n!.nodeSize : edge)).scrollIntoView())
           return true
         }
+        // A poster block placed freely: the arrows move it (posterView.ts).
+        if (ev.key.startsWith('Arrow') && !ev.metaKey && !ev.ctrlKey && !ev.altKey && parsePosterHead(w.node.textContent)?.free) return false
         const end = w.pos + w.node.nodeSize
         const doc = view.state.doc
         switch (ev.key) {

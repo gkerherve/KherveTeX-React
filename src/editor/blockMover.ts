@@ -6,7 +6,7 @@ import { NodeSelection, Plugin, TextSelection, type EditorState } from 'prosemir
 import type { EditorView } from 'prosemirror-view'
 import { parseWidget } from '../core/widgets.ts'
 import { isCallout } from '../core/model.ts'
-import { isAtomicRaw, posterBlockFoot, posterBlockHead } from './atomicRaw.ts'
+import { isAtomicRaw, parsePosterHead, posterBlockFoot, posterBlockHead } from './atomicRaw.ts'
 
 // A drag started from a block's own handle (a page break's, a poster
 // block's): dispatched on the editor's DOM with the block's position.
@@ -131,8 +131,13 @@ export function blockMoverPlugin(): Plugin {
       const onMove = (e: MouseEvent) => {
         if (drag || !view.editable) return
         const at = view.posAtCoords({ left: e.clientX, top: e.clientY })
-        // (A table and an equation show their own grip: views.ts.)
-        const u = at ? blockUnits(view.state).find(x => x.movable && at.pos >= x.from && at.pos <= x.to && !['table', 'math_block'].includes(view.state.doc.nodeAt(x.from)?.type.name ?? '')) : undefined
+        // (A table and an equation show their own grip: views.ts; a poster
+        // block placed freely is dragged by its title bar: posterView.ts.)
+        const own = (x: Unit) => {
+          const n = view.state.doc.nodeAt(x.from)
+          return ['table', 'math_block'].includes(n?.type.name ?? '') || (n?.type.name === 'raw_latex' && !!parsePosterHead(n.textContent))
+        }
+        const u = at ? blockUnits(view.state).find(x => x.movable && at.pos >= x.from && at.pos <= x.to && !own(x)) : undefined
         if (u) {
           clearTimeout(hideTimer)
           hover = u
@@ -155,8 +160,21 @@ export function blockMoverPlugin(): Plugin {
         const units = blockUnits(view.state)
         const cands: Cand[] = []
         for (const u of units) {
+          // (Not a poster's hidden \column markers: they sit where the text
+          // runs, not where the page draws its columns.)
+          const dom = view.nodeDOM(u.from)
+          if (dom instanceof HTMLElement && dom.classList.contains('kt-poster-mark')) continue
           const r = rectOf(view, u.from)
           if (r && (r.width > 0 || r.height > 0)) cands.push({ pos: u.from, y: r.top - 2, left: r.left, width: r.width })
+        }
+        // A poster block: also just under it (the last place in its column).
+        for (const u of units) {
+          const n = view.state.doc.nodeAt(u.from)
+          if (n?.type.name !== 'raw_latex' || !parsePosterHead(n.textContent)) continue
+          const foot = view.state.doc.resolve(u.to).nodeBefore
+          const r = foot ? rectOf(view, u.to - foot.nodeSize) : null
+          const h = rectOf(view, u.from)
+          if (r && h) cands.push({ pos: u.to, y: r.bottom + 2, left: h.left, width: h.width })
         }
         const last = units[units.length - 1]
         const lr = last && rectOf(view, last.from)

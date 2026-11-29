@@ -692,11 +692,30 @@ body.kt-latex-source .kt-inline-raw-shown > .kt-raw-source {
 /* A block placed freely (posterView.ts): drawn at its place on the sheet,
    its bar dragged to move it, its right-hand handle to widen it, its
    swatch for its colour. */
-.kt-tp-placed { align-self: flex-start; box-sizing: border-box; will-change: transform; }
+.kt-tp-placed { position: relative; z-index: 1; align-self: flex-start; box-sizing: border-box; will-change: transform; }
+/* The block being worked on stays over the others; dragged, it lifts. */
+.kt-tp-placed.kt-tp-front { z-index: 20; }
+.kt-tp-ghost {
+  position: fixed; z-index: 999; pointer-events: none; box-sizing: border-box; border-radius: 4px;
+  border: 2px dashed var(--kt-ghost); background: color-mix(in srgb, var(--kt-ghost) 14%, transparent);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .18);
+}
+.kt-tp-ghost-title {
+  padding: 3px 8px; font: 600 13px/18px system-ui, sans-serif; color: #fff; background: var(--kt-ghost);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.kt-tp-guide { position: fixed; z-index: 1000; pointer-events: none; background: #e0338a; }
+.kt-tp-guide-x { width: 1px; }
+.kt-tp-guide-y { height: 1px; }
+.kt-tp-readout {
+  position: fixed; z-index: 1001; pointer-events: none; padding: 2px 7px; border-radius: 4px;
+  font: 12px/16px system-ui, sans-serif; color: #fff; background: rgba(30, 30, 30, .85); white-space: nowrap;
+}
 .kt-tp-head-title.kt-tp-free { cursor: move; }
 .kt-tp-swatch {
   position: absolute; left: 14pt; top: 50%; transform: translateY(-50%); display: none; width: 40pt; height: 40pt; padding: 0;
   border: 4pt solid #fff; border-radius: 50%; cursor: pointer; box-shadow: 0 0 0 1pt rgba(0, 0, 0, .25);
+  background-image: conic-gradient(#e53935, #fdd835, #43a047, #1e88e5, #8e24aa, #e53935) !important;
 }
 .kt-tp-resize {
   position: absolute; right: -8pt; top: 0; bottom: 0; width: 16pt; display: none; cursor: ew-resize;

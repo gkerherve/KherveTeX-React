@@ -19,6 +19,7 @@ import { dropCursor } from 'prosemirror-dropcursor'
 import { gapCursor } from 'prosemirror-gapcursor'
 import { history } from 'prosemirror-history'
 import { setTracking, trackPlugin } from './track.ts'
+import { posterBlockAt } from './atomicRaw.ts'
 import { AllSelection, EditorState, NodeSelection, Selection, TextSelection, type Plugin, type Transaction } from 'prosemirror-state'
 import { tableEditing } from 'prosemirror-tables'
 import { EditorView } from 'prosemirror-view'
@@ -973,13 +974,9 @@ export class EditorController implements ViewHost {
     const starts = own ? [] : this.pdfPageStarts()
     const allStarts = pdfPaged && this.pdfPages > 1 && geo.cols <= 1
       && starts.length + starts.reduce((n, p) => n + p.blanks, 0) >= this.pdfPages - 1
-    // A tikzposter is set by its own \\column breaks and the blocks spanning
-    // under them: it is laid out as it stands (the column engine, which
-    // fills column after column, broke its first column early and sent
-    // the rest of the poster off the sheet). Its sheets: as far as it runs.
-    // A poster with freely placed blocks is one sheet, laid out as it stands.
-    const ownColumns = (geo.cols > 1 && posterClass(this.meta) === 'tikzposter')
-      || (posterClass(this.meta) === 'tikzposter' && isFreePoster(this.view.state.doc))
+    // A tikzposter lays out its own blocks, in its columns or where they
+    // were placed (posterView.ts): one sheet, laid out as it stands.
+    const ownColumns = posterClass(this.meta) === 'tikzposter'
     const { spacers, measure } = ownColumns ? { spacers: [], measure: { sheets: this.flowSheets(geo) } } : geo.cols > 1
       ? computeColumnSpacers(this.view, geo, this.flowEl, old, this.columnShrink, own ? [] : this.pdfPageStarts(),
         pdfPaged, own ? [] : this.pdfColumnStarts(),
@@ -1297,6 +1294,15 @@ export class EditorController implements ViewHost {
 
   // ---------- toolbar sync (_sync_toolbar_state) ----------
 
+  // The contextual tab for the selection: an element's, a table's... or,
+  // anywhere else in a tikzposter, the Poster tab.
+  private contextHere(): C.ObjectContext | null {
+    const s = this.view.state
+    const c = C.contextObject(s)
+    if (c) return c
+    return (this.meta.documentclass || '').toLowerCase() === 'tikzposter' ? 'poster' : null
+  }
+
   syncToolbar(): void {
     const s = this.view.state
     for (const [id, mark] of Object.entries(C.MARK_FOR_COMMAND)) setCommandChecked(id, C.isMarkActive(s, mark))
@@ -1329,6 +1335,10 @@ export class EditorController implements ViewHost {
         const m = C.marksHere(s).find(x => x.type.name === 'fontfamily')
         return m ? String(m.attrs.name) : (meta.body_font_family || 'default')
       })(),
+      poster: (() => {
+        const b = cls === 'tikzposter' ? posterBlockAt(s) : null
+        return b ? { x: b.head.x, y: b.head.y, w: b.head.w, free: b.head.free, color: b.head.color } : null
+      })(),
       para: s.selection.$from.parent.type.name === 'paragraph' ? {
         left_cm: s.selection.$from.parent.attrs.left_cm || 0, right_cm: s.selection.$from.parent.attrs.right_cm || 0,
         before_pt: s.selection.$from.parent.attrs.before_pt || 0, after_pt: s.selection.$from.parent.attrs.after_pt || 0,
@@ -1349,13 +1359,21 @@ export class EditorController implements ViewHost {
       const cur = [meta.margin_top_cm, meta.margin_bottom_cm, meta.margin_left_cm, meta.margin_right_cm]
       setCommandChecked(`margin_${name}`, (name === 'Mirrored') === !!meta.mirror_margins && cur.every((v, i) => Math.abs(v - m[i]) < 0.01))
     }
-    const ctx = this.hf?.editing ? 'headerfooter' as const : C.contextObject(s)
+    const ctx = this.hf?.editing ? 'headerfooter' as const : this.contextHere()
     const hfs = this.hf?.current()
     setCommandChecked('hf_first', !!hfs?.different_first)
     setCommandChecked('hf_oddeven', !!hfs?.odd_even)
     setCommandChecked('hf_showtext', this.hf ? this.hf.showText : true)
     setRibbonWidgets({ hf: { header_cm: hfs?.header_cm ?? 1.25, footer_cm: hfs?.footer_cm ?? 1.25 } })
     syncElementChecks(s, setCommandChecked)
+    if (cls === 'tikzposter') {
+      const opts = (meta.class_options || '').split(',').map(o => o.trim())
+      setCommandChecked('poster_free', isFreePoster(s.doc))
+      for (const p of ['a0paper', 'a1paper', 'a2paper']) setCommandChecked(`poster_paper_${p}`, opts.includes(p) || (p === 'a0paper' && !opts.some(o => /^a\dpaper$/.test(o))))
+      setCommandChecked('poster_landscape', opts.includes('landscape'))
+      setCommandChecked('poster_portrait', !opts.includes('landscape'))
+      for (const z of ['12pt', '14pt', '17pt', '20pt', '25pt']) setCommandChecked(`poster_size_${z}`, opts.includes(z) || (z === '25pt' && !opts.some(o => /^\d+pt$/.test(o))))
+    }
     if (ctx === 'table') {
       const col = C.currentColumnAlignment(s)
       setCommandChecked(`tbl_align_${col || 'l'}`, true)
@@ -1415,7 +1433,7 @@ export class EditorController implements ViewHost {
         const s = this.view.state
         const mb = C.currentMathBlock(s) ?? C.currentMathInline(s)
         return {
-          context: C.contextObject(s),
+          context: this.contextHere(),
           mathLatex: mb ? mb.node.attrs.latex : null,
           selectedText: s.doc.textBetween(s.selection.from, s.selection.to, '\n', ''),
         }
