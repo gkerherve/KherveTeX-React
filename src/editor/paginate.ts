@@ -274,8 +274,13 @@ function collectUnits(view: EditorView, y0: (clientY: number) => number, floats 
       // A folded chapter is only its bar: it starts no sheet of its own
       // (all the chapters folded but one left a sheet for each bar).
       const bar = dom.classList.contains('kt-chapter-folded')
+      // A block that takes no room (a LaTeX setting such as \\appendix, a
+      // project document's start) prints nothing either: a chapter after
+      // it starts no second sheet (a PDF page found at it had left one
+      // blank before each document of a thesis).
+      const nothing = node.type.name === 'raw_latex' && dom.getBoundingClientRect().height < 0.5
       textUnits(dom, offset, !!dom.dataset.break && !bar, cssGap(dom), node.type.name === 'section' ? offset : undefined, dom.dataset.break === 'pdf',
-        isPageBreak(node))
+        isPageBreak(node) || nothing)
       return
     }
     const r = dom.getBoundingClientRect()
