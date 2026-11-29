@@ -853,6 +853,15 @@ function parseBlocks(body: string): Block[] {
     if (Array.isArray(node)) blocks.push(...node)
     else if (node !== null) blocks.push(node)
     i = bestMatch.end
+    // A heading's \label, on its line or the next: the heading's own, so
+    // \ref{ch:intro} still finds the chapter.
+    if (node !== null && !Array.isArray(node) && node.type === 'Section') {
+      const lab = /^[ \t]*\n?[ \t]*\\label\{([^}]*)\}[ \t]*/.exec(body.slice(i))
+      if (lab) {
+        node.label = lab[1]
+        i += lab[0].length
+      }
+    }
   }
   return blocks
 }

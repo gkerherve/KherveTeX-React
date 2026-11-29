@@ -963,3 +963,13 @@ describe('empty lines through the Code view', () => {
     expect(JSON.stringify(importTex('\\documentclass{article}\\begin{document}\\nullfont x\\end{document}').children)).not.toBe('[{"children":[],"alignment":"justify","type":"Paragraph"}]')
   })
 })
+
+describe('a heading keeps its \\label', () => {
+  it('on the same line or the next, for chapters and sections', () => {
+    const doc = importTex('\\documentclass{report}\n\\begin{document}\n\\chapter{Introduction}\n\\label{ch:intro}\n\n'
+      + '\\section{Why}\\label{sec:why}\nSee Chapter~\\ref{ch:intro}.\n\\end{document}\n')
+    const heads = doc.children.filter(b => b.type === 'Section')
+    expect(heads.map(h => h.type === 'Section' ? h.label : null)).toEqual(['ch:intro', 'sec:why'])
+    expect(serializeDocument(doc)).toContain('\\chapter{Introduction}\n\\label{ch:intro}')
+  })
+})
