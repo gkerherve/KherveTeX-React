@@ -693,6 +693,30 @@ ${show('Review', 'Comments')}
 `,
   },
   {
+    id: 'coauthors', part: 'Together', title: 'Working with co-authors',
+    blurb: 'One document, several people: share, invite, sync.',
+    html: `
+<p>Several people can write one document (or one thesis project) together, each in their own copy, in the kTeX
+desktop app. The shared copy is kept on GitHub, private to you and the people you invite.</p>
+<h3>Start</h3>
+<p><b>Review ▸ Co-authors</b> takes you through it: sign in to GitHub once, <b>Share</b> the document (a private place is
+made for it), then <b>invite</b> each co-author by their GitHub username. GitHub emails them; in their kTeX they open
+<b>Review ▸ Co-authors</b> and press <b>Accept and open</b> under <i>Invited to work with you</i>.</p>
+<h3>Sync</h3>
+<p><b>Review ▸ Sync</b> sends your work and brings your co-authors' in, merged into yours - never one copy over the
+other. Saving syncs too, and when a co-author has sent changes they come in by themselves while you have nothing
+unsaved (otherwise with your next save).</p>
+<ul>
+<li>Edits in different places - another paragraph, another chapter, a figure added - are all kept.</li>
+<li>A paragraph you both changed keeps yours, with theirs on it as <b>tracked changes</b> signed with their name:
+<b>Accept</b> takes theirs, <b>Reject</b> keeps yours, and <b>Review ▸ Decisions</b> lists each one.</li>
+<li>A figure, table or equation you both changed is kept twice, one after the other: delete the one you do not want.</li>
+</ul>
+${note('For a supervisor\'s corrections, tick <i>Bring their edits in as tracked changes</i> in the Co-authors window: every edit of theirs then comes to you to accept or reject, also where you did not change anything.')}
+${show('Review', 'Co-authors')}
+`,
+  },
+  {
     id: 'history', part: 'Together', title: 'Versions and Git',
     blurb: 'Snapshots, version history, branches and GitHub.',
     html: `

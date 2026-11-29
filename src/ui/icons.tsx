@@ -615,6 +615,26 @@ export function Captions(p: IconProps) {
   </Svg>
 }
 
+// Review ▸ Co-authors: two people, side by side.
+export function CoAuthors(p: IconProps) {
+  return <Svg {...p}>
+    {C(15.5, 7.5, 3, GREEN, 1.5, PAPER)}
+    <path d='M9.5,20 C9.5,15.5 12,13 15.5,13 C19,13 21.5,15.5 21.5,20 Z' stroke={GREEN} strokeWidth={1.5} fill={PAPER} />
+    {C(8.5, 8.5, 3.2, BLUE, 1.5, PAPER)}
+    <path d='M2,21 C2,16.2 4.8,13.8 8.5,13.8 C12.2,13.8 15,16.2 15,21 Z' stroke={BLUE} strokeWidth={1.5} fill={PAPER} />
+  </Svg>
+}
+
+// Review ▸ Sync: your copy and theirs, each going to the other.
+export function Sync(p: IconProps) {
+  return <Svg {...p}>
+    <path d='M4.5,11 A7.5,7.5 0 0 1 17.8,6.2' stroke={BLUE} strokeWidth={1.8} fill='none' />
+    {P([[18.6, 2.6], [18.4, 6.8], [14.3, 6.2]], { color: BLUE, closed: false, lw: 1.8 })}
+    <path d='M19.5,13 A7.5,7.5 0 0 1 6.2,17.8' stroke={GREEN} strokeWidth={1.8} fill='none' />
+    {P([[5.4, 21.4], [5.6, 17.2], [9.7, 17.8]], { color: GREEN, closed: false, lw: 1.8 })}
+  </Svg>
+}
+
 // File ▸ Share ▸ GitHub: a cloud with a branch in it.
 export function GitHub(p: IconProps) {
   return <Svg {...p}>
@@ -2056,7 +2076,7 @@ export const ICONS: Record<string, (p: IconProps) => ReactElement> = {
   accept_change: AcceptChange, reject_change: RejectChange,
   prev_comment: PrevComment, next_comment: NextComment, history: History,
   commit: Commit, overleaf_send: OverleafSend, overleaf_get: OverleafGet,
-  overleaf_zip: OverleafZip, branch: Branch, github: GitHub, captions: Captions, reference_style: ReferenceStyle, compile_pdf: CompilePdf,
+  overleaf_zip: OverleafZip, branch: Branch, github: GitHub, coauthors: CoAuthors, sync: Sync, captions: Captions, reference_style: ReferenceStyle, compile_pdf: CompilePdf,
   auto_compile_on: AutoCompileOn, auto_compile_off: AutoCompileOff, fast_latex: FastLatex,
   compile_no_images: CompileNoImages, compile_range: CompileRange, no_compile: NoCompile, chapters: Chapters, review_log: ReviewLog,
   figure: Figure, table: Table, drawing: Drawing,

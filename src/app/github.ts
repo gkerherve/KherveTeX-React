@@ -93,10 +93,11 @@ export class GitHubSession {
 
   // Publish: a new repository named `name`, the folder connected to it,
   // the document committed and uploaded. [ok, message, the repository].
-  async publish(docPath: string, name: string, priv: boolean): Promise<[boolean, string, GitHubRepo | null]> {
+  // `wholeFolder`: a project - every document of its folder goes up.
+  async publish(docPath: string, name: string, priv: boolean, wholeFolder = false): Promise<[boolean, string, GitHubRepo | null]> {
     const repo = await gh.createRepo(this.host.fetch, this.token, gh.repoName(name), priv,
       `${basename(docPath)}, written in kTeX`)
-    const [ok, msg] = await this.connectAndUpload(docPath, repo.clone_url)
+    const [ok, msg] = await this.connectAndUpload(docPath, repo.clone_url, wholeFolder)
     return [ok, ok ? `Published to ${repo.html_url}` : msg, repo]
   }
 
@@ -106,13 +107,13 @@ export class GitHubSession {
     return [ok, ok ? `Connected to ${repo.html_url}` : msg]
   }
 
-  private async connectAndUpload(docPath: string, url: string): Promise<[boolean, string]> {
+  private async connectAndUpload(docPath: string, url: string, wholeFolder = false): Promise<[boolean, string]> {
     const g = this.host.git
     const folder = dirname(docPath)
     await g.initRepo(folder)
     if (!(await g.setRemote(folder, 'origin', url))) return [false, 'The connection could not be saved.']
     const stem = basename(docPath).replace(/\.[^.]*$/, '')
-    await g.commitAll(folder, `Publish ${basename(docPath)} to GitHub`, stem)
+    await g.commitAll(folder, `Publish ${basename(docPath)} to GitHub`, wholeFolder ? null : stem)
     return g.push(folder, 'origin')
   }
 
@@ -151,4 +152,14 @@ export class GitHubSession {
     await scan(folder, 0)
     return found.sort((a, b) => Number(/\.tex$/i.test(a)) - Number(/\.tex$/i.test(b)))
   }
+}
+
+// The co-authors of a repository, and the invitations: GitHubSession's
+// calls with its sign-in (the Co-authors window, ui/dialogs/CoAuthorsDialog).
+export async function coAuthors(s: GitHubSession, fullName: string): Promise<{ people: gh.Collaborator[]; invited: gh.RepoInvitation[] }> {
+  const [people, invited] = await Promise.all([
+    gh.listCollaborators(s.host.fetch, s.token, fullName),
+    gh.listRepoInvitations(s.host.fetch, s.token, fullName).catch(() => [] as gh.RepoInvitation[]),
+  ])
+  return { people, invited }
 }

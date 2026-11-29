@@ -127,3 +127,36 @@ describe('github', () => {
     expect((await s.download(repo('paper'), '/Docs'))[2]).toBe('/Docs/paper-2')
   })
 })
+
+describe('co-authors on GitHub', () => {
+  const recorder = (status: number, body: unknown) => {
+    const calls: { url: string; method: string; body?: string }[] = []
+    const fetch = async (url: string, init?: RequestInit) => {
+      calls.push({ url, method: init?.method ?? 'GET', body: init?.body as string | undefined })
+      return new Response(status === 204 ? null : JSON.stringify(body), { status })
+    }
+    return { fetch, calls }
+  }
+  it('invites by GitHub username, with the right to change the document', async () => {
+    const r = recorder(201, { id: 7, invitee: { login: 'ann-lee' } })
+    expect(await gh.inviteCollaborator(r.fetch, 't', 'morgan/thesis', '@ann-lee')).toBe(true)
+    expect(r.calls[0]).toMatchObject({ url: 'https://api.github.com/repos/morgan/thesis/collaborators/ann-lee', method: 'PUT' })
+    expect(JSON.parse(r.calls[0].body!)).toEqual({ permission: 'push' })
+    // Already a co-author: GitHub answers 204, nothing to accept.
+    expect(await gh.inviteCollaborator(recorder(204, null).fetch, 't', 'morgan/thesis', 'ann-lee')).toBe(false)
+  })
+  it('says so when the name is not a GitHub username', async () => {
+    const r = recorder(201, {})
+    await expect(gh.inviteCollaborator(r.fetch, 't', 'morgan/thesis', 'ann lee@x')).rejects.toThrow(/letters, digits and dashes/)
+    expect(r.calls).toEqual([])
+    await expect(gh.inviteCollaborator(recorder(404, { message: 'Not Found' }).fetch, 't', 'morgan/thesis', 'nobody-here'))
+      .rejects.toThrow(/GitHub has no user named nobody-here/)
+  })
+  it('lists and accepts the invitations waiting for you', async () => {
+    const r = recorder(200, [{ id: 3, repository: { full_name: 'morgan/thesis' }, inviter: { login: 'morgan' } }])
+    expect((await gh.myInvitations(r.fetch, 't'))[0].repository.full_name).toBe('morgan/thesis')
+    const a = recorder(204, null)
+    await gh.acceptInvitation(a.fetch, 't', 3)
+    expect(a.calls[0]).toMatchObject({ url: 'https://api.github.com/user/repository_invitations/3', method: 'PATCH' })
+  })
+})

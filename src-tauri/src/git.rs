@@ -444,6 +444,224 @@ pub fn pull(repo_dir: &Path, remote_name: &str) -> (bool, String) {
     (true, format!("Pulled {incoming} commit{plural} from {remote_name}/{branch}."))
 }
 
+// ---- working together: sync with a co-author's copy ----
+//
+// A .ktex is a ZIP, which git cannot merge line by line, so a sync is not
+// a git merge: the app fetches, reads each changed file as it is in the
+// version both started from (the merge base), in its own and in theirs,
+// merges the documents itself (src/core/docMerge.ts), writes the result
+// and records it here as a merge commit with both parents.
+
+/// Download what `remote_name` has, merging nothing. (ok, message).
+pub fn fetch(repo_dir: &Path, remote_name: &str) -> (bool, String) {
+    let Some(repo) = repo_for(repo_dir) else {
+        return (false, "Not a git repository.".into());
+    };
+    let Ok(mut remote) = repo.find_remote(remote_name) else {
+        return (false, format!("No remote named {} is configured.", py_repr(remote_name)));
+    };
+    let mut last = String::new();
+    for with_agent in [true, false] {
+        let mut fo = FetchOptions::new();
+        if with_agent {
+            fo.remote_callbacks(agent_callbacks());
+        }
+        match remote.fetch(&[] as &[&str], Some(&mut fo), None) {
+            Ok(()) => return (true, "Fetched.".into()),
+            Err(e) => last = e.message().to_string(),
+        }
+    }
+    (false, format!("Fetch failed: {last}"))
+}
+
+/// Where the local copy stands against the remote's, after a fetch.
+#[derive(Serialize, Debug)]
+pub struct SyncState {
+    /// The repository's folder ('/'-separated): the paths below are from it.
+    pub root: String,
+    pub branch: String,
+    pub head: Option<String>,
+    /// The remote's copy of the branch (None: not on the remote yet).
+    pub theirs: Option<String>,
+    /// The version both started from (None: unrelated histories).
+    pub base: Option<String>,
+    /// Commits only here, and only there.
+    pub ahead: usize,
+    pub behind: usize,
+    /// Who made the commits coming in, newest first.
+    pub authors: Vec<String>,
+    /// The files the remote changed since the base (added, changed, removed).
+    pub changed: Vec<String>,
+}
+
+pub fn sync_state(repo_dir: &Path, remote_name: &str) -> Option<SyncState> {
+    let repo = repo_for(repo_dir)?;
+    let root = resolve(repo.workdir()?).to_string_lossy().replace('\\', "/");
+    let branch = current_branch(repo_dir).or_else(|| {
+        // An unborn branch: its name from HEAD's symbolic target.
+        let f = fs::read_to_string(repo.path().join("HEAD")).ok()?;
+        Some(f.trim().strip_prefix("ref: refs/heads/")?.to_string())
+    })?;
+    let head = if head_is_unborn(&repo) { None } else { repo.head().ok().and_then(|h| h.target()) };
+    let theirs = repo
+        .find_reference(&format!("refs/remotes/{remote_name}/{branch}"))
+        .ok()
+        .and_then(|r| r.target());
+    let (mut ahead, mut behind, mut base) = (0, 0, None);
+    match (head, theirs) {
+        (Some(h), Some(t)) => {
+            if let Ok((a, b)) = repo.graph_ahead_behind(h, t) {
+                ahead = a;
+                behind = b;
+            }
+            base = repo.merge_base(h, t).ok();
+        }
+        (Some(h), None) => {
+            if let Ok(mut w) = repo.revwalk() {
+                let _ = w.push(h);
+                ahead = w.count();
+            }
+        }
+        _ => {}
+    }
+    let mut authors: Vec<String> = Vec::new();
+    let mut changed: Vec<String> = Vec::new();
+    if let Some(t) = theirs {
+        if let Ok(mut w) = repo.revwalk() {
+            let _ = w.set_sorting(Sort::TIME);
+            let _ = w.push(t);
+            if let Some(h) = head {
+                let _ = w.hide(h);
+            }
+            for oid in w.flatten() {
+                if let Ok(c) = repo.find_commit(oid) {
+                    let n = c.author().name().unwrap_or("").trim().to_string();
+                    if !n.is_empty() && !authors.contains(&n) {
+                        authors.push(n);
+                    }
+                }
+            }
+        }
+        if head.is_none() {
+            if let Ok(mut w) = repo.revwalk() {
+                let _ = w.push(t);
+                behind = w.count();
+            }
+        }
+        let their_tree = repo.find_commit(t).ok().and_then(|c| c.tree().ok());
+        let base_tree = base.and_then(|b| repo.find_commit(b).ok()).and_then(|c| c.tree().ok());
+        if let Ok(diff) = repo.diff_tree_to_tree(base_tree.as_ref(), their_tree.as_ref(), None) {
+            for d in diff.deltas() {
+                for f in [d.old_file(), d.new_file()] {
+                    if let Some(p) = f.path() {
+                        let s = p.to_string_lossy().replace('\\', "/");
+                        if !changed.contains(&s) {
+                            changed.push(s);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Some(SyncState {
+        root,
+        branch,
+        head: head.map(|o| o.to_string()),
+        theirs: theirs.map(|o| o.to_string()),
+        base: base.map(|o| o.to_string()),
+        ahead,
+        behind,
+        authors,
+        changed,
+    })
+}
+
+/// A file's bytes as it is in commit `oid` (`path` from the repository's
+/// folder, '/'-separated); None when the commit has no such file.
+pub fn file_at(repo_dir: &Path, oid: &str, path: &str) -> Option<Vec<u8>> {
+    let repo = repo_for(repo_dir)?;
+    let commit = repo.find_commit(Oid::from_str(oid).ok()?).ok()?;
+    let entry = commit.tree().ok()?.get_path(Path::new(path)).ok()?;
+    let blob = entry.to_object(&repo).ok()?.peel_to_blob().ok()?;
+    Some(blob.content().to_vec())
+}
+
+/// Move the current branch to `oid` (the remote's copy, which holds every
+/// local commit) and put its files in the folder. (ok, message).
+pub fn fast_forward(repo_dir: &Path, oid: &str) -> (bool, String) {
+    let Some(repo) = repo_for(repo_dir) else {
+        return (false, "Not a git repository.".into());
+    };
+    let Ok(target) = Oid::from_str(oid) else {
+        return (false, "Not a commit id.".into());
+    };
+    let r = (|| -> Result<(), git2::Error> {
+        let obj = repo.find_object(target, None)?;
+        if head_is_unborn(&repo) {
+            // Nothing here yet: the remote's copy, as a clone would have it.
+            let head = fs::read_to_string(repo.path().join("HEAD")).unwrap_or_default();
+            let name = head.trim().strip_prefix("ref: ").unwrap_or("refs/heads/dev").to_string();
+            repo.reference(&name, target, true, "sync: first copy")?;
+            repo.set_head(&name)?;
+            repo.checkout_head(Some(CheckoutBuilder::new().force()))?;
+            return Ok(());
+        }
+        let head_name = repo.head()?.name().unwrap_or("HEAD").to_string();
+        repo.checkout_tree(&obj, Some(CheckoutBuilder::new().safe()))?;
+        repo.find_reference(&head_name)?.set_target(target, "sync: fast-forward")?;
+        repo.set_head(&head_name)?;
+        Ok(())
+    })();
+    match r {
+        Ok(()) => (true, "Up to date with the remote.".into()),
+        Err(e) => (false, format!("Could not take the remote's version: {}", e.message())),
+    }
+}
+
+/// Record the merged files: `paths` (from the repository's folder) as they
+/// are in the folder now - a missing one removed - on top of HEAD, as a
+/// commit with two parents, HEAD and `theirs`. The new commit's id.
+pub fn commit_merge(repo_dir: &Path, theirs: &str, message: &str, paths: &[String]) -> Option<String> {
+    let repo = repo_for(repo_dir)?;
+    let root = resolve(repo.workdir()?);
+    let their_commit = repo.find_commit(Oid::from_str(theirs).ok()?).ok()?;
+    let head = repo.head().ok()?;
+    let head_name = head.name().unwrap_or("HEAD").to_string();
+    let ours = head.peel_to_commit().ok()?;
+    let mut index = repo.index().ok()?;
+    // From HEAD's files, whatever the index held.
+    index.read_tree(&ours.tree().ok()?).ok()?;
+    for p in paths {
+        if root.join(p).is_file() {
+            index.add_path(Path::new(p)).ok()?;
+        } else {
+            let _ = index.remove_path(Path::new(p));
+        }
+    }
+    index.write().ok()?;
+    let tree = repo.find_tree(index.write_tree().ok()?).ok()?;
+    let sig = signature(Some(&repo));
+    let oid = repo.commit(Some(&head_name), &sig, &sig, message, &tree, &[&ours, &their_commit]).ok()?;
+    Some(oid.to_string())
+}
+
+/// The name commits are signed with, for co-authors to see: the git
+/// identity when one is set anywhere (kept), else `name` <`email`> in this
+/// repository's own settings. True when an identity is now in place.
+pub fn ensure_identity(repo_dir: &Path, name: &str, email: &str) -> bool {
+    let Some(repo) = repo_for(repo_dir) else { return false };
+    if repo.signature().is_ok() {
+        return true;
+    }
+    if name.trim().is_empty() {
+        return false;
+    }
+    let Ok(cfg) = repo.config() else { return false };
+    let Ok(mut local) = cfg.open_level(git2::ConfigLevel::Local) else { return false };
+    local.set_str("user.name", name.trim()).is_ok()
+        && local.set_str("user.email", if email.trim().is_empty() { "ktex@users.noreply.github.com" } else { email.trim() }).is_ok()
+}
+
 /// True if the user has the system `git` CLI on PATH. HTTPS push is
 /// delegated to it when libgit2 can't authenticate, because system git
 /// talks to Windows Credential Manager / macOS Keychain / git credential
@@ -1145,6 +1363,36 @@ pub async fn git_push(repo_dir: String, remote_name: String) -> Result<(bool, St
 }
 
 #[tauri::command]
+pub async fn git_fetch(repo_dir: String, remote_name: String) -> Result<(bool, String), String> {
+    blocking(move || fetch(Path::new(&repo_dir), &remote_name)).await
+}
+
+#[tauri::command]
+pub async fn git_sync_state(repo_dir: String, remote_name: String) -> Result<Option<SyncState>, String> {
+    blocking(move || sync_state(Path::new(&repo_dir), &remote_name)).await
+}
+
+#[tauri::command]
+pub async fn git_file_at(repo_dir: String, oid: String, path: String) -> Result<Option<Vec<u8>>, String> {
+    blocking(move || file_at(Path::new(&repo_dir), &oid, &path)).await
+}
+
+#[tauri::command]
+pub async fn git_fast_forward(repo_dir: String, oid: String) -> Result<(bool, String), String> {
+    blocking(move || fast_forward(Path::new(&repo_dir), &oid)).await
+}
+
+#[tauri::command]
+pub async fn git_commit_merge(repo_dir: String, theirs: String, message: String, paths: Vec<String>) -> Result<Option<String>, String> {
+    blocking(move || commit_merge(Path::new(&repo_dir), &theirs, &message, &paths)).await
+}
+
+#[tauri::command]
+pub async fn git_ensure_identity(repo_dir: String, name: String, email: String) -> Result<bool, String> {
+    blocking(move || ensure_identity(Path::new(&repo_dir), &name, &email)).await
+}
+
+#[tauri::command]
 pub async fn git_system_git_available() -> Result<bool, String> {
     blocking(system_git_available).await
 }
@@ -1243,6 +1491,63 @@ mod tests {
         fs::write(repo_dir.join("hello.txt"), "hello world\nsecond line\n").unwrap();
         assert!(commit_all(&repo_dir, Some("add a second line\n\nbody text"), None).is_some());
         repo_dir
+    }
+
+    /// Two co-authors, each with a copy, through one remote: both change
+    /// the document; the second to upload is refused, fetches, reads the
+    /// three versions, records the merge and uploads; the first takes it.
+    #[test]
+    fn test_two_copies_sync_through_a_remote() {
+        let t = Tmp::new();
+        let remote = t.0.join("remote.git");
+        Repository::init_bare(&remote).unwrap();
+        fs::write(remote.join("HEAD"), "ref: refs/heads/dev\n").unwrap();
+        let url = remote.to_string_lossy().into_owned();
+        let a = t.0.join("a");
+        fs::create_dir_all(&a).unwrap();
+        fs::write(a.join("doc.ktex"), b"v1").unwrap();
+        fs::write(a.join("notes.txt"), b"n1").unwrap();
+        assert!(commit_all(&a, Some("first"), None).is_some());
+        assert!(set_remote(&a, "origin", &url));
+        assert!(push(&a, "origin").0);
+        let b = t.0.join("b");
+        assert!(clone(&url, &b).0);
+        assert!(ensure_identity(&b, "Ann Lee", "ann@example.org"));
+        fs::write(b.join("doc.ktex"), b"v2-b").unwrap();
+        fs::write(b.join("added.png"), b"img").unwrap();
+        assert!(commit_all(&b, Some("Ann's edit"), None).is_some());
+        assert!(push(&b, "origin").0);
+        fs::write(a.join("doc.ktex"), b"v2-a").unwrap();
+        assert!(commit_all(&a, Some("my edit"), None).is_some());
+        assert!(!push(&a, "origin").0, "an upload behind the remote is refused");
+        assert!(fetch(&a, "origin").0);
+        let st = sync_state(&a, "origin").unwrap();
+        assert_eq!((st.ahead, st.behind), (1, 1));
+        assert_eq!(st.branch, "dev");
+        let base = st.base.clone().unwrap();
+        let theirs = st.theirs.clone().unwrap();
+        assert_eq!(file_at(&a, &base, "doc.ktex").unwrap(), b"v1");
+        assert_eq!(file_at(&a, &theirs, "doc.ktex").unwrap(), b"v2-b");
+        assert_eq!(file_at(&a, st.head.as_deref().unwrap(), "doc.ktex").unwrap(), b"v2-a");
+        assert!(file_at(&a, &base, "added.png").is_none());
+        let mut changed = st.changed.clone();
+        changed.sort();
+        assert_eq!(changed, vec!["added.png".to_string(), "doc.ktex".to_string()]);
+        // Signed as B's git identity (a global one kept, else "Ann Lee").
+        let who = signature(Repository::open(&b).ok().as_ref()).name().unwrap_or("").to_string();
+        assert_eq!(st.authors, vec![who]);
+        fs::write(a.join("doc.ktex"), b"merged").unwrap();
+        fs::write(a.join("added.png"), b"img").unwrap();
+        assert!(commit_merge(&a, &theirs, "Merge Ann's changes", &["doc.ktex".into(), "added.png".into()]).is_some());
+        assert!(push(&a, "origin").0);
+        let repo = Repository::open(&a).unwrap();
+        assert_eq!(repo.head().unwrap().peel_to_commit().unwrap().parent_count(), 2);
+        assert!(fetch(&b, "origin").0);
+        let sb = sync_state(&b, "origin").unwrap();
+        assert_eq!((sb.ahead, sb.behind), (0, 2));
+        assert!(fast_forward(&b, sb.theirs.as_deref().unwrap()).0);
+        assert_eq!(fs::read(b.join("doc.ktex")).unwrap(), b"merged");
+        assert_eq!(fs::read(b.join("notes.txt")).unwrap(), b"n1");
     }
 
     #[test]

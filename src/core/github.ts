@@ -127,3 +127,53 @@ export function matchRepo(r: GitHubRepo, query: string): boolean {
   const hay = `${r.full_name} ${r.description ?? ''}`.toLowerCase()
   return query.toLowerCase().split(/\s+/).filter(Boolean).every(w => hay.includes(w))
 }
+
+// ---- co-authors: who may work on a document's repository ----
+
+export interface Collaborator { login: string; html_url: string; avatar_url?: string; permissions?: { admin?: boolean; push?: boolean } }
+export interface RepoInvitation { id: number; invitee: { login: string } | null; inviter?: { login: string }; created_at?: string }
+export interface MyInvitation { id: number; repository: GitHubRepo; inviter: { login: string } | null; created_at?: string }
+
+// The people who may change the repository (its owner among them).
+export function listCollaborators(fetch: Fetch, token: string, fullName: string): Promise<Collaborator[]> {
+  return call<Collaborator[]>(fetch, token, `/repos/${fullName}/collaborators?per_page=100`)
+}
+
+// The people invited who have not accepted yet.
+export function listRepoInvitations(fetch: Fetch, token: string, fullName: string): Promise<RepoInvitation[]> {
+  return call<RepoInvitation[]>(fetch, token, `/repos/${fullName}/invitations?per_page=100`)
+}
+
+// Invite a co-author by their GitHub username: GitHub emails them; once
+// they accept they can change the repository. True when invited, false
+// when they could already.
+export async function inviteCollaborator(fetch: Fetch, token: string, fullName: string, login: string): Promise<boolean> {
+  const who = login.trim().replace(/^@/, '')
+  if (!/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(who)) throw new GitHubError(422, 'A GitHub username is letters, digits and dashes (as in github.com/username).')
+  try {
+    const r = await call<RepoInvitation | null>(fetch, token, `/repos/${fullName}/collaborators/${encodeURIComponent(who)}`, {
+      method: 'PUT', body: JSON.stringify({ permission: 'push' }),
+    })
+    return r !== null
+  } catch (e) {
+    if (e instanceof GitHubError && e.status === 404) throw new GitHubError(404, `GitHub has no user named ${who}, or you may not invite people to ${fullName}.`)
+    throw e
+  }
+}
+
+export function removeCollaborator(fetch: Fetch, token: string, fullName: string, login: string): Promise<null> {
+  return call<null>(fetch, token, `/repos/${fullName}/collaborators/${encodeURIComponent(login)}`, { method: 'DELETE' })
+}
+
+export function cancelInvitation(fetch: Fetch, token: string, fullName: string, id: number): Promise<null> {
+  return call<null>(fetch, token, `/repos/${fullName}/invitations/${id}`, { method: 'DELETE' })
+}
+
+// The invitations waiting for the signed-in user.
+export function myInvitations(fetch: Fetch, token: string): Promise<MyInvitation[]> {
+  return call<MyInvitation[]>(fetch, token, '/user/repository_invitations?per_page=100')
+}
+
+export function acceptInvitation(fetch: Fetch, token: string, id: number): Promise<null> {
+  return call<null>(fetch, token, `/user/repository_invitations/${id}`, { method: 'PATCH' })
+}

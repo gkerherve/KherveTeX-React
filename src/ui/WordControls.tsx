@@ -14,6 +14,8 @@ const MODES: [EditMode, string, string, string][] = [
   ['viewing', 'Viewing', 'Read the document; nothing can be changed', 'mode_viewing'],
 ]
 const SHARES: [string, string, string][] = [
+  ['coauthors', 'Work on it with co-authors…', 'Invite people to write it with you; each sync merges everyone\'s changes'],
+  ['sync', 'Sync with co-authors', 'Send your changes and bring theirs in (saving does it too)'],
   ['share:overleaf', 'Send to Overleaf', 'Put this version in your Overleaf project (needs Git access on Overleaf)'],
   ['share:overleaf_zip', 'Download for Overleaf (.zip)…', 'A zip to upload as a new Overleaf project (free plan)'],
   ['share:email_pdf', 'Email the PDF (Mail)', 'Compile, then a new mail in Mail with the PDF attached'],

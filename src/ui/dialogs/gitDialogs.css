@@ -70,3 +70,14 @@
 .gh-tag { font-size: 10px; padding: 0 4px; border: 1px solid currentColor; border-radius: 6px; }
 .gh-status { padding: 6px 8px; background: #eef6ee; border: 1px solid #b5d8b5; white-space: pre-wrap; }
 .gh-status.error { background: #fdf0ef; border-color: #e5b4ae; }
+/* Review ▸ Co-authors */
+.dlg-coauthors { width: min(640px, 96vw); }
+.ca-intro { margin: 0; white-space: normal; line-height: 1.45; color: #333; }
+.ca-people { display: flex; flex-direction: column; gap: 2px; padding: 4px 0; }
+.ca-person { display: flex; align-items: center; gap: 6px; padding: 3px 4px; }
+.ca-person .ca-dot { width: 8px; height: 8px; border-radius: 50%; background: #107c10; flex: none; }
+.ca-person.invited .ca-dot { background: #c8a000; }
+.ca-person.invited b { color: #666; }
+.ca-small { margin-left: auto; font-size: 11px; padding: 1px 8px; }
+.ca-primary { font-weight: 600; }
+.ca-check { display: flex; align-items: flex-start; gap: 6px; white-space: normal; }

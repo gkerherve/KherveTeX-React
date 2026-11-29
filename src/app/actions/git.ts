@@ -54,6 +54,20 @@ const NO_GIT_CLOUD = 'Git is not available in the browser version, so cloud '
 // The message commit_now asked for; the next save uses it once.
 let pendingCommitMsg: string | null = null
 
+// What sends a save to its remote: a sync with the co-authors
+// (actions/collab.ts) - their changes merged in, yours sent - else a push.
+type Uploader = (folder: string, fileStem: string | null) => Promise<void>
+let uploader: Uploader | null = null
+export function setUploader(u: Uploader | null): void {
+  uploader = u
+}
+// What Download latest does: the same sync (theirs merged into yours), not
+// a fast-forward that stops when both of you changed something.
+let puller: (() => Promise<void>) | null = null
+export function setPuller(p: (() => Promise<void>) | null): void {
+  puller = p
+}
+
 // _git_snapshot: commit the save (only `fileStem`'s files when given) and
 // push in the background if a remote is set.
 export async function gitSnapshot(folder: string, name: string, fileStem: string | null): Promise<void> {
@@ -73,7 +87,8 @@ export async function gitSnapshot(folder: string, name: string, fileStem: string
       // editor every time the user hits Ctrl+S. The save itself already
       // happened locally; the push status is reported by onGitDone.
       showMessage('✔ Saved and snapshot created — uploading…', 0)
-      startGitWorker('push', folder, 'origin')
+      if (uploader) void uploader(folder, fileStem)
+      else startGitWorker('push', folder, 'origin')
     } else {
       showMessage('✔ Saved and snapshot created '
         + '(use Git → Connect to GitHub to enable cloud backup)', 6000)
@@ -242,6 +257,10 @@ async function pullFromRemote(): Promise<void> {
     const chosen = await promptItem('Download from…', 'Which cloud service?', remotes.map(([n]) => n), 0)
     if (chosen === null) return
     remoteName = chosen
+  }
+  if (puller) {
+    await puller()
+    return
   }
   // Never a second network operation while one runs: two threads racing on
   // the same repo can crash libgit2.

@@ -12,7 +12,7 @@ import { offerSaveBefore, openPath, save } from './file'
 
 let session: GitHubSession | null = null
 
-function githubSession(): GitHubSession {
+export function githubSession(): GitHubSession {
   if (!session) {
     const pf = platform()
     session = new GitHubSession({
@@ -27,7 +27,7 @@ function githubSession(): GitHubSession {
   return session
 }
 
-async function openGitHub(): Promise<void> {
+export async function openGitHub(): Promise<void> {
   if (!git().isAvailable()) {
     await warning('GitHub', 'GitHub needs the kTeX desktop app (git is not available in the browser version).')
     return

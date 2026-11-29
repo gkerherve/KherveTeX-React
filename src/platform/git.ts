@@ -47,6 +47,9 @@ export interface Identity {
 // (ok, message), as the Python functions return.
 export type GitResult = [boolean, string]
 
+export type { SyncState } from '../core/syncState.ts'
+import type { SyncState } from '../core/syncState.ts'
+
 export interface GitBackend {
   isAvailable(): boolean
   initRepo(repoDir: string): Promise<boolean>
@@ -73,6 +76,15 @@ export interface GitBackend {
   defaultSignature(repoDir: string): Promise<Identity | null>
   // Download a repository (GitHub with the user's sign-in) into a new folder.
   clone?(url: string, dest: string): Promise<GitResult>
+  // Working together (src/app/collab.ts): download without merging, where
+  // the copies stand, a file as it is in a commit, take the remote's copy,
+  // record a merge, and sign commits with the user's name.
+  fetch?(repoDir: string, remoteName?: string): Promise<GitResult>
+  syncState?(repoDir: string, remoteName?: string): Promise<SyncState | null>
+  fileAt?(repoDir: string, oid: string, path: string): Promise<Uint8Array | null>
+  fastForward?(repoDir: string, oid: string): Promise<GitResult>
+  commitMerge?(repoDir: string, theirs: string, message: string, paths: string[]): Promise<string | null>
+  ensureIdentity?(repoDir: string, name: string, email: string): Promise<boolean>
 }
 
 export const tauriGit: GitBackend = {
@@ -99,6 +111,15 @@ export const tauriGit: GitBackend = {
   diffForCommit: (repoDir, oid) => invoke('git_diff_for_commit', { repoDir, oid }),
   defaultSignature: (repoDir) => invoke('git_default_signature', { repoDir }),
   clone: (url, dest) => invoke('git_clone', { url, dest }),
+  fetch: (repoDir, remoteName = 'origin') => invoke('git_fetch', { repoDir, remoteName }),
+  syncState: (repoDir, remoteName = 'origin') => invoke('git_sync_state', { repoDir, remoteName }),
+  fileAt: async (repoDir, oid, path) => {
+    const b = await invoke<number[] | null>('git_file_at', { repoDir, oid, path })
+    return b ? new Uint8Array(b) : null
+  },
+  fastForward: (repoDir, oid) => invoke('git_fast_forward', { repoDir, oid }),
+  commitMerge: (repoDir, theirs, message, paths) => invoke('git_commit_merge', { repoDir, theirs, message, paths }),
+  ensureIdentity: (repoDir, name, email) => invoke('git_ensure_identity', { repoDir, name, email }),
 }
 
 const UNAVAILABLE = 'Git is not available in the browser version.'
