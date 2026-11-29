@@ -147,9 +147,19 @@ function settleRange(state: EditorState, all: boolean): { from: number; to: numb
 // What Accept / Reject (this one, or all) would settle: each change's
 // text, kind and author, neighbouring pieces of one change joined.
 export function changesToSettle(state: EditorState, all: boolean): { kind: 'ins' | 'del'; text: string; author: string; time: string }[] {
+  return changesWithPlace(state, all).map(({ from: _f, to: _t, ...c }) => c)
+}
+
+// Every tracked change not yet accepted or rejected, where it is
+// (Review ▸ Decisions lists them).
+export function pendingChanges(state: EditorState): { kind: 'ins' | 'del'; text: string; author: string; time: string; from: number; to: number }[] {
+  return changesWithPlace(state, true)
+}
+
+function changesWithPlace(state: EditorState, all: boolean): { kind: 'ins' | 'del'; text: string; author: string; time: string; from: number; to: number }[] {
   const range = settleRange(state, all)
   if (!range) return []
-  const out: { kind: 'ins' | 'del'; text: string; author: string; time: string; to: number }[] = []
+  const out: { kind: 'ins' | 'del'; text: string; author: string; time: string; from: number; to: number }[] = []
   state.doc.nodesBetween(range.from, range.to, (node, pos) => {
     if (!node.isText) return true
     for (const m of node.marks) {
@@ -159,11 +169,11 @@ export function changesToSettle(state: EditorState, all: boolean): { kind: 'ins'
       const text = node.text!.slice(a - pos, b - pos)
       const last = out[out.length - 1]
       if (last && last.kind === kind && last.author === m.attrs.author && last.to === a) { last.text += text; last.to = b }
-      else out.push({ kind, text, author: m.attrs.author, time: m.attrs.time, to: b })
+      else out.push({ kind, text, author: m.attrs.author, time: m.attrs.time, from: a, to: b })
     }
     return false
   })
-  return out.map(({ to: _, ...c }) => c)
+  return out
 }
 
 function settle(accept: boolean, all: boolean): Command {

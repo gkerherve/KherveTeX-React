@@ -1097,11 +1097,14 @@ export const acceptComment: Command = (state, dispatch) => {
   return true
 }
 
-// reject_comment: the commented text goes.
+// reject_comment: the comment is turned down - it goes, and the text stays
+// (it used to delete the commented text, which with Track Changes on was
+// struck through and kept the comment). Accept and Reject differ only in
+// what Review ▸ Decisions records.
 export const rejectComment: Command = (state, dispatch) => {
   const r = selectionOrComment(state)
   if (!r) return false
-  if (dispatch) dispatch(state.tr.delete(r.from, r.to))
+  if (dispatch) dispatch(state.tr.removeMark(r.from, r.to, schema.marks.comment))
   return true
 }
 

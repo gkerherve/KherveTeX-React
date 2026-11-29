@@ -1,7 +1,11 @@
 // The review margin: Word's comment balloons beside the page. Each
 // comment mark (grouped by gid) gets a card level with its text, showing
-// author, date and note, with Accept (keep the text, drop the note) and
-// Reject (remove the commented text). A click on a card selects the text.
+// author, date and note, with Accept and Reject: either one clears the
+// comment and keeps the text; Review ▸ Decisions records which. A click on
+// a card selects the text.
+
+// Told of each decision (the app writes it into the Decisions list).
+export const reviewHooks = { decided: (_accept: boolean, _s: CommentSpan) => {} }
 import { TextSelection } from 'prosemirror-state'
 import type { EditorView } from 'prosemirror-view'
 import { schema } from './schema.ts'
@@ -68,6 +72,10 @@ export const REVIEW_COLUMN_PX = 290
 export const REVIEW_EVENT = 'kt-review-shown'
 let reviewShown = false
 export function hasReviewColumn(): boolean { return reviewShown }
+// Shown once in a document, the column stays (the last comment settled
+// made the page jump wider) until another document is opened.
+let reviewKept = false
+export function resetReviewColumn(): void { reviewKept = false }
 function setReviewShown(on: boolean): void {
   if (on === reviewShown) return
   reviewShown = on
@@ -100,19 +108,13 @@ export class ReviewMargin {
     setReviewShown(false)
   }
 
-  private accept(s: CommentSpan): void {
+  // Accept or Reject: the comment goes, its text stays.
+  private settle(s: CommentSpan, accept: boolean): void {
     const v = this.view()
     const tr = v.state.tr
     for (const r of s.ranges) tr.removeMark(r.from, r.to, schema.marks.comment)
     v.dispatch(tr)
-    v.focus()
-  }
-
-  private reject(s: CommentSpan): void {
-    const v = this.view()
-    const tr = v.state.tr
-    for (const r of [...s.ranges].reverse()) tr.delete(r.from, r.to)
-    v.dispatch(tr)
+    reviewHooks.decided(accept, s)
     v.focus()
   }
 
@@ -126,10 +128,20 @@ export class ReviewMargin {
     const v = this.view()
     if (!v.dom.isConnected) return
     const spans = commentSpans(v)
-    this.mount.classList.toggle('kt-has-review', spans.length > 0)
-    setReviewShown(spans.length > 0)
+    if (spans.length) reviewKept = true
+    const shown = spans.length > 0 || reviewKept
+    this.mount.classList.toggle('kt-has-review', shown)
+    setReviewShown(shown)
     this.el.replaceChildren()
-    if (!spans.length) return
+    if (!spans.length) {
+      if (shown) {
+        const none = document.createElement('div')
+        none.className = 'kt-review-none'
+        none.textContent = 'No comments left. Review ▸ Decisions lists the ones accepted or rejected.'
+        this.el.appendChild(none)
+      }
+      return
+    }
     const box = this.mount.getBoundingClientRect()
     const scale = box.width / (this.mount.offsetWidth || 1) || 1
     const { from: selFrom, to: selTo } = v.state.selection
@@ -157,12 +169,12 @@ export class ReviewMargin {
       btns.className = 'kt-review-btns'
       const ok = document.createElement('button')
       ok.textContent = '✓ Accept'
-      ok.title = 'Keep the text, remove the comment'
-      ok.onclick = e => { e.stopPropagation(); this.accept(s) }
+      ok.title = 'Accept the comment: it is cleared, the text stays as it is, and Review ▸ Decisions lists it as accepted'
+      ok.onclick = e => { e.stopPropagation(); this.settle(s, true) }
       const no = document.createElement('button')
       no.textContent = '✕ Reject'
-      no.title = 'Remove the commented text'
-      no.onclick = e => { e.stopPropagation(); this.reject(s) }
+      no.title = 'Reject the comment: it is cleared, the text stays as it is, and Review ▸ Decisions lists it as rejected'
+      no.onclick = e => { e.stopPropagation(); this.settle(s, false) }
       btns.append(ok, no)
       card.append(head, quote, note, btns)
       card.onclick = () => this.select(s)

@@ -19,6 +19,7 @@ import { dirname } from '../../core/paths.ts'
 import * as C from '../../editor/commands.ts'
 import { toggleNoCompile } from '../../editor/noCompile.ts'
 import * as T from '../../editor/track.ts'
+import { commentSpans, reviewHooks } from '../../editor/reviewMargin.ts'
 import { editor } from '../../editor/controller.ts'
 import { showFindBar } from '../../ui/dialogs/FindBar.tsx'
 import { askCrossRef, boxStyleDialog, promptItem, promptText, type CrossRefEntry } from '../../ui/dialogs/EditorDialogs.tsx'
@@ -57,6 +58,18 @@ function decide(accept: boolean, all: boolean): boolean {
     if (ed) ed.setMeta({ ...ed.meta, review_log: [...(ed.meta.review_log ?? []), ...entries] })
   }
   return ok
+}
+
+// A comment card's Accept or Reject (editor/reviewMargin.ts): into the
+// Decisions list as the ribbon's Accept and Reject put it.
+reviewHooks.decided = (accept, s) => {
+  const ed = editor()
+  if (!ed) return
+  const entry: M.ReviewEntry = {
+    decision: accept ? 'accepted' : 'rejected', kind: 'comment', text: s.text, ...(s.note ? { note: s.note } : {}),
+    author: s.author, ...(s.timestamp ? { made: s.timestamp } : {}), by: userName() || 'Author', at: new Date().toISOString(),
+  }
+  ed.setMeta({ ...ed.meta, review_log: [...(ed.meta.review_log ?? []), entry] })
 }
 
 function run(cmd: C.Command): boolean {
@@ -471,12 +484,39 @@ const actions: Record<string, Handler> = {
     const e = editor()
     if (!e) return
     const { reviewLogDialog } = await import('../../ui/dialogs/ReviewLogDialog.tsx')
-    await reviewLogDialog(e.meta.review_log ?? [], () => {
+    // What is not decided yet: the tracked changes, then the comments, in
+    // the order of the text.
+    const places = () => {
       const ed = editor()
-      if (!ed) return
-      const { review_log: _, ...rest } = ed.meta
-      void _
-      ed.setMeta(rest)
+      if (!ed) return []
+      const changes = T.pendingChanges(ed.view.state).map(c => ({
+        item: { kind: c.kind === 'ins' ? 'insertion' as const : 'deletion' as const, text: c.text, author: c.author, ...(c.time ? { made: c.time } : {}) },
+        from: c.from, to: c.to,
+      }))
+      const comments = commentSpans(ed.view).map(c => ({
+        item: { kind: 'comment' as const, text: c.text, ...(c.note ? { note: c.note } : {}), author: c.author, ...(c.timestamp ? { made: c.timestamp } : {}) },
+        from: c.from, to: c.to,
+      }))
+      return [...changes, ...comments].sort((a, b) => a.from - b.from)
+    }
+    await reviewLogDialog({
+      entries: () => editor()?.meta.review_log ?? [],
+      pending: () => places().map(p => p.item),
+      goTo: i => {
+        const ed = editor()
+        const p = places()[i]
+        if (!ed || !p) return
+        const st = ed.view.state
+        ed.view.dispatch(st.tr.setSelection(TextSelection.create(st.doc, p.from, Math.min(p.to, st.doc.content.size))).scrollIntoView())
+        ed.view.focus()
+      },
+      clear: () => {
+        const ed = editor()
+        if (!ed) return
+        const { review_log: _, ...rest } = ed.meta
+        void _
+        ed.setMeta(rest)
+      },
     })
   },
   accept_all: () => { if (!decide(true, true)) status('No tracked changes.') },

@@ -775,6 +775,7 @@ div.kt-box {
   color: #222;
 }
 .kt-pages:not(.kt-has-review) .kt-review { display: none; }
+.kt-review-none { position: absolute; top: 0; left: 0; right: 0; padding: 8px 10px; color: #888; font: 12px/1.4 system-ui, sans-serif; }
 .kt-review-card {
   position: absolute;
   left: 0;

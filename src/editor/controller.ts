@@ -50,7 +50,7 @@ import { editorKeymaps } from './keymap.ts'
 import { loadFonts, pdfFont, primaryFamily } from './latexFonts.ts'
 import { anchorTargets, screenFontFor, type DocLayout, type PageAnchor, type PageGeometry } from './layout.ts'
 import { computeColumnSpacers, computeSpacers, refreshColumns, sameSpacers, type PageStart } from './paginate.ts'
-import { layoutKey, layoutPlugin, widgetGuardPlugin, runInHitPlugin, pagesKey, pagesPlugin } from './plugins.ts'
+import { layoutKey, layoutPlugin, widgetGuardPlugin, runInHitPlugin, pagesKey, pagesPlugin, type Spacer } from './plugins.ts'
 import { bibliographyPlugin } from './bibView.ts'
 import { moderncvPlugin } from './cvView.ts'
 import { isFreePoster, posterBackground, posterClass, posterPlugin } from './posterView.ts'
@@ -60,7 +60,7 @@ import { SPELL_CURRENT, SPELL_REFRESH, spellCurrentPlugin, spellPlugin } from '.
 import { misspellings, replaceWord } from './spellList.ts'
 import { spellHighlighter } from '../spell/shared.ts'
 import { nodeViews, type ViewHost } from './views.ts'
-import { ReviewMargin } from './reviewMargin.ts'
+import { resetReviewColumn, ReviewMargin } from './reviewMargin.ts'
 import { absoluteFigurePaths, imageFiles, isPicturePaste } from './pictureTransfer.ts'
 import { resolvedSourceDir } from '../app/compile.ts'
 
@@ -139,6 +139,8 @@ export class EditorController implements ViewHost {
   private resolverTimer = 0
   private pageTimer = 0
   private pageIter = 0
+  // The breaks the last pass started from (to see them flip back).
+  private prevSpacers: readonly Spacer[] | null = null
   private columnShrink: number[] = []
   // Columns: px taken off the spanner before each sheet (paginate.ts).
   private columnNudge: number[] = []
@@ -523,6 +525,8 @@ export class EditorController implements ViewHost {
   // set_document: the document replaced wholesale (open, new, Code tab).
   reload(doc: M.Document): void {
     this.exportQueued = false
+    // Another document: the comment column shows only if it has comments.
+    resetReviewColumn()
     this.pdfFurniture = null
     this.view.updateState(this.makeState(doc))
     this.refreshResolverNow()
@@ -1001,11 +1005,18 @@ export class EditorController implements ViewHost {
         { notes: this.footnoteBoxes(geo).map(n => ({ pos: n.pos, height: n.height })) }, this.columnNudge)
       : computeSpacers(this.view, geo, this.flowEl, own ? [] : starts, pdfPaged, figuresFloat(this.meta), allStarts ? this.pdfPages : 0,
         this.anchorsDoc === this.view.state.doc, pdfPaged ? this.pdfPages : 0, old, this.editedSincePdf())
-    if (!sameSpacers(old, spacers) && this.pageIter < (geo.cols > 1 ? 14 : 6)) {
+    // Two layouts, each giving the other (a line on the edge of a sheet):
+    // the breaks flip back and forth and never settle. Keep these and
+    // finish, so the sheets are counted - before, the count of an earlier
+    // layout stayed (an empty sheet at the end).
+    const flipping = this.pageIter > 0 && this.prevSpacers !== null && sameSpacers(this.prevSpacers, spacers)
+    if (!sameSpacers(old, spacers) && !flipping && this.pageIter < (geo.cols > 1 ? 14 : 6)) {
       this.pageIter += 1
+      this.prevSpacers = old
       this.view.dispatch(this.view.state.tr.setMeta(pagesKey, spacers).setMeta('addToHistory', false))
       return
     }
+    this.prevSpacers = null
     this.sheets = measure.sheets
     refreshColumns(this.flowEl)
     this.paint(geo)

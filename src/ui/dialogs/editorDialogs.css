@@ -122,6 +122,9 @@
 .rl-dec { font-weight: 600; }
 .rl-row.accepted .rl-dec { color: #1d6b2f; }
 .rl-row.rejected .rl-dec { color: #a33; }
+.rl-row.pending { cursor: pointer; }
+.rl-row.pending .rl-dec { color: #8a5a00; }
+.rl-row.pending:hover { background: #fff6e0; }
 .rl-kind { color: #666; }
 .rl-text { min-width: 0; overflow-wrap: anywhere; }
 .rl-text .ins { text-decoration: underline; color: #1f4e8c; }
