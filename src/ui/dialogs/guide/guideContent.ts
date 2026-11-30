@@ -160,8 +160,8 @@ ${([
   ['layout', 'Layout', 'Margins, orientation, paper size, columns, indents and spacing; header, footer, page numbers and header style; margin notes.', 'Page Setup'],
   ['view', 'View', 'Visual, Code and Console; the PDF panel and detached PDF; zoom; LaTeX source; the Documents panel.', 'Views'],
   ['references', 'References', 'Citations, the reference library and style; import from Zotero, Mendeley, EndNote, KherveRef or a file; footnotes; captions and cross-references.', 'Citations'],
-  ['review', 'Review', 'Spelling, comments, Track Changes, Accept / Reject, and sharing with Overleaf.', 'Comments'],
-  ['compile', 'Compile', 'Compile now, auto-compile, compile range, skip images, export PDF and print preview; version snapshots, the version history and GitHub.', 'Compile'],
+  ['review', 'Review', 'Spelling, comments, Track Changes, Accept / Reject, and co-authors in kTeX.', 'Comments'],
+  ['compile', 'Compile', 'Compile now, auto-compile, compile range, skip images, export PDF and print preview; Overleaf (sync, send, get changes); version snapshots, the version history and GitHub.', 'Compile'],
   ['examples', 'Examples', 'Ready-made documents and templates of every kind, and your own templates.', 'Examples & templates'],
 ] as [string, string, string, string][]).map(([f, name, text, group]) =>
   `<div class="g-tabrow"><div class="g-tabhead"><b>${name}</b><span>${text}</span>${show(name, group, 'Show me')}</div><img src="${IMG(`tab-${f}.webp`)}" alt="The ${name} tab" loading="lazy"></div>`).join('')}

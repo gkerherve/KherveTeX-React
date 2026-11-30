@@ -6,6 +6,7 @@ import { OPTIONAL_TABS } from '../officeRibbon.ts'
 import { useEffect, useState, type ReactNode } from 'react'
 import type { LayoutMode } from '../../app/store'
 import { runAction } from '../../app/actions'
+import { overleafLinked } from '../../app/actions/overleaf'
 import { AUTOCORRECT_LIST, pref, prefsChanged, setPref, type TrackLook } from '../../app/prefs'
 import { platform } from '../../platform/index'
 import { setSetting, setting } from '../../platform/settings'
@@ -38,7 +39,7 @@ const PANES: Pane[] = [
   { key: 'access', title: 'Accessibility', icon: 'pref_access', section: SECTIONS[0],
     words: 'larger controls ribbon' },
   { key: 'save', title: 'Save', icon: 'file_save', section: SECTIONS[1],
-    words: 'autosave automatically minutes version history snapshot' },
+    words: 'autosave automatically minutes version history snapshot overleaf autosync sync project link' },
   { key: 'track', title: 'Track Changes', icon: 'track_changes', section: SECTIONS[1],
     words: 'mark-up insertions deletions underline strikethrough colour author' },
   { key: 'user', title: 'User Information', icon: 'pref_user', section: SECTIONS[2],
@@ -275,7 +276,30 @@ function Save() {
         <input type='number' min={1} max={120} value={min || 10} disabled={min <= 0} style={{ width: 60 }}
           onChange={e => setMin(Math.max(1, Math.min(120, Number(e.target.value) || 10)))} /> minutes</label>
     </Group>
+    <OverleafPrefs />
   </>)
+}
+
+// Overleaf: AutoSync (the switch on the title bar) and the linked project.
+function OverleafPrefs() {
+  const [on] = usePref('overleaf/auto_sync')
+  const [every, setEvery] = usePref('overleaf/sync_minutes')
+  const [linked, setLinked] = useState(overleafLinked())
+  const run = async (id: string) => { await runAction(id); setLinked(overleafLinked()) }
+  return (
+    <Group title='Overleaf'>
+      <Check label='AutoSync with Overleaf' value={on} onChange={v => { if (v !== on) void run('overleaf_auto_sync') }}
+        note='Co-authors’ changes on Overleaf (text and pictures) come in, and yours, once saved, go out. While you have unsaved changes it waits for the next save.' />
+      <label className='pf-row'><span className='pf-row-label'>Sync every:</span>
+        <input type='number' min={1} max={60} value={every || 1} disabled={!on} style={{ width: 60 }}
+          onChange={e => setEvery(Math.max(1, Math.min(60, Number(e.target.value) || 1)))} /> minutes</label>
+      <div className='pf-row'><span className='pf-row-label'>Project:</span>
+        <span>{linked ? linked.label : 'not linked yet'}</span>
+        <button type='button' onClick={() => { void run('overleaf_link') }}>{linked ? 'Change…' : 'Link…'}</button>
+        {linked && <button type='button' onClick={() => { void runAction('overleaf_open') }}>Open in Overleaf</button>}
+      </div>
+    </Group>
+  )
 }
 
 function Track() {

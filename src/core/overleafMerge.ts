@@ -22,7 +22,9 @@
 
 import { contentId, lcsPairs, mergeDocuments, type MergeOptions, type MergeReport } from './docMerge.ts'
 import { importTex, type ImportFs } from './importers.ts'
-import type { Block, DocMeta, Document, Inline } from './model.ts'
+import { bundleFigures, FIGURE_SIBLINGS, type FileAccess } from './kdocz.ts'
+import { isAbsolute, join } from './paths.ts'
+import type { Block, DocMeta, Document, Figure, Inline } from './model.ts'
 import { fromJson, toJson } from './model.ts'
 
 export interface OverleafBase {
@@ -30,6 +32,20 @@ export interface OverleafBase {
   tex: string
   // The document that LaTeX stands for.
   doc: Document
+  // Each picture file of the project the LaTeX includes (and its siblings:
+  // a drawing's .png, .svg and .pdf), by its path in the project: its
+  // content then, and the figure picture it stands for in `doc`. A picture
+  // replaced on Overleaf (same name, new content) is found by it.
+  pictures?: Record<string, PictureFile>
+}
+
+export interface PictureFile {
+  // contentId of the file.
+  id: string
+  // The figure picture in the base document ('kfig:<id>.png').
+  canon: string
+  // The figure's source ('drawing', 'chart'...) for its main picture.
+  source?: string
 }
 
 // Every word of a block (its text, equations, captions, cells), squeezed to
@@ -244,22 +260,160 @@ export interface OverleafFileMerge extends OverleafMerge {
 }
 
 // mergeFromOverleaf with the pictures compared by content. `readOurs` reads
-// a picture of the open document; `folder` is the Overleaf project's.
+// a picture of the open document; `folder` is the Overleaf project's;
+// `readTheirs` reads a file of it (a path in the project).
 export async function mergeOverleafVersion(base: OverleafBase, ours: Document, theirTex: string, opt: MergeOptions,
   folder: string, fs: ImportFs, readOurs: Reader, readTheirs: Reader): Promise<OverleafFileMerge> {
   const files = new Map<string, string>()
   const o = await figuresByContent(ours, readOurs, files)
-  if (theirTex === base.tex) {
+  const now = await picturesNow(base, theirTex, readTheirs)
+  if (theirTex === base.tex && !now.replaced.size) {
     return { doc: ours, base, report: { fromThem: 0, clashes: 0, bothKept: 0, tracked: 0 }, unchanged: true, files }
   }
-  const t = await figuresByContent(theirChanges(base, theirTex, folder, fs).doc, readTheirs, files)
+  const their = theirPictures(theirChanges(base, theirTex, folder, fs).doc, base, now, files)
+  const t = await figuresByContent(their, readTheirs, files)
   const { doc, report } = mergeDocuments(base.doc, o, t, opt)
-  return { doc, base: { tex: theirTex, doc: t }, report, unchanged: false, files }
+  return { doc, base: { tex: theirTex, doc: t, pictures: now.pictures }, report, unchanged: false, files }
+}
+
+// ---------- the picture files of the project ----------
+
+// Every file the LaTeX includes, with its siblings, as written in it.
+const INCLUDE = /\\includegraphics\s*(?:\[[^\]]*\])?\s*\{([^}]*)\}/g
+const GUESS_EXT = ['.pdf', '.png', '.jpg', '.jpeg', '.eps']
+const SIBLING_EXT = [...new Set(['.png', '.jpg', '.jpeg', '.pdf', ...Object.values(FIGURE_SIBLINGS).flat()])]
+const stemOf = (p: string) => p.replace(/(\.chart\.json|\.flow\.json|\.[^./]*)$/, '')
+
+async function includedFiles(tex: string, read: Reader): Promise<{ printed: Set<string>; all: Map<string, Uint8Array> }> {
+  const printed = new Set<string>(), all = new Map<string, Uint8Array>()
+  for (const m of tex.matchAll(INCLUDE)) {
+    const p = m[1].trim()
+    if (!p) continue
+    let path = p, data = await read(p).catch(() => null)
+    if (!data && !/\.[a-z]+$/i.test(p)) {
+      for (const e of GUESS_EXT) { data = await read(p + e).catch(() => null); if (data) { path = p + e; break } }
+    }
+    if (!data) continue
+    printed.add(path)
+    all.set(path, data)
+    for (const e of SIBLING_EXT) {
+      const sib = stemOf(path) + e
+      if (all.has(sib)) continue
+      const d = await read(sib).catch(() => null)
+      if (d) all.set(sib, d)
+    }
+  }
+  return { printed, all }
+}
+
+const extOf = (p: string) => { const m = /\.[^./]*$/.exec(p); return m ? m[0] : '' }
+
+// The project's pictures now, against the base's: which files they
+// replaced (same path, new content), and the pictures of the new base.
+async function picturesNow(base: OverleafBase, theirTex: string, readTheirs: Reader): Promise<{
+  pictures: Record<string, PictureFile>; replaced: Map<string, string>
+}> {
+  const known = base.pictures ?? {}
+  const { printed, all } = await includedFiles(theirTex, readTheirs)
+  const pictures: Record<string, PictureFile> = {}
+  // A printed file of theirs that is not what it was: its new content name.
+  const replaced = new Map<string, string>()
+  for (const [path, data] of all) {
+    const id = contentId(data)
+    const was = known[path]
+    if (was && was.id === id) { pictures[path] = was; continue }
+    const canon = `kfig:${id}${extOf(path)}`
+    pictures[path] = { id, canon }
+    if (was && printed.has(path)) replaced.set(was.canon, path)
+  }
+  return { pictures, replaced }
+}
+
+// Their document's figures named as the base's: a picture they did not
+// touch is the base's (a drawing stays a drawing), a picture they replaced
+// is theirs (by content), wherever the figure came from.
+function theirPictures(doc: Document, base: OverleafBase, now: { replaced: Map<string, string> }, files: Map<string, string>): Document {
+  const known = base.pictures ?? {}
+  // The content name of a replaced picture: its file in the project.
+  const replacedBy = new Map<string, string>()
+  for (const [canon, path] of now.replaced) replacedBy.set(canon, path)
+  const slot = (p: string, main: boolean, fig: Figure): { path: string; source?: string } => {
+    const was = known[p]
+    if (p.startsWith('kfig:')) {
+      const path = replacedBy.get(p)
+      // What LaTeX prints is theirs now: a plain picture of it.
+      return path ? { path, source: main && fig.source ? '' : undefined } : { path: p }
+    }
+    if (was && !now.replaced.has(was.canon)) {
+      return { path: was.canon, source: main && was.source ? was.source : undefined }
+    }
+    return { path: p }
+  }
+  void files
+  return {
+    ...doc,
+    children: doc.children.map(b => {
+      if (b.type !== 'Figure' || !b.path) return b
+      const m = slot(b.path, true, b)
+      const extra = b.extra?.map(e => ({ ...e, path: e.path ? slot(e.path, false, b).path : e.path }))
+      return { ...b, path: m.path, ...(m.source !== undefined ? { source: m.source } : {}), ...(extra ? { extra } : {}) }
+    }),
+  }
+}
+
+// The picture files of `tex` in the project, for a base made from it.
+export async function picturesFor(base: OverleafBase, tex: string, read: Reader): Promise<Record<string, PictureFile>> {
+  return (await picturesNow(base, tex, read)).pictures
+}
+
+// Whether anything changed on Overleaf since the base: its LaTeX, or a
+// picture replaced under the same name.
+export async function changedOnOverleaf(base: OverleafBase, theirTex: string, readTheirs: Reader): Promise<boolean> {
+  return theirTex !== base.tex || (await picturesNow(base, theirTex, readTheirs)).replaced.size > 0
+}
+
+// The base after a send: the LaTeX sent, the document (pictures by
+// content) and each picture file sent, from the same bundling the send
+// did. `place` moves figures/figure_001.png where the project keeps it
+// (figures/<document>/... in a project of several documents).
+export async function sentBase(doc: Document, tex: string, baseDir: string, fs: FileAccess,
+  place: (arc: string) => string = a => a): Promise<OverleafBase> {
+  const read: Reader = async p => {
+    const abs = isAbsolute(p) ? p : join(baseDir, p)
+    return (await fs.exists(abs)) ? fs.read(abs) : null
+  }
+  const canonDoc = await figuresByContent(doc, read, new Map())
+  const [bundled, images] = await bundleFigures(doc, baseDir, fs)
+  const srcOf = new Map(images.map(([src, arc]) => [arc, src]))
+  const pictures: Record<string, PictureFile> = {}
+  const add = async (arc: string, canon: string, source?: string) => {
+    if (!srcOf.has(arc)) return
+    const stem = stemOf(arc)
+    for (const [a, src] of srcOf) {
+      if (a !== arc && stemOf(a) !== stem) continue
+      const data = await fs.read(src)
+      pictures[place(a)] = { id: contentId(data), canon, ...(source ? { source } : {}) }
+    }
+  }
+  for (let i = 0; i < doc.children.length; i++) {
+    const b = bundled.children[i], c = canonDoc.children[i]
+    if (b.type !== 'Figure' || c.type !== 'Figure' || !b.path) continue
+    await add(b.path, c.path, c.source || undefined)
+    for (const [k, e] of (b.extra ?? []).entries()) if (e.path) await add(e.path, c.extra![k].path)
+  }
+  return { tex, doc: canonDoc, pictures }
+}
+
+// The picture files the base has and `tex` no longer includes: kTeX's own
+// (under figures/), to be removed from the project at the next send.
+export function picturesGone(base: OverleafBase | null, sentFiles: Iterable<string>): string[] {
+  const keep = new Set(sentFiles)
+  return Object.keys(base?.pictures ?? {}).filter(p => p.startsWith('figures/') && !keep.has(p))
 }
 
 // The base kept on disk (JSON): the LaTeX and the document.
 export function baseToJson(b: OverleafBase, extra: Record<string, unknown> = {}): string {
-  return JSON.stringify({ ...extra, tex: b.tex, document: JSON.parse(toJson(b.doc)) })
+  return JSON.stringify({ ...extra, tex: b.tex, document: JSON.parse(toJson(b.doc)), ...(b.pictures ? { pictures: b.pictures } : {}) })
 }
 export function baseFromJson(text: string): (OverleafBase & Record<string, unknown>) | null {
   try {

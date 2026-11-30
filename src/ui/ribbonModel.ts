@@ -597,6 +597,8 @@ const cmds: Command[] = [
   { id: 'commit_now', text: '&Save snapshot and upload', icon: 'commit',
     tooltip: 'Save your work, create a version snapshot, and upload it to the cloud' },
   { id: 'pull', text: '&Download latest from cloud' },
+  { id: 'overleaf_sync', text: 'S&ync with Overleaf', icon: 'sync',
+    tooltip: 'Saves, brings in what co-authors changed on Overleaf (text and pictures), sends what you changed, and says which in the status bar' },
   { id: 'overleaf_send', text: '&Send to Overleaf', icon: 'overleaf_send',
     tooltip: "Send this document to its Overleaf project. What co-authors changed there comes in first, so nothing of theirs is written over (the project link is asked the first time only)" },
   { id: 'overleaf_get', text: '&Get changes from Overleaf', icon: 'overleaf_get',
@@ -1266,8 +1268,6 @@ export const RIBBON_TABS: RibbonTab[] = [
     { label: 'Comments', large: ['comment'], rows: [['prev_change'], ['next_change']], text: true },
     { label: 'Tracking', large: ['track_changes'], rows: [['markup_view'], ['markup_options']], text: true },
     { label: 'Changes', large: ['accept_comment', 'reject_comment', 'review_log'] },
-    { label: 'Overleaf', large: ['overleaf_send', 'overleaf_get', 'overleaf_zip'],
-      rows: [['overleaf_open'], ['overleaf_link'], ['overleaf_zip_get']], text: true },
     { label: 'Co-authors (beta)', large: ['coauthors', 'sync'] },
   ] },
   // Compile and History in one tab: make the PDF, keep its versions.
@@ -1276,6 +1276,9 @@ export const RIBBON_TABS: RibbonTab[] = [
     { label: 'Engine', large: [{ widget: 'engine' }] },
     { label: 'Options', large: ['compile_range', 'skip_images'] },
     { label: 'Output', large: ['export_pdf', 'print_preview'] },
+    // Overleaf: where the LaTeX goes to be shared and compiled.
+    { label: 'Overleaf', large: ['overleaf_sync', 'overleaf_send', 'overleaf_get', 'overleaf_zip'],
+      rows: [['overleaf_open'], ['overleaf_link'], ['overleaf_zip_get']], text: true },
     { label: 'Versions', large: ['commit_now', 'history'] },
     { label: 'Cloud', large: ['github'] },
   ] },

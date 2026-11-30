@@ -71,9 +71,11 @@ export function isLegacyBundle(path: string): boolean {
   return s.endsWith('.kdocz') || s.endsWith('.ktexz')
 }
 
-const FIGURE_SIBLINGS: Record<string, string[]> = {
+export const FIGURE_SIBLINGS: Record<string, string[]> = {
   drawing: ['.svg', '.pdf'],
   flowchart: ['.pdf', '.flow.json', '.tikz'],
+  // The PDF LaTeX includes and the spec the chart editor reopens.
+  chart: ['.pdf', '.chart.json'],
 }
 
 // A copy of `doc` whose Figure paths point at figures/…, plus the (source

@@ -229,7 +229,7 @@ function CoAuthorsDialog({ env, close }: { env: CoAuthorsEnv; close: Close<void>
         {env.available && (
           <p className='ca-more'>Also: <a href='#' onClick={e => { e.preventDefault(); close(); env.openAction('github') }}>the GitHub
             window</a> (publish to, or open from, any of your repositories) · <a href='#' onClick={e => { e.preventDefault(); close();
-            env.openAction('configure_remotes') }}>other Git servers (GitLab…)</a> · co-authors on Overleaf: Review ▸ Overleaf.</p>
+            env.openAction('configure_remotes') }}>other Git servers (GitLab…)</a> · co-authors on Overleaf: Compile ▸ Overleaf, or Share.</p>
         )}
 
         {(busy || message) && (

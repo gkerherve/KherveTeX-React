@@ -133,15 +133,28 @@ export async function mainTex(folder: string, io: OverleafIo = overleafIo()): Pr
 // Write `doc` as an Overleaf project into `folder`: the same files as
 // the LaTeX package export, plus any extra files (the bibliography).
 export async function writeProject(doc: Document, baseDir: string, folder: string, fs: FileAccess,
-  mainName = 'main', extraFiles: Record<string, string> | null = null): Promise<string> {
+  mainName = 'main', extraFiles: Record<string, string> | null = null, written?: string[]): Promise<string> {
   const bundle = unzipSync(await exportLatexZip(doc, baseDir, fs, mainName))
   for (const [name, data] of Object.entries(bundle)) {
-    if (!name.endsWith('/')) await fs.write(join(folder, name), data)
+    if (!name.endsWith('/')) { await fs.write(join(folder, name), data); written?.push(name) }
   }
   for (const [name, text] of Object.entries(extraFiles ?? {})) {
     await fs.write(join(folder, name), strToU8(text))
+    written?.push(name)
   }
   return join(folder, `${mainName}.tex`)
+}
+
+// Picture files kTeX sent before (`previous`, paths in the project) that
+// this send does not write: a figure removed, or renumbered. Only kTeX's own
+// figures/ folder is cleared; a co-author's own files are never touched.
+async function removeGone(folder: string, previous: string[], written: Iterable<string>, io: OverleafIo): Promise<void> {
+  const keep = new Set(written)
+  for (const p of previous) {
+    if (p.startsWith('figures/') && !p.includes('..') && !keep.has(p) && await io.fs.exists(join(folder, p))) {
+      await io.removeTree(join(folder, p))
+    }
+  }
 }
 
 // The project's working copy, up to date with Overleaf (its folder).
@@ -176,10 +189,12 @@ export interface Sent {
 // push it. `fs` reads the document's figures (from `baseDir`).
 export async function pushProject(doc: Document, baseDir: string, folder: string, token: string,
   extraFiles: Record<string, string> | null = null, message = 'Update from kTeX',
-  io: OverleafIo = overleafIo(), fs: FileAccess = io.fs): Promise<Sent> {
+  io: OverleafIo = overleafIo(), fs: FileAccess = io.fs, previous: string[] = []): Promise<Sent> {
   const existing = await mainTex(folder, io)
   const mainName = existing ? stem(existing) : 'main'
-  const main = await writeProject(doc, baseDir, folder, fs, mainName, extraFiles)
+  const written: string[] = []
+  const main = await writeProject(doc, baseDir, folder, fs, mainName, extraFiles, written)
+  await removeGone(folder, previous, written, io)
   const tex = readText(await io.fs.read(main))
   const tree = await io.stageAll(folder)
   const head = await io.headTree(folder)
@@ -198,8 +213,9 @@ export async function pushProject(doc: Document, baseDir: string, folder: string
 // Write `files` (path in the project -> bytes) into the working copy and
 // push them: a project's master, documents and pictures.
 export async function pushFiles(folder: string, files: Record<string, Uint8Array>, token: string,
-  message = 'Update from kTeX', io: OverleafIo = overleafIo()): Promise<{ status: string; commit: string | null }> {
+  message = 'Update from kTeX', io: OverleafIo = overleafIo(), previous: string[] = []): Promise<{ status: string; commit: string | null }> {
   for (const [name, data] of Object.entries(files)) await io.fs.write(join(folder, name), data)
+  await removeGone(folder, previous, Object.keys(files), io)
   const tree = await io.stageAll(folder)
   const head = await io.headTree(folder)
   if (head !== null && head === tree) return { status: 'Overleaf already has this version.', commit: await io.headCommit?.(folder) ?? null }

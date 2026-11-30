@@ -5,7 +5,8 @@
 // (data-tauri-drag-region) and a double-click on it zooms it, as the
 // system's does. Shown in the macOS app only (or with ?titlebar in a
 // browser, to try it).
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { overleafLinked } from '../app/actions/overleaf'
 import { PREFS_EVENT, pref, setPref } from '../app/prefs'
 import { runAction } from '../app/actions'
 import { appStore } from '../app/store'
@@ -61,6 +62,13 @@ export function TitleBar() {
           <span className='tb-switch'><i /></span>
           <span className='tb-state'>{autosave ? 'On' : 'Off'}</span>
         </button>
+        <BarMenu label='AutoSave settings' rows={[
+          { head: autosave ? `Saved every ${Number(pref('save/autosave_minutes'))} min` : 'AutoSave is off' },
+          ...[1, 2, 5, 10].map(m => ({ text: `Every ${m} minute${m > 1 ? 's' : ''}`, on: autosave && Number(pref('save/autosave_minutes')) === m,
+            run: async () => { if (!autosave) await toggleAutosave(); if (appStore().get().path) setPref('save/autosave_minutes', m) } })),
+          '-',
+          { text: 'Save settings…', run: () => runAction('preferences', 'save') },
+        ]} />
         <button type='button' className='tb-btn' aria-label='Save' {...saveTip} onClick={() => { void runAction('save') }}>
           <Icon name='tb_save' size={16} />
         </button>
@@ -76,6 +84,21 @@ export function TitleBar() {
           <span className='tb-switch'><i /></span>
           <span className='tb-state'>{autosync ? 'On' : 'Off'}</span>
         </button>
+        <BarMenu label='Overleaf settings' rows={() => {
+          const linked = overleafLinked()
+          const every = Number(pref('overleaf/sync_minutes')) || 1
+          return [
+            { head: linked ? `Linked to Overleaf ${linked.label}` : 'Not linked to an Overleaf project yet' },
+            ...[1, 2, 5, 10].map(m => ({ text: `Sync every ${m} minute${m > 1 ? 's' : ''}`, on: autosync && every === m,
+              run: async () => { setPref('overleaf/sync_minutes', m); if (!autosync) await runAction('overleaf_auto_sync') } })),
+            '-',
+            { text: 'Sync now', run: () => runAction('overleaf_sync') },
+            ...(linked ? [{ text: 'Open in Overleaf', run: () => runAction('overleaf_open') }] : []),
+            { text: linked ? 'Link to another Overleaf project…' : 'Link to an Overleaf project…', run: () => runAction('overleaf_link') },
+            '-',
+            { text: 'Overleaf settings…', run: () => runAction('preferences', 'save') },
+          ]
+        }} />
         <button type='button' className='tb-export' aria-label='Sync with Overleaf'
           title='Sync with Overleaf now: saves, brings in what co-authors changed there, sends what you changed, and says which in the status bar.'
           onClick={() => { void runAction('overleaf_sync') }}>
@@ -84,6 +107,41 @@ export function TitleBar() {
       </div>
       <div className='tb-title' data-tauri-drag-region>{title}</div>
       <div className='tb-right' data-tauri-drag-region><WordControls onBar /></div>
+    </div>
+  )
+}
+
+// A ▾ beside a switch: its settings, as a small menu.
+type BarRow = { head: string } | { text: string; on?: boolean; run: () => unknown } | '-'
+
+function BarMenu({ label, rows }: { label: string; rows: BarRow[] | (() => BarRow[]) }) {
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const away = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }
+    document.addEventListener('mousedown', away)
+    return () => document.removeEventListener('mousedown', away)
+  }, [open])
+  const list = open ? (typeof rows === 'function' ? rows() : rows) : []
+  return (
+    <div className='tb-drop' ref={box}>
+      <button type='button' className='tb-caret' aria-label={label} title={label} aria-haspopup='menu' aria-expanded={open}
+        onClick={() => setOpen(!open)}>▾</button>
+      {open && (
+        <div className='rb-pop tb-pop' role='menu' aria-label={label}>
+          {list.map((r, k) => {
+            if (r === '-') return <div key={k} className='rb-pop-sep' role='separator' />
+            if ('head' in r) return <div key={k} className='tb-pop-head'>{r.head}</div>
+            return (
+              <button key={k} type='button' role={r.on === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={r.on}
+                className={r.on ? 'on' : ''} onClick={() => { setOpen(false); void r.run() }}>
+                <span className='tb-pop-check'>{r.on ? '✓' : ''}</span><span><b>{r.text}</b></span>
+              </button>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }

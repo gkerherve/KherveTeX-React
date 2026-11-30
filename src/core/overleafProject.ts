@@ -20,7 +20,7 @@ import type { MergeOptions } from './docMerge.ts'
 import { importTex, type ImportFs } from './importers.ts'
 import type { ChapterEntry, DocMeta, Document, Project } from './model.ts'
 import { fromJson, toJson } from './model.ts'
-import { mergeOverleafVersion, theirMeta, type OverleafBase, type OverleafFileMerge } from './overleafMerge.ts'
+import { mergeOverleafVersion, sentBase, theirMeta, type OverleafBase, type OverleafFileMerge } from './overleafMerge.ts'
 import { overleafEngine, XELATEX_LATEXMKRC } from './pdftexChars.ts'
 import { chapterStem, serializeChapterBody, serializeProjectMaster } from './serializer.ts'
 
@@ -39,6 +39,8 @@ export interface ProjectLatex {
   chapterFiles: string[]
   // The LaTeX of the master and of each document's file, as written.
   texts: Record<string, string>
+  // Each document's base once sent: its file, the document, its pictures.
+  bases: Record<string, OverleafBase>
 }
 
 const enc = (s: string) => new TextEncoder().encode(s)
@@ -50,6 +52,7 @@ export async function projectLatex(proj: Project, chapters: ChapterSource[], fs:
   const texts: Record<string, string> = {}
   const chapterFiles: string[] = []
   const docs: Document[] = []
+  const bases: Record<string, OverleafBase> = {}
   const main = `${mainName}.tex`
   for (const c of chapters) {
     const stem = chapterStem(c.entry)
@@ -68,6 +71,7 @@ export async function projectLatex(proj: Project, chapters: ChapterSource[], fs:
     const body = applyNotCompileRanges(serializeChapterBody(placed))
     files[name] = enc(body)
     texts[name] = body
+    bases[name] = await sentBase(c.doc, body, c.dir, fs, own)
     chapterFiles.push(name)
     docs.push(c.doc)
   }
@@ -76,7 +80,7 @@ export async function projectLatex(proj: Project, chapters: ChapterSource[], fs:
   texts[main] = master
   for (const [n, d] of Object.entries(extra)) files[n] = d
   if (overleafEngine(master, ...chapterFiles.map(f => texts[f])) === 'xelatex') files['latexmkrc'] = enc(XELATEX_LATEXMKRC)
-  return { files, main, chapterFiles, texts }
+  return { files, main, chapterFiles, texts, bases }
 }
 
 // What both sides last had: the master's LaTeX, and each document's file
@@ -88,7 +92,9 @@ export interface ProjectBase {
 
 export function projectBaseToJson(b: ProjectBase, extra: Record<string, unknown> = {}): string {
   const chapters: Record<string, unknown> = {}
-  for (const [n, c] of Object.entries(b.chapters)) chapters[n] = { tex: c.tex, document: JSON.parse(toJson(c.doc)) }
+  for (const [n, c] of Object.entries(b.chapters)) {
+    chapters[n] = { tex: c.tex, document: JSON.parse(toJson(c.doc)), ...(c.pictures ? { pictures: c.pictures } : {}) }
+  }
   return JSON.stringify({ ...extra, kind: 'project', main: b.main, chapters })
 }
 
@@ -97,8 +103,8 @@ export function projectBaseFromJson(text: string): (ProjectBase & Record<string,
     const o = JSON.parse(text)
     if (o?.kind !== 'project' || typeof o.main !== 'string') return null
     const chapters: Record<string, OverleafBase> = {}
-    for (const [n, c] of Object.entries<{ tex: string; document: unknown }>(o.chapters ?? {})) {
-      chapters[n] = { tex: c.tex, doc: fromJson(JSON.stringify(c.document)) }
+    for (const [n, c] of Object.entries<{ tex: string; document: unknown; pictures?: OverleafBase['pictures'] }>(o.chapters ?? {})) {
+      chapters[n] = { tex: c.tex, doc: fromJson(JSON.stringify(c.document)), ...(c.pictures ? { pictures: c.pictures } : {}) }
     }
     return { ...o, main: o.main, chapters }
   } catch {
@@ -115,9 +121,9 @@ const wrapped = (body: string, documentclass: string) =>
 export async function mergeChapterFromOverleaf(base: OverleafBase, ours: Document, theirBody: string, documentclass: string,
   opt: MergeOptions, folder: string, fs: ImportFs, readOurs: (p: string) => Promise<Uint8Array | null>,
   readTheirs: (p: string) => Promise<Uint8Array | null>): Promise<OverleafFileMerge> {
-  const m = await mergeOverleafVersion({ tex: wrapped(base.tex, documentclass), doc: base.doc }, ours,
+  const m = await mergeOverleafVersion({ ...base, tex: wrapped(base.tex, documentclass) }, ours,
     wrapped(theirBody, documentclass), opt, folder, fs, readOurs, readTheirs)
-  return { ...m, base: { tex: theirBody, doc: m.base.doc } }
+  return { ...m, base: { ...m.base, tex: theirBody } }
 }
 
 // The body of a master (its \include lines and what is between them).
