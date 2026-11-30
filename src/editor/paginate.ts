@@ -327,6 +327,15 @@ function collectUnits(view: EditorView, y0: (clientY: number) => number, floats 
     units.push({ top: y(r.top), bottom: y(r.bottom), pos: offset, kind: 'block', forced: !!dom.dataset.break, pdfStart: dom.dataset.break === 'pdf', gap: cssGap(dom),
       empty: isPageBreak(node) })
   })
+  // The bibliography kTeX adds after the last block (no block of its own):
+  // printed text, so the page break and empty lines before it are not the
+  // document's empty end - without it, a \newpage before the References
+  // was left out unless the cursor was below it.
+  const bib = view.dom.querySelector<HTMLElement>(':scope > .kt-autobib')
+  if (bib) {
+    const r = bib.getBoundingClientRect()
+    if (r.height > 0.5) units.push({ top: y(r.top), bottom: y(r.bottom), pos: view.state.doc.content.size, kind: 'block', forced: false, gap: cssGap(bib) })
+  }
   for (const u of units) if (u.kind === 'block' && oddAt.has(u.pos)) u.odd = true
   return { units, spanEnd }
 }
