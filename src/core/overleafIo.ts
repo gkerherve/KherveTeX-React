@@ -47,6 +47,12 @@ export interface OverleafIo {
   commit(dir: string, ref: string, message: string, tree: string): Promise<void>
   // repo.remotes["origin"].push([ref], callbacks=...).
   push(dir: string, ref: string, token: string): Promise<void>
+
+  // HEAD's commit id (null while unborn): where the base of a document was.
+  headCommit?(dir: string): Promise<string | null>
+  // Who made the commits after `since` up to HEAD (Overleaf signs each with
+  // the co-author who made the change), each name once.
+  authorsSince?(dir: string, since: string | null): Promise<string[]>
 }
 
 let current: OverleafIo | null = null

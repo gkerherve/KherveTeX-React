@@ -119,7 +119,7 @@ export function pdftexNeeds(text: string): PdftexNeeds {
   const declare: [string, string][] = []
   const impossible: string[] = []
   let t1 = false
-  for (const ch of new Set([...text])) {
+  for (const ch of new Set(text)) {
     if (ch.codePointAt(0)! < 0x80 || PDFTEX_OK.has(ch)) continue
     if (PDFTEX_T1.has(ch)) { t1 = true; continue }
     const f = pdftexFallback(ch)

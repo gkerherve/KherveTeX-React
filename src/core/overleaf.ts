@@ -26,6 +26,9 @@ import { overleafIo } from './overleafIo.ts'
 import type { OverleafIo } from './overleafIo.ts'
 
 export const GIT_HOST = 'https://git.overleaf.com/'
+// Overleaf refused an upload because the project changed after it was
+// fetched (a co-author typed in between): fetch again and send once more.
+export const PUSH_REFUSED = /rejected|non-fast-forward|fetch first|failed to push|stale info|not the first parent/i
 export const BRANCH = 'master'
 const ID_RE = pyRe('\\b([0-9a-f]{24})\\b')
 
@@ -141,31 +144,64 @@ export async function writeProject(doc: Document, baseDir: string, folder: strin
   return join(folder, `${mainName}.tex`)
 }
 
-// Push `doc` to the Overleaf project. Returns a line for the status bar.
-// `fs` reads the document's figures (from `baseDir`) and writes the clone.
-export async function send(doc: Document, baseDir: string, link: string, token: string,
-  cacheDir: string, extraFiles: Record<string, string> | null = null,
-  message = 'Update from kTeX', io: OverleafIo = overleafIo(), fs: FileAccess = io.fs): Promise<string> {
+// The project's working copy, up to date with Overleaf (its folder).
+export async function openProject(link: string, token: string, cacheDir: string,
+  io: OverleafIo = overleafIo()): Promise<string> {
   const url = gitUrl(link)
-  let folder: string
   try {
-    folder = await clone(url, token, cacheDir, io)
+    return await clone(url, token, cacheDir, io)
   } catch (exc) {
     throw explain(exc)
   }
+}
+
+export interface MainFile { path: string; name: string; tex: string }
+
+// The project's main .tex as Overleaf has it now, or null in an empty project.
+export async function readMain(folder: string, io: OverleafIo = overleafIo()): Promise<MainFile | null> {
+  const path = await mainTex(folder, io)
+  if (path === null) return null
+  return { path, name: stem(path), tex: readText(await io.fs.read(path)) }
+}
+
+export interface Sent {
+  // A line for the status bar.
+  status: string
+  // main.tex as Overleaf now has it, and the commit holding it.
+  tex: string
+  commit: string | null
+}
+
+// Write `doc` into the working copy `folder` (opened with openProject) and
+// push it. `fs` reads the document's figures (from `baseDir`).
+export async function pushProject(doc: Document, baseDir: string, folder: string, token: string,
+  extraFiles: Record<string, string> | null = null, message = 'Update from kTeX',
+  io: OverleafIo = overleafIo(), fs: FileAccess = io.fs): Promise<Sent> {
   const existing = await mainTex(folder, io)
   const mainName = existing ? stem(existing) : 'main'
-  await writeProject(doc, baseDir, folder, fs, mainName, extraFiles)
+  const main = await writeProject(doc, baseDir, folder, fs, mainName, extraFiles)
+  const tex = readText(await io.fs.read(main))
   const tree = await io.stageAll(folder)
   const head = await io.headTree(folder)
-  if (head !== null && head === tree) return 'Overleaf already has this version.'
+  if (head !== null && head === tree) {
+    return { status: 'Overleaf already has this version.', tex, commit: await io.headCommit?.(folder) ?? null }
+  }
   await io.commit(folder, `refs/heads/${BRANCH}`, message, tree)
   try {
     await io.push(folder, `refs/heads/${BRANCH}`, token)
   } catch (exc) {
     throw explain(exc)
   }
-  return `Sent to Overleaf (${mainName}.tex).`
+  return { status: `Sent to Overleaf (${mainName}.tex).`, tex, commit: await io.headCommit?.(folder) ?? null }
+}
+
+// Push `doc` to the Overleaf project. Returns a line for the status bar.
+// `fs` reads the document's figures (from `baseDir`) and writes the clone.
+export async function send(doc: Document, baseDir: string, link: string, token: string,
+  cacheDir: string, extraFiles: Record<string, string> | null = null,
+  message = 'Update from kTeX', io: OverleafIo = overleafIo(), fs: FileAccess = io.fs): Promise<string> {
+  const folder = await openProject(link, token, cacheDir, io)
+  return (await pushProject(doc, baseDir, folder, token, extraFiles, message, io, fs)).status
 }
 
 // Binary files the importer never reads as text; everything else in the
@@ -174,7 +210,7 @@ const BINARY_SUFFIXES = new Set(['.png', '.jpg', '.jpeg', '.gif', '.pdf', '.bmp'
   '.webp', '.zip', '.gz', '.svgz', '.ttf', '.otf', '.woff', '.woff2'])
 
 // The clone as the synchronous file view import_tex reads through.
-async function cloneImportFs(folder: string, io: OverleafIo): Promise<ImportFs> {
+export async function cloneImportFs(folder: string, io: OverleafIo): Promise<ImportFs> {
   const files = new Map<string, string>()
   for (const rel of await io.listTree(folder)) {
     if (BINARY_SUFFIXES.has(suffix(rel).toLowerCase())) {

@@ -5,22 +5,31 @@
 // The git calls go through the OverleafIo set with setOverleafIo (git2-rs in
 // the desktop app). Until one is set, the git command-line client is run
 // through the platform, so Overleaf works wherever git is installed.
+import { unzipSync } from 'fflate'
 import { exportLatexZip } from '../../core/kdocz'
 import type { FileAccess } from '../../core/kdocz'
 import { gitUrl } from '../../core/overleaf'
+import { cliOverleafIo } from '../../core/overleafCli'
 import * as overleaf from '../../core/overleaf'
 import { overleafHost, overleafIo, setOverleafHost, setOverleafIo } from '../../core/overleafIo'
 import type { OverleafHost, OverleafIo } from '../../core/overleafIo'
-import { basename, dirname, join, suffix, withSuffix } from '../../core/paths'
+import { basename, dirname, isAbsolute, join, suffix, withSuffix } from '../../core/paths'
 import { platform } from '../../platform'
-import { question, warning } from '../../platform/MessageBox'
+import { information, question, warning } from '../../platform/MessageBox'
 import { loadSettings, setSetting, setting } from '../../platform/settings'
 import { askOverleaf } from '../../ui/dialogs/OverleafDialog'
 import { registerActions } from '../actions'
 import { appStore, replaceDoc } from '../store'
-import { toJson } from '../../core/model'
+import type { Document } from '../../core/model'
+import { describeMerge } from '../../core/docMerge'
+import { importTex } from '../../core/importers'
+import type { MainFile } from '../../core/overleaf'
+import { baseFromJson, baseToJson, figuresByContent, figuresByPath, mergeOverleafVersion, type OverleafBase } from '../../core/overleafMerge'
+import { strip } from '../../core/py'
+import { names } from '../collab'
+import { keepingPlace, nowIso } from './collab'
+import { onAfterSave, save, showMessage } from './file'
 import { latexPackageExtras, refreshKherverefBib } from './refs'
-import { openWindow } from './window'
 
 // The Overleaf git token, for this run only: never written to disk.
 let overleafToken = ''
@@ -54,13 +63,6 @@ function platformHost(): OverleafHost {
     saveFileDialog: (title, defaultName, filter) => p.saveFileDialog({ title, defaultName, filters: [filter] }),
     cwd: () => '.',
     kherverefBib: (doc) => refreshKherverefBib(doc),
-    // _overleaf_get: hand the version to a new window through a temp file
-    // (windows share no memory); that window loads and deletes it.
-    openInNewWindow: async (doc, folder) => {
-      const tmp = join(await p.makeTempDir('khervetex-overleaf-'), 'overleaf.ktex.json')
-      await p.writeText(tmp, toJson(doc))
-      await openWindow({ kind: 'overleaf', path: tmp, dir: folder })
-    },
   }
 }
 
@@ -73,95 +75,13 @@ function host(): OverleafHost {
   }
 }
 
-// pygit2 over the git command line: the token travels in an HTTP header
-// for that one command, never in .git/config.
+// The git command line, through the platform.
 export function platformGitIo(): OverleafIo {
   const p = platform()
-  const git = async (cwd: string | null, args: string[], token = ''): Promise<string> => {
-    const auth = token ? ['-c', `http.extraHeader=Authorization: Basic ${btoa(`git:${token}`)}`] : []
-    const r = await p.run('git', [...auth, ...(cwd ? ['-C', cwd] : []), ...args],
-      { timeoutSecs: 300, env: { GIT_TERMINAL_PROMPT: '0' } })
-    if (r.error) throw new Error(r.error)
-    if (r.code !== 0) throw new Error((r.stderr || r.stdout).trim() || `git ${args[0]} failed`)
-    return r.stdout.trim()
-  }
-  // The branch the Overleaf project is on: older projects use master,
-  // newer ones main, and Overleaf refuses a push that would add a branch.
-  const remoteBranch = async (dir: string, want: string, token = ''): Promise<string> => {
-    const out = await git(dir, ['ls-remote', '--symref', 'origin', 'HEAD', `refs/heads/${want}`], token)
-    if (new RegExp(`\\srefs/heads/${want}$`, 'm').test(out)) return want
-    return /^ref: refs\/heads\/(\S+)\s+HEAD/m.exec(out)?.[1] ?? want
-  }
-  const walk = async (dir: string, prefix = ''): Promise<string[]> => {
-    const out: string[] = []
-    for (const e of await p.listDir(dir)) {
-      if (e.name === '.git') continue
-      if (e.isDir) out.push(...await walk(e.path, `${prefix}${e.name}/`))
-      else if (e.isFile) out.push(prefix + e.name)
-    }
-    return out
-  }
-  return {
-    fs: platformFs(),
-    listDir: async (dir) => (await p.listDir(dir)).filter(e => e.isFile).map(e => e.name),
-    listTree: (dir) => walk(dir),
-    removeTree: (dir) => p.remove(dir),
-    remoteUrl: (dir) => git(dir, ['remote', 'get-url', 'origin']),
-    fetch: async (dir, token) => { await git(dir, ['fetch', 'origin'], token) },
-    checkoutRemoteBranch: async (dir, branch) => {
-      let remote = branch
-      try {
-        await git(dir, ['rev-parse', '--verify', '--quiet', `origin/${remote}`])
-      } catch {
-        // No such branch on Overleaf: take the one its HEAD names, as the
-        // fetch just recorded it (no network, so no token needed here).
-        const head = await git(dir, ['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD']).catch(() => '')
-        const refs = (await git(dir, ['for-each-ref', '--format=%(refname:short)', 'refs/remotes/origin/'])).split('\n')
-        const any = head || (refs.find(r => r.startsWith('origin/') && r !== 'origin/HEAD') ?? '')
-        remote = any.replace(/^origin\//, '') || branch
-      }
-      await git(dir, ['checkout', '--force', '--detach', `origin/${remote}`])
-      // Overleaf is the truth: a commit it rejected earlier (a push to the
-      // wrong branch, a lost connection) must not stay on the local branch,
-      // or the next send fails "current tip is not the first parent".
-      await git(dir, ['update-ref', `refs/heads/${branch}`, `origin/${remote}`])
-    },
-    clone: async (url, dir, token, branch) => {
-      await p.mkdir(dirname(dir))
-      try {
-        await git(null, ['clone', '--branch', branch, url, dir], token)
-      } catch (e) {
-        // A project whose git branch is not master: take its default one.
-        if (!/remote branch .* not found/i.test(String(e))) throw e
-        await p.remove(dir).catch(() => {})
-        await git(null, ['clone', url, dir], token)
-      }
-    },
-    stageAll: async (dir) => { await git(dir, ['add', '--all']); return git(dir, ['write-tree']) },
-    headTree: async (dir) => {
-      try { return await git(dir, ['rev-parse', '--verify', '--quiet', 'HEAD^{tree}']) } catch { return null }
-    },
-    commit: async (dir, ref, message, tree) => {
-      let head = ''
-      try { head = await git(dir, ['rev-parse', '--verify', '--quiet', 'HEAD']) } catch { /* unborn */ }
-      const parents = head ? ['-p', head] : []
-      // git_backend._signature's fallback when no identity is configured.
-      let ident: string[] = []
-      try { await git(dir, ['var', 'GIT_COMMITTER_IDENT']) } catch {
-        ident = ['-c', 'user.name=kTeX', '-c', 'user.email=khervedoc@local']
-      }
-      const sha = await git(dir, [...ident, 'commit-tree', tree, ...parents, '-m', message])
-      // libgit2's check: the branch must still be at the first parent.
-      let tip = ''
-      try { tip = await git(dir, ['rev-parse', '--verify', '--quiet', ref]) } catch { /* new branch */ }
-      if (tip && tip !== head) throw new Error('failed to create commit: current tip is not the first parent')
-      await git(dir, ['update-ref', ref, sha])
-    },
-    push: async (dir, ref, token) => {
-      const branch = await remoteBranch(dir, ref.replace(/^refs\/heads\//, ''), token)
-      await git(dir, ['push', 'origin', `${ref}:refs/heads/${branch}`], token)
-    },
-  }
+  return cliOverleafIo({
+    fs: platformFs(), run: (prog, args, o) => p.run(prog, args, o), listDir: d => p.listDir(d),
+    mkdir: d => p.mkdir(d), remove: f => p.remove(f),
+  })
 }
 
 function io(): OverleafIo {
@@ -277,61 +197,311 @@ function reporting(gitIo: OverleafIo, title: string): [OverleafIo, () => void] {
   return [wrapped, () => clearInterval(timer)]
 }
 
+// ---- the base: what this document and the Overleaf project last had in
+// common (core/overleafMerge.ts). Kept per project and document, in the
+// settings folder; after a get or a send that is not saved yet it waits in
+// memory and is written with the document's next save, so the file on disk
+// and its base always go together.
+
+type Base = OverleafBase & { commit?: string | null; path?: string | null }
+// `serial`: the open document's (another document opened since is not it).
+let pending: { link: string; path: string | null; data: string; serial: number } | null = null
+
+async function baseFile(link: string, path: string | null): Promise<string> {
+  return join(join(await host().settingsDir(), 'overleaf'), `base-${await overleaf.cacheKey(`${link}\n${path ?? ''}`)}.json`)
+}
+
+async function loadBase(link: string): Promise<Base | null> {
+  const path = appStore().get().path
+  if (pending && pending.link === link && pending.path === path && pending.serial === appStore().get().docSerial) {
+    return baseFromJson(pending.data)
+  }
+  try {
+    return baseFromJson(await platform().readText(await baseFile(link, path)))
+  } catch {
+    return null
+  }
+}
+
+async function writeBase(link: string, path: string | null, data: string): Promise<void> {
+  const file = await baseFile(link, path)
+  await platform().mkdir(dirname(file))
+  await platform().writeText(file, data)
+}
+
+async function keepBase(link: string, base: OverleafBase, commit: string | null): Promise<void> {
+  const s = appStore().get()
+  const data = baseToJson(base, { commit, path: s.path })
+  if (s.path && !s.dirty) {
+    await writeBase(link, s.path, data)
+    pending = null
+  } else {
+    pending = { link, path: s.path, data, serial: s.docSerial }
+  }
+}
+
+onAfterSave(async (folder, name) => {
+  if (!pending) return
+  const path = join(folder, name)
+  if ((pending.path !== path && pending.path !== null) || pending.serial !== appStore().get().docSerial) return
+  const { link, data } = pending
+  pending = null
+  await writeBase(link, path, data).catch(() => {})
+  // A document saved for the first time keeps its Overleaf project.
+  const h = host()
+  if (!h.settingValue(overleaf.linkKey(path, null))) h.setSettingValue(overleaf.linkKey(path, null), link)
+})
+
+// The pictures of the open document, read where they are.
+async function readOurs(path: string): Promise<Uint8Array | null> {
+  const p = platform()
+  const abs = isAbsolute(path) ? path : join(sourceDir(), path)
+  return (await p.exists(abs).catch(() => false)) ? p.readFile(abs) : null
+}
+
+// Pictures that came from the Overleaf project: copied beside the
+// document's own (or into a folder of their own), with their siblings.
+async function placePictures(files: Map<string, string>, folder: string): Promise<Map<string, string>> {
+  const p = platform()
+  const out = new Map(files)
+  let dir: string | null = null
+  for (const f of files.values()) if (isAbsolute(f) && !f.startsWith(folder)) { dir = dirname(f); break }
+  for (const [canon, f] of files) {
+    if (isAbsolute(f) && !f.startsWith(folder)) continue
+    const src = isAbsolute(f) ? f : join(folder, f)
+    if (!(await p.exists(src).catch(() => false))) continue
+    dir ??= await p.makeTempDir('ktex-overleaf-')
+    const stemOf = basename(src).replace(/\.[^.]*$/, '')
+    let dest = join(dir, basename(src))
+    if (await p.exists(dest).catch(() => false)) dest = join(dir, `${canon.slice(5, 13)}-${basename(src)}`)
+    await p.copy(src, dest)
+    // A drawing's .svg and .pdf, a chart's .chart.json: beside it.
+    for (const e of await p.listDir(dirname(src)).catch(() => [])) {
+      if (e.isFile && e.name !== basename(src) && e.name.startsWith(stemOf + '.')) {
+        await p.copy(e.path, join(dirname(dest), basename(dest).replace(/\.[^.]*$/, '') + e.name.slice(stemOf.length))).catch(() => {})
+      }
+    }
+    out.set(canon, dest)
+  }
+  return out
+}
+
+let busy = false
+
+// Who changed it on Overleaf since the base (Overleaf signs each change).
+async function whoChanged(gitIo: OverleafIo, folder: string, base: Base | null): Promise<string[]> {
+  return (await gitIo.authorsSince?.(folder, base?.commit ?? null).catch(() => [])) ?? []
+}
+
+// Their Overleaf version, brought into the open document. Returns the
+// paragraphs both changed (shown as their tracked changes), or null when
+// nothing came in.
+async function bringIn(link: string, folder: string, main: MainFile, base: Base, gitIo: OverleafIo,
+  quiet: boolean): Promise<{ clashes: number } | null> {
+  if (main.tex === base.tex) return null
+  const authors = await whoChanged(gitIo, folder, base)
+  const who = authors.length ? names(authors) : 'your Overleaf co-authors'
+  const cloneFs = await overleaf.cloneImportFs(folder, gitIo)
+  const readTheirs = async (f: string) => {
+    const abs = isAbsolute(f) ? f : join(folder, f)
+    return (await gitIo.fs.exists(abs)) ? gitIo.fs.read(abs) : null
+  }
+  const m = await mergeOverleafVersion(base, appStore().get().doc, main.tex,
+    { author: authors.length ? authors.join(' & ') : 'Overleaf', time: nowIso() }, folder, cloneFs, readOurs, readTheirs)
+  const files = await placePictures(m.files, folder)
+  const doc = figuresByPath(m.doc, files)
+  await keepingPlace(() => replaceDoc(doc, { dirty: true }))
+  await keepBase(link, m.base, await gitIo.headCommit?.(folder).catch(() => null) ?? null)
+  const what = describeMerge(m.report, who)
+  appStore().set({ status: `✔ From Overleaf: ${what || `the changes of ${who}`}.` })
+  if (m.report.clashes || m.report.bothKept) {
+    const notes: string[] = []
+    if (m.report.clashes) {
+      notes.push(`${m.report.clashes === 1 ? 'A paragraph' : `${m.report.clashes} paragraphs`} you and ${who} both changed: `
+        + `yours is kept, with ${who}'s version on it as tracked changes. Accept takes theirs, Reject keeps yours `
+        + '(Review ▸ Next goes from one to the next; Review ▸ Decisions lists them).')
+    }
+    if (m.report.bothKept) {
+      notes.push(`${m.report.bothKept === 1 ? 'A figure, table or equation' : `${m.report.bothKept} figures, tables or equations`} `
+        + 'you both changed: both versions are kept, one after the other. Delete the one you do not want.')
+    }
+    await information('Changes from Overleaf', notes.join('\n\n'))
+  } else if (!quiet) {
+    showMessage(`From Overleaf: ${what || `the changes of ${who}`}. Save to keep them.`, 8000)
+  }
+  return { clashes: m.report.clashes }
+}
+
+// A document with nothing in it yet (a new one): Overleaf's version simply
+// becomes it.
+function isEmptyDoc(doc: Document): boolean {
+  return !doc.children.some(b => JSON.stringify(b).match(/"text":"[^"]*\S/))
+}
+
+// Never synced with this project: no base to tell what changed. Their
+// version replaces this document's text, if wanted.
+async function takeTheirs(link: string, folder: string, main: MainFile, gitIo: OverleafIo, why: string): Promise<boolean> {
+  if (!isEmptyDoc(appStore().get().doc) && !(await question('Get changes from Overleaf', why))) return false
+  const theirs = importTex(main.tex, folder, await overleaf.cloneImportFs(folder, gitIo))
+  const files = new Map<string, string>()
+  const canon = await figuresByContent(theirs, async f => {
+    const abs = isAbsolute(f) ? f : join(folder, f)
+    return (await gitIo.fs.exists(abs)) ? gitIo.fs.read(abs) : null
+  }, files)
+  const doc = figuresByPath(canon, await placePictures(files, folder))
+  await keepingPlace(() => replaceDoc(doc, { dirty: true }))
+  await keepBase(link, { tex: main.tex, doc: canon }, await gitIo.headCommit?.(folder).catch(() => null) ?? null)
+  appStore().set({ status: '✔ The Overleaf version is open. Save to keep it.' })
+  return true
+}
+
+// Send: their changes come in first (never written over), then yours go.
+// Had a co-author typed in the seconds between the two, Overleaf refuses
+// the upload (it was not made on its latest version): theirs comes in
+// again and yours goes once more.
+
 async function overleafSend(): Promise<void> {
+  if (busy) { appStore().set({ status: 'Overleaf is busy: one moment…' }); return }
   const ask = await linkedOrAsk('Send to')
   if (ask === null) return
   const [link, token] = ask
   const h = host()
-  const doc = appStore().get().doc
-  const bib = h.kherverefBib ? await h.kherverefBib(doc) : ''
   const [gitIo, stop] = reporting(io(), `Send to Overleaf ${projectLabel(link)}`)
-  let msg: string
+  busy = true
+  let overwrite = false
   try {
-    msg = await overleaf.send(doc, sourceDir(), link, token, await overleafCache(link),
-      bib ? { 'kherveref.bib': bib } : null, undefined, gitIo, gitIo.fs)
+    for (let attempt = 0; ; attempt++) {
+      const folder = await overleaf.openProject(link, token, await overleafCache(link), gitIo)
+      const main = await overleaf.readMain(folder, gitIo)
+      const base = await loadBase(link)
+      if (main && base && main.tex !== base.tex) {
+        const r = await bringIn(link, folder, main, base, gitIo, true)
+        if (r && r.clashes) {
+          stop()
+          appStore().set({ status: 'Not sent yet: decide on the paragraphs you both changed, then Send again.' })
+          return
+        }
+      } else if (main && !base && !overwrite && strip(main.tex) && !isOverleafStarter(main.tex)) {
+        stop()
+        overwrite = await question('Send to Overleaf',
+          `The Overleaf project already has its own ${main.name}.tex, which was not sent from this document.\n\n`
+          + 'Send this document over it? Overleaf keeps the old one in its History.\n\n'
+          + 'To start from the Overleaf version instead, choose No, then Get changes from Overleaf.')
+        if (!overwrite) return
+      }
+      const doc = appStore().get().doc
+      const extras = await latexPackageExtras(doc)
+      const text: Record<string, string> = {}
+      for (const [n, d] of Object.entries(extras)) text[n] = new TextDecoder().decode(d)
+      const bib = h.kherverefBib ? await h.kherverefBib(doc) : ''
+      if (bib) text['kherveref.bib'] = bib
+      let sent
+      try {
+        sent = await overleaf.pushProject(doc, sourceDir(), folder, token, Object.keys(text).length ? text : null,
+          undefined, gitIo, gitIo.fs)
+      } catch (exc) {
+        if (attempt < 2 && exc instanceof overleaf.OverleafError && overleaf.PUSH_REFUSED.test(exc.message)) continue
+        throw exc
+      }
+      await keepBase(link, { tex: sent.tex, doc: await figuresByContent(doc, readOurs, new Map()) }, sent.commit)
+      stop()
+      appStore().set({ status: `${sent.status} — ${link}` })
+      return
+    }
   } catch (exc) {
     stop()
     if (!(exc instanceof overleaf.OverleafError)) throw exc
     appStore().set({ status: '' })
     if (refused(exc)) askAgain = true
     await warning('Send to Overleaf', exc.message)
-    return
+  } finally {
+    busy = false
   }
-  stop()
-  appStore().set({ status: `${msg} — ${link}` })
 }
 
-// Collaborators' version opens in a new window: nothing here is
-// replaced, and either can be saved.
+// Overleaf's own new-project main.tex (nothing written in it yet).
+function isOverleafStarter(tex: string): boolean {
+  const body = /\\begin\{document\}([\s\S]*)\\end\{document\}/.exec(tex)?.[1] ?? tex
+  return body.replace(/\\(maketitle|section\{Introduction\})|%.*$/gm, '').trim().length < 40
+}
+
+// Get changes: what co-authors changed on Overleaf comes into this
+// document, in this window - edits in different places are both kept, a
+// paragraph you both changed shows theirs as tracked changes.
 async function overleafGet(): Promise<void> {
+  if (busy) { appStore().set({ status: 'Overleaf is busy: one moment…' }); return }
   const ask = await linkedOrAsk('Get from')
   if (ask === null) return
   const [link, token] = ask
-  const h = host()
   const [gitIo, stop] = reporting(io(), `Get from Overleaf ${projectLabel(link)}`)
-  let doc, folder
+  busy = true
   try {
-    [doc, folder] = await overleaf.receive(link, token, await overleafCache(link), gitIo)
+    const folder = await overleaf.openProject(link, token, await overleafCache(link), gitIo)
+    const main = await overleaf.readMain(folder, gitIo)
+    stop()
+    if (main === null) {
+      await warning('Get from Overleaf', 'The Overleaf project has no main .tex file yet.')
+      return
+    }
+    const base = await loadBase(link)
+    if (base === null) {
+      await takeTheirs(link, folder, main, gitIo,
+        'This document has not been sent to (or got from) this Overleaf project before, so kTeX cannot tell what changed there.\n\n'
+        + 'Replace its text with the Overleaf version? Your file stays as it is until you save.')
+      return
+    }
+    if (!(await bringIn(link, folder, main, base, gitIo, false))) {
+      appStore().set({ status: '✔ Overleaf has nothing new since your last send or get.' })
+    }
   } catch (exc) {
     stop()
     if (!(exc instanceof overleaf.OverleafError)) throw exc
     appStore().set({ status: '' })
     if (refused(exc)) askAgain = true
     await warning('Get from Overleaf', exc.message)
-    return
-  }
-  stop()
-  const untitledKey = overleaf.linkKey(null, null)
-  h.setSettingValue(untitledKey, link)
-  if (h.openInNewWindow) {
-    // The new window says "The Overleaf version: save it to keep it."
-    appStore().set({ status: '' })
-    await h.openInNewWindow(doc, folder, untitledKey)
-  } else {
-    replaceDoc(doc, { path: null, dirty: false, project: null, projectPath: null, chapterIndex: 0 })
-    appStore().set({ status: 'The Overleaf version: save it to keep it.' })
+  } finally {
+    busy = false
   }
 }
+
+// ---- the watch: co-authors' changes on Overleaf, seen within a minute ----
+// A document linked to an Overleaf project (and the token in the keychain)
+// is looked at every minute: when they changed it, it comes in at once if
+// you have nothing unsaved (and is saved), else the status bar says so.
+
+async function look(): Promise<void> {
+  if (busy || (typeof document !== 'undefined' && document.hidden)) return
+  try { await loadSettings() } catch { return }
+  const link = host().settingValue(overleafLinkKey()) ?? ''
+  const token = overleafToken || await savedToken().catch(() => '')
+  if (!link || !token || askAgain) return
+  const base = await loadBase(link)
+  if (!base) return
+  busy = true
+  try {
+    const gitIo = io()
+    const folder = await overleaf.openProject(link, token, await overleafCache(link), gitIo)
+    const main = await overleaf.readMain(folder, gitIo)
+    if (!main || main.tex === base.tex) return
+    // Typing since: it waits for a save (or Get changes).
+    if (appStore().get().dirty) {
+      const who = await whoChanged(gitIo, folder, base)
+      appStore().set({ status: `↻ ${who.length ? names(who) : 'A co-author'} changed it on Overleaf: Get changes from Overleaf brings it in.` })
+      return
+    }
+    const r = await bringIn(link, folder, main, base, gitIo, true)
+    if (r && !r.clashes && appStore().get().path) {
+      busy = false
+      await save()
+    }
+  } catch {
+    // Offline, or Overleaf busy: next minute.
+  } finally {
+    busy = false
+  }
+}
+
+if (typeof window !== 'undefined') setInterval(() => { void look() }, 60_000)
 
 // MainWindow._doc_stem
 function docStem(path: string): string {
@@ -355,7 +525,12 @@ export async function exportLatexZipAction(): Promise<void> {
     { name: 'Zip archive', extensions: ['zip'] })
   if (!path) return
   if (suffix(path).toLowerCase() !== '.zip') path = withSuffix(path, '.zip')
-  await h.fs.write(path, await exportLatexZip(doc, sourceDir(), h.fs, stem, await latexPackageExtras(doc)))
+  const zip = await exportLatexZip(doc, sourceDir(), h.fs, stem, await latexPackageExtras(doc))
+  await h.fs.write(path, zip)
+  // What was sent, to tell later what co-authors changed in it (Get changes
+  // from an Overleaf .zip).
+  const sentTex = new TextDecoder().decode(unzipSync(zip)[`${stem}.tex`])
+  await keepBase(zipLink(), { tex: sentTex, doc: await figuresByContent(doc, readOurs, new Map()) }, null)
   appStore().set({ status: `Saved ${path}` })
   if (await question('Download for Overleaf',
     `Saved ${basename(path)}.\n\nOpen Overleaf to upload it? On Overleaf choose New Project › Upload Project and pick this zip.`)) {
@@ -366,6 +541,54 @@ export async function exportLatexZipAction(): Promise<void> {
 }
 
 const OVERLEAF_PROJECTS = 'https://www.overleaf.com/project'
+
+// Without Overleaf's Git (its free plan), the project goes as a zip and
+// comes back as one: on Overleaf, Menu ▸ Download ▸ Source.
+const zipLink = () => `zip:${appStore().get().path ?? ''}`
+
+// Get changes from an Overleaf .zip: what co-authors changed on Overleaf,
+// from the project downloaded as a zip, brought into this document as Get
+// changes does.
+async function overleafZipGet(): Promise<void> {
+  if (busy) { appStore().set({ status: 'Overleaf is busy: one moment…' }); return }
+  const p = platform()
+  const picked = await p.openFileDialog({ title: 'The project downloaded from Overleaf (Menu ▸ Download ▸ Source)',
+    filters: [{ name: 'Zip archive', extensions: ['zip'] }] })
+  if (!picked?.length) return
+  busy = true
+  try {
+    const folder = await p.makeTempDir('ktex-overleaf-zip-')
+    const files = unzipSync(await p.readFile(picked[0]))
+    for (const [name, data] of Object.entries(files)) {
+      if (!name.endsWith('/') && !name.split('/').includes('..')) await p.writeFile(join(folder, name), data)
+    }
+    // The project may sit in a folder of its own inside the zip.
+    let root = folder
+    const top = await p.listDir(folder)
+    if (top.length === 1 && top[0].isDir) root = top[0].path
+    const gitIo = io()
+    const stem = appStore().get().path ? docStem(appStore().get().path!) : ''
+    const named = stem && await p.exists(join(root, `${stem}.tex`)) ? join(root, `${stem}.tex`) : await overleaf.mainTex(root, gitIo)
+    if (!named) {
+      await warning('Get changes from an Overleaf .zip', 'That zip has no main .tex file.')
+      return
+    }
+    const main: MainFile = { path: named, name: docStem(named), tex: new TextDecoder().decode(await p.readFile(named)).replace(/\r\n?/g, '\n') }
+    const link = zipLink()
+    const base = await loadBase(link)
+    if (base === null) {
+      await takeTheirs(link, root, main, gitIo,
+        'This document was not sent with Download for Overleaf before, so kTeX cannot tell what changed in that zip.\n\n'
+        + 'Replace its text with the version in the zip? Your file stays as it is until you save.')
+      return
+    }
+    if (!(await bringIn(link, root, main, base, gitIo, false))) {
+      appStore().set({ status: '✔ That zip has nothing new since your last Download for Overleaf.' })
+    }
+  } finally {
+    busy = false
+  }
+}
 
 // Open the linked project on overleaf.com in the browser.
 async function overleafOpen(): Promise<void> {
@@ -385,6 +608,7 @@ registerActions({
   overleaf_send: overleafSend,
   overleaf_get: overleafGet,
   overleaf_zip: exportLatexZipAction,
+  overleaf_zip_get: overleafZipGet,
   overleaf_open: overleafOpen,
   overleaf_link: overleafLink,
 })

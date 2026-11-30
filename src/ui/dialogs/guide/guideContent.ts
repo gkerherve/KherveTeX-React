@@ -686,9 +686,18 @@ ${fig('review-comment.webp', 'Writing a comment on a passage of the tour.', { wi
 <b>Simple Markup</b> choose how much you see; <b>Accept</b> and <b>Reject</b> settle each change. How tracked changes
 look is set in <b>Preferences ▸ Track Changes</b>.</p>
 <h3>Overleaf</h3>
-<p><b>Send to Overleaf</b> puts your version in an Overleaf project, and <b>Get changes from Overleaf</b> brings your
-co-authors’ edits back. Both need an Overleaf plan with Git access; on a free plan, <b>Download for Overleaf</b> makes a
-zip to upload as a new project.</p>
+<p><b>Send to Overleaf</b> puts your version in an Overleaf project, and <b>Get changes from Overleaf</b> brings what
+your co-authors changed there into the document you have open. Only what they changed changes: edits in different places
+are both kept, and a paragraph you both changed keeps yours with theirs on it as tracked changes (Accept takes theirs,
+Reject keeps yours). Send brings their changes in first, so nothing of theirs is written over; if they type while you
+send, kTeX brings that in too and sends again. A linked document gets their changes by itself within a minute when you
+have nothing unsaved.</p>
+<p>Both need Overleaf’s Git access (a paid plan, or a project owned by someone who has one). On a free plan,
+<b>Download for Overleaf</b> makes a zip to upload as a new project; when co-authors have worked on it, download it from
+Overleaf (<b>Menu ▸ Download ▸ Source</b>) and <b>Get changes from an Overleaf .zip</b> brings their edits in the same
+way.</p>
+<p>The LaTeX kTeX sends compiles with any of Overleaf’s compilers; a document that needs XeLaTeX (its fonts, or Chinese or
+Cyrillic text) carries a <code>latexmkrc</code> file so Overleaf uses XeLaTeX by itself.</p>
 ${show('Review', 'Comments')}
 `,
   },

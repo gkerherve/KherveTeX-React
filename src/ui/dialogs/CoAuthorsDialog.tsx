@@ -32,6 +32,8 @@ export interface CoAuthorsEnv {
   openUrl: (url: string) => void
   chooseFolder: () => Promise<string | null>
   openDocument: (path: string, all: string[]) => Promise<void>
+  // Another command (the GitHub window, other Git servers).
+  openAction: (id: string) => void
 }
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -222,6 +224,12 @@ function CoAuthorsDialog({ env, close }: { env: CoAuthorsEnv; close: Close<void>
               </div>
             ))}
           </section>
+        )}
+
+        {env.available && (
+          <p className='ca-more'>Also: <a href='#' onClick={e => { e.preventDefault(); close(); env.openAction('github') }}>the GitHub
+            window</a> (publish to, or open from, any of your repositories) · <a href='#' onClick={e => { e.preventDefault(); close();
+            env.openAction('configure_remotes') }}>other Git servers (GitLab…)</a> · co-authors on Overleaf: Review ▸ Overleaf.</p>
         )}
 
         {(busy || message) && (

@@ -399,7 +399,7 @@ export function mergeProjectJson(base: string | null, ours: string, theirs: stri
 // a .ktex are numbered in the order the document shows them, so an added
 // figure renumbers the ones after it: compared by number, every later
 // figure would read as changed.
-function contentId(bytes: Uint8Array): string {
+export function contentId(bytes: Uint8Array): string {
   let h = 0x811c9dc5
   for (let i = 0; i < bytes.length; i++) { h ^= bytes[i]; h = Math.imul(h, 0x01000193) >>> 0 }
   return `${h.toString(16).padStart(8, '0')}${bytes.length.toString(16)}`

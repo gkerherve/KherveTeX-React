@@ -13,17 +13,23 @@ const MODES: [EditMode, string, string, string][] = [
   ['reviewing', 'Reviewing', 'Your changes become suggestions (Track Changes), and you can comment', 'mode_reviewing'],
   ['viewing', 'Viewing', 'Read the document; nothing can be changed', 'mode_viewing'],
 ]
+// In three groups: write it together, ask for a review, send a copy.
+// A row with no command ('') is the group's heading.
 const SHARES: [string, string, string][] = [
-  ['coauthors', 'Work on it with co-authors…', 'Invite people to write it with you; each sync merges everyone\'s changes'],
-  ['sync', 'Sync with co-authors', 'Send your changes and bring theirs in (saving does it too)'],
-  ['share:overleaf', 'Send to Overleaf', 'Put this version in your Overleaf project (needs Git access on Overleaf)'],
-  ['share:overleaf_zip', 'Download for Overleaf (.zip)…', 'A zip to upload as a new Overleaf project (free plan)'],
+  ['', 'Write it together', ''],
+  ['coauthors', 'Co-authors in kTeX…', 'Invite people to write it with you; each save or Sync merges everyone\'s changes'],
+  ['overleaf_send', 'Send to Overleaf', 'Their Overleaf changes come in first, then yours go (Overleaf with Git)'],
+  ['overleaf_get', 'Get changes from Overleaf', 'What co-authors changed on Overleaf, into this document'],
+  ['overleaf_zip', 'Download for Overleaf (.zip)…', 'A zip to upload as a new Overleaf project (free plan)'],
+  ['overleaf_zip_get', 'Get changes from an Overleaf .zip…', 'The project downloaded from Overleaf, its changes into this document'],
+  ['', 'Ask for a review', ''],
+  ['share:email_ktex', 'Email the document (.ktex, Mail)', 'They comment and edit with Track Changes on in kTeX, and send it back'],
+  ['share:outlook_ktex', 'Email the document (.ktex, Outlook)', 'The same, with Outlook'],
+  ['', 'Send a copy', ''],
   ['share:email_pdf', 'Email the PDF (Mail)', 'Compile, then a new mail in Mail with the PDF attached'],
   ['share:outlook', 'Email the PDF (Outlook)', 'Compile, then a new Outlook message with the PDF attached'],
   ['share:teams', 'Send the PDF in Teams', 'Compile, then the PDF is shown ready to drag into a Teams chat'],
   ['share:whatsapp', 'Send the PDF with WhatsApp', 'Compile, then share the PDF in WhatsApp'],
-  ['share:email_ktex', 'Email the document (.ktex, Mail)', 'A new mail with the kTeX file attached, to edit in kTeX'],
-  ['share:outlook_ktex', 'Email the document (.ktex, Outlook)', 'A new Outlook message with the kTeX file attached'],
   ['share:reveal_pdf', 'Show the PDF in the Finder', 'To drop it into any other app'],
 ]
 
@@ -71,11 +77,11 @@ export function WordControls({ onBar = false }: { onBar?: boolean }) {
         </button>
         {open === 'share' && (
           <div className='rb-pop rb-pop-share' role='menu'>
-            {SHARES.map(([id, label, text]) => (
+            {SHARES.map(([id, label, text]) => (id ? (
               <button key={id} type='button' role='menuitem' onClick={() => go(id)}>
                 <span><b>{label}</b><small>{text}</small></span>
               </button>
-            ))}
+            ) : <div key={label} className='rb-pop-head' role='presentation'>{label}</div>))}
           </div>
         )}
       </div>

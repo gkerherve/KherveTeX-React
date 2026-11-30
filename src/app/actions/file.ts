@@ -132,7 +132,7 @@ export function onAfterSave(l: SaveListener): () => void {
 
 let statusTimer: ReturnType<typeof setTimeout> | null = null
 // statusBar().showMessage(msg, ms)
-function showMessage(msg: string, ms: number): void {
+export function showMessage(msg: string, ms: number): void {
   appStore().set({ status: msg })
   if (statusTimer) clearTimeout(statusTimer)
   statusTimer = setTimeout(() => { if (appStore().get().status === msg) appStore().set({ status: '' }) }, ms)

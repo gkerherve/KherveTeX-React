@@ -508,7 +508,9 @@ body.kt-larger-controls .ribbon { zoom: 1.18; }
 .rb-pop span { display: flex; flex-direction: column; gap: 2px; }
 .rb-pop b { font-size: 13px; }
 .rb-pop small { font-size: 11.5px; color: #5b6472; }
-.rb-pop-share { min-width: 320px; }
+.rb-pop-share { min-width: 320px; max-height: min(78vh, 640px); overflow-y: auto; }
+.rb-pop-head { padding: 8px 10px 2px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #6b7280; }
+.rb-pop-head:not(:first-child) { margin-top: 4px; border-top: 1px solid #e5e7eb; padding-top: 10px; }
 /* Viewing: the page is read only. */
 .kt-viewing { caret-color: transparent; }
 

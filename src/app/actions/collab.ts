@@ -17,7 +17,7 @@ import { information, question, warning } from '../../platform/MessageBox'
 import { setSetting, setting } from '../../platform/settings'
 import { showCoAuthors } from '../../ui/dialogs/CoAuthorsDialog'
 import { promptItem } from '../../ui/dialogs/EditorDialogs'
-import { registerActions } from '../actions'
+import { registerActions, runAction } from '../actions'
 import { CollabSession, names, type SyncResult } from '../collab'
 import { docStem } from '../compile'
 import { appStore } from '../store'
@@ -41,7 +41,7 @@ export function setReviewTheirs(folder: string, on: boolean): void {
   setSetting(reviewKey(folder), on)
 }
 
-function nowIso(): string {
+export function nowIso(): string {
   const d = new Date()
   const p = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
@@ -96,16 +96,24 @@ function scroller(): HTMLElement | null {
   return el
 }
 
-async function reloadKeepingPlace(): Promise<void> {
+// Run `change` (which replaces the open document) and come back to where
+// the page view was.
+export async function keepingPlace(change: () => Promise<void> | void): Promise<void> {
   const top = scroller()?.scrollTop ?? 0
-  const s = appStore().get()
-  if (s.projectPath) await projectSession.openProjectFromPath(s.projectPath)
-  else await reloadCurrent()
+  await change()
   for (let i = 0; i < 20; i++) {
     await new Promise(r => setTimeout(r, 100))
     const sc = scroller()
     if (sc && sc.scrollHeight >= top) { sc.scrollTop = top; break }
   }
+}
+
+async function reloadKeepingPlace(): Promise<void> {
+  await keepingPlace(async () => {
+    const s = appStore().get()
+    if (s.projectPath) await projectSession.openProjectFromPath(s.projectPath)
+    else await reloadCurrent()
+  })
 }
 
 let busy = false
@@ -234,6 +242,7 @@ export async function openCoAuthors(): Promise<void> {
     setReview: on => { const f = sharedFolder(); if (f) setReviewTheirs(f, on) },
     openUrl: url => { void pf.openUrl(url) },
     chooseFolder: async () => (await pf.openFolderDialog?.('Where to put the shared document')) ?? null,
+    openAction: id => { void runAction(id) },
     openDocument: async (path, all) => {
       let pick: string | null = path
       // A project: its main document (the one holding the project) opens
