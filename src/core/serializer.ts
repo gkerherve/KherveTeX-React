@@ -2294,6 +2294,9 @@ export function serializeProjectMaster(proj: Project, chapterDocs: Document[] | 
   }
 
   const body = bodyParts.join('\n')
+  // Its documents' special characters, for every engine (Overleaf's
+  // pdfLaTeX too), as a single document has them.
+  packages = withUnicodeFallbacks(packages, packages, preambleMeta, ...(chapterDocs ?? []).map(serializeChapterBody))
   return `${documentclassLine(m)}\n${packages}\n${classSetup}${preambleMeta}`
     + `\\begin{document}\n${body}${bibLines}\\end{document}\n`
 }

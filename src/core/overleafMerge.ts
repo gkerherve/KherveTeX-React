@@ -55,7 +55,7 @@ const exactKey = (b: Block) => JSON.stringify(b)
 const PREAMBLE_LIST_KEYS = new Set(['preamble_extras'])
 
 // The settings they changed in the preamble, made in `meta` (a copy).
-function theirMeta(meta: DocMeta, before: DocMeta, after: DocMeta): DocMeta {
+export function theirMeta(meta: DocMeta, before: DocMeta, after: DocMeta): DocMeta {
   const out: DocMeta = JSON.parse(JSON.stringify(meta))
   const o = out as unknown as Record<string, unknown>
   const b = before as unknown as Record<string, unknown>, a = after as unknown as Record<string, unknown>

@@ -28,6 +28,12 @@ import { baseFromJson, baseToJson, figuresByContent, figuresByPath, mergeOverlea
 import { strip } from '../../core/py'
 import { names } from '../collab'
 import { keepingPlace, nowIso } from './collab'
+import { session as projectSession } from './project'
+import * as projectStore from '../../core/projectStore'
+import type { StoreFs } from '../../core/projectStore'
+import { masterChanges, mergeChapterFromOverleaf, projectBaseFromJson, projectBaseToJson, projectLatex,
+  type ChapterSource, type ProjectBase } from '../../core/overleafProject'
+import { chapterStem } from '../../core/serializer'
 import { onAfterSave, save, showMessage } from './file'
 import { latexPackageExtras, refreshKherverefBib } from './refs'
 
@@ -93,9 +99,11 @@ function io(): OverleafIo {
   }
 }
 
+// The project a document is linked to; a whole project (a thesis) is linked
+// as one, by its main document.
 function overleafLinkKey(): string {
   const s = appStore().get()
-  return overleaf.linkKey(s.path, s.projectPath)
+  return s.projectPath ? overleaf.linkKey(s.projectPath, null) : overleaf.linkKey(s.path, s.projectPath)
 }
 
 // The Git token is one per Overleaf account: remembered in the system
@@ -289,8 +297,8 @@ async function placePictures(files: Map<string, string>, folder: string): Promis
 let busy = false
 
 // Who changed it on Overleaf since the base (Overleaf signs each change).
-async function whoChanged(gitIo: OverleafIo, folder: string, base: Base | null): Promise<string[]> {
-  return (await gitIo.authorsSince?.(folder, base?.commit ?? null).catch(() => [])) ?? []
+async function whoChanged(gitIo: OverleafIo, folder: string, base: { commit?: unknown } | null): Promise<string[]> {
+  return (await gitIo.authorsSince?.(folder, typeof base?.commit === 'string' ? base.commit : null).catch(() => [])) ?? []
 }
 
 // Their Overleaf version, brought into the open document. Returns the
@@ -355,6 +363,191 @@ async function takeTheirs(link: string, folder: string, main: MainFile, gitIo: O
   return true
 }
 
+// ---- a whole project (a thesis) on Overleaf: main.tex, a file per
+// document, each document's pictures in a folder of its own
+// (core/overleafProject.ts). Send and Get save the project first, merge
+// each document's file into that document on disk, and open the project
+// again where you were.
+
+const inProject = () => appStore().get().projectPath !== null && projectSession.project !== null
+
+function storeFs(): StoreFs {
+  const p = platform()
+  return { exists: f => p.exists(f), read: f => p.readFile(f), write: (f, d) => p.writeFile(f, d),
+    mkdir: d => p.mkdir(d), makeTempDir: x => p.makeTempDir(x) }
+}
+
+async function loadProjectBase(link: string): Promise<(ProjectBase & { commit?: string | null }) | null> {
+  try {
+    return projectBaseFromJson(await platform().readText(await baseFile(link, appStore().get().projectPath)))
+  } catch {
+    return null
+  }
+}
+
+// The project's documents, saved and read from their files.
+async function projectSources(): Promise<ChapterSource[]> {
+  const ps = projectSession
+  await ps.saveProject()
+  const projDir = dirname(ps.projectPath!)
+  const fs = storeFs()
+  const out: ChapterSource[] = []
+  for (const entry of ps.project!.chapters) {
+    out.push({ entry, doc: await projectStore.readDoc(join(projDir, entry.path), fs), dir: projDir })
+  }
+  return out
+}
+
+// The Overleaf copy's files that differ from the base (the co-authors'
+// changes): main.tex and each document's.
+async function projectDiffers(folder: string, base: ProjectBase, gitIo: OverleafIo): Promise<boolean> {
+  const read = async (n: string) => ((await gitIo.fs.exists(join(folder, n))) ? new TextDecoder().decode(await gitIo.fs.read(join(folder, n))).replace(/\r\n?/g, '\n') : null)
+  const main = await overleaf.readMain(folder, gitIo)
+  if (main && main.tex !== base.main) return true
+  for (const [n, c] of Object.entries(base.chapters)) {
+    const t = await read(n)
+    if (t !== null && t !== c.tex) return true
+  }
+  return false
+}
+
+// What co-authors changed in the project on Overleaf, into its documents.
+async function projectBringIn(link: string, folder: string, base: ProjectBase & { commit?: unknown }, gitIo: OverleafIo,
+  quiet: boolean): Promise<{ clashes: number } | null> {
+  const ps = projectSession
+  const proj = ps.project!
+  const projDir = dirname(ps.projectPath!)
+  const sources = await projectSources()
+  const authors = await whoChanged(gitIo, folder, base)
+  const who = authors.length ? names(authors) : 'your Overleaf co-authors'
+  const opt = { author: authors.length ? authors.join(' & ') : 'Overleaf', time: nowIso() }
+  const cloneFs = await overleaf.cloneImportFs(folder, gitIo)
+  const readTheirs = async (f: string) => {
+    const abs = isAbsolute(f) ? f : join(folder, f)
+    return (await gitIo.fs.exists(abs)) ? gitIo.fs.read(abs) : null
+  }
+  const report = { fromThem: 0, clashes: 0, bothKept: 0, tracked: 0 }
+  const chapters: Record<string, OverleafBase> = { ...base.chapters }
+  const notes: string[] = []
+  let changed = false
+  for (const src of sources) {
+    const file = `${chapterStem(src.entry)}.tex`
+    const was = base.chapters[file]
+    const abs = join(folder, file)
+    if (!was || !(await gitIo.fs.exists(abs))) continue
+    const theirs = new TextDecoder().decode(await gitIo.fs.read(abs)).replace(/\r\n?/g, '\n')
+    if (theirs === was.tex) continue
+    const m = await mergeChapterFromOverleaf(was, src.doc, theirs, proj.meta.documentclass, opt, folder, cloneFs, readOurs, readTheirs)
+    const doc = figuresByPath(m.doc, await placePictures(m.files, folder))
+    await projectStore.writeDoc(doc, join(projDir, src.entry.path), storeFs())
+    chapters[file] = m.base
+    for (const k of Object.keys(report) as (keyof typeof report)[]) report[k] += m.report[k]
+    changed = true
+  }
+  // main.tex: the settings they changed in its preamble.
+  const main = await overleaf.readMain(folder, gitIo)
+  let mainTex = base.main
+  if (main && main.tex !== base.main) {
+    const mc = masterChanges(proj.meta, base.main, main.tex)
+    if (mc.meta) {
+      proj.meta = mc.meta
+      await ps.writeProjectManifest()
+      changed = true
+      report.fromThem++
+    }
+    if (mc.bodyChanged) {
+      notes.push(`${who} changed the list of documents in ${main.name}.tex on Overleaf. That is not brought in: the project's documents `
+        + 'are set in kTeX (the Documents panel), and the next Send writes it again.')
+    }
+    mainTex = main.tex
+  }
+  await writeBase(link, ps.projectPath, projectBaseToJson({ main: mainTex, chapters },
+    { commit: await gitIo.headCommit?.(folder).catch(() => null) ?? null }))
+  if (!changed) {
+    if (notes.length) await information('Changes from Overleaf', notes.join('\n\n'))
+    return null
+  }
+  await keepingPlace(() => ps.openProjectFromPath(ps.projectPath!))
+  const what = describeMerge(report, who)
+  appStore().set({ status: `✔ From Overleaf: ${what || `the changes of ${who}`}.` })
+  if (report.clashes) {
+    notes.unshift(`${report.clashes === 1 ? 'A paragraph' : `${report.clashes} paragraphs`} you and ${who} both changed: `
+      + `yours is kept, with ${who}'s version on it as tracked changes. Accept takes theirs, Reject keeps yours `
+      + '(Review ▸ Next goes from one to the next; Review ▸ Decisions lists them).')
+  }
+  if (report.bothKept) {
+    notes.push(`${report.bothKept === 1 ? 'A figure, table or equation' : `${report.bothKept} figures, tables or equations`} `
+      + 'you both changed: both versions are kept, one after the other. Delete the one you do not want.')
+  }
+  if (notes.length) await information('Changes from Overleaf', notes.join('\n\n'))
+  else if (!quiet) showMessage(`From Overleaf: ${what || `the changes of ${who}`}.`, 8000)
+  return { clashes: report.clashes }
+}
+
+// A project never synced with this Overleaf project: Get cannot tell what
+// changed there (kTeX keeps the project's documents; Send writes them).
+async function projectGet(link: string, folder: string, gitIo: OverleafIo): Promise<void> {
+  const base = await loadProjectBase(link)
+  if (!base) {
+    await information('Get changes from Overleaf',
+      'This project has not been sent to this Overleaf project yet, so kTeX cannot tell what changed there.\n\n'
+      + 'Send it first (Review ▸ Overleaf ▸ Send to Overleaf); from then on, Get changes brings your co-authors\' edits into each document.')
+    return
+  }
+  if (!(await projectDiffers(folder, base, gitIo)) || !(await projectBringIn(link, folder, base, gitIo, false))) {
+    appStore().set({ status: '✔ Overleaf has nothing new since your last send or get.' })
+  }
+}
+
+// Send a project: their changes in first, then every document.
+async function projectSend(link: string, token: string, gitIo: OverleafIo, stop: () => void): Promise<void> {
+  const ps = projectSession
+  let overwrite = false
+  for (let attempt = 0; ; attempt++) {
+    const folder = await overleaf.openProject(link, token, await overleafCache(link), gitIo)
+    const main = await overleaf.readMain(folder, gitIo)
+    const base = await loadProjectBase(link)
+    if (base && await projectDiffers(folder, base, gitIo)) {
+      const r = await projectBringIn(link, folder, base, gitIo, true)
+      if (r && r.clashes) {
+        stop()
+        appStore().set({ status: 'Not sent yet: decide on the paragraphs you both changed, then Send again.' })
+        return
+      }
+    } else if (main && !base && !overwrite && strip(main.tex) && !isOverleafStarter(main.tex)) {
+      stop()
+      overwrite = await question('Send to Overleaf',
+        `The Overleaf project already has its own ${main.name}.tex, which was not sent from this project.\n\n`
+        + 'Send this project over it? Overleaf keeps the old files in its History.')
+      if (!overwrite) return
+    }
+    const sources = await projectSources()
+    const proj = ps.project!
+    const projDir = dirname(ps.projectPath!)
+    const p = platform()
+    const extra = await latexPackageExtras(appStore().get().doc)
+    if (proj.bibliography && await p.exists(join(projDir, proj.bibliography)).catch(() => false)) {
+      extra[proj.bibliography.replaceAll('\\', '/')] = await p.readFile(join(projDir, proj.bibliography))
+    }
+    const pl = await projectLatex(proj, sources, platformFs(), main ? main.name : 'main', extra)
+    let sent
+    try {
+      sent = await overleaf.pushFiles(folder, pl.files, token, 'Update from kTeX', gitIo)
+    } catch (exc) {
+      if (attempt < 2 && exc instanceof overleaf.OverleafError && overleaf.PUSH_REFUSED.test(exc.message)) continue
+      throw exc
+    }
+    const chapters: Record<string, OverleafBase> = {}
+    for (const [i, src] of sources.entries()) {
+      chapters[pl.chapterFiles[i]] = { tex: pl.texts[pl.chapterFiles[i]], doc: await figuresByContent(src.doc, readOurs, new Map()) }
+    }
+    await writeBase(link, ps.projectPath, projectBaseToJson({ main: pl.texts[pl.main], chapters }, { commit: sent.commit }))
+    stop()
+    appStore().set({ status: `${sent.status} — ${link}` })
+    return
+  }
+}
+
 // Send: their changes come in first (never written over), then yours go.
 // Had a co-author typed in the seconds between the two, Overleaf refuses
 // the upload (it was not made on its latest version): theirs comes in
@@ -370,6 +563,10 @@ async function overleafSend(): Promise<void> {
   busy = true
   let overwrite = false
   try {
+    if (inProject()) {
+      await projectSend(link, token, gitIo, stop)
+      return
+    }
     for (let attempt = 0; ; attempt++) {
       const folder = await overleaf.openProject(link, token, await overleafCache(link), gitIo)
       const main = await overleaf.readMain(folder, gitIo)
@@ -439,6 +636,10 @@ async function overleafGet(): Promise<void> {
     const folder = await overleaf.openProject(link, token, await overleafCache(link), gitIo)
     const main = await overleaf.readMain(folder, gitIo)
     stop()
+    if (inProject()) {
+      await projectGet(link, folder, gitIo)
+      return
+    }
     if (main === null) {
       await warning('Get from Overleaf', 'The Overleaf project has no main .tex file yet.')
       return
@@ -475,6 +676,10 @@ async function look(): Promise<void> {
   const link = host().settingValue(overleafLinkKey()) ?? ''
   const token = overleafToken || await savedToken().catch(() => '')
   if (!link || !token || askAgain) return
+  if (inProject()) {
+    await lookProject(link, token)
+    return
+  }
   const base = await loadBase(link)
   if (!base) return
   busy = true
@@ -494,6 +699,27 @@ async function look(): Promise<void> {
       busy = false
       await save()
     }
+  } catch {
+    // Offline, or Overleaf busy: next minute.
+  } finally {
+    busy = false
+  }
+}
+
+async function lookProject(link: string, token: string): Promise<void> {
+  const base = await loadProjectBase(link)
+  if (!base) return
+  busy = true
+  try {
+    const gitIo = io()
+    const folder = await overleaf.openProject(link, token, await overleafCache(link), gitIo)
+    if (!(await projectDiffers(folder, base, gitIo))) return
+    if (appStore().get().dirty) {
+      const who = await whoChanged(gitIo, folder, base)
+      appStore().set({ status: `↻ ${who.length ? names(who) : 'A co-author'} changed the project on Overleaf: Get changes from Overleaf brings it in.` })
+      return
+    }
+    await projectBringIn(link, folder, base, gitIo, true)
   } catch {
     // Offline, or Overleaf busy: next minute.
   } finally {

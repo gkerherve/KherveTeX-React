@@ -79,7 +79,7 @@ const FIGURE_SIBLINGS: Record<string, string[]> = {
 // A copy of `doc` whose Figure paths point at figures/…, plus the (source
 // file, archive name) pairs to store. Figures whose file is missing keep
 // their path so the user can re-link them later.
-async function bundleFigures(doc: Document, baseDir: string, fs: FileAccess): Promise<[Document, [string, string][]]> {
+export async function bundleFigures(doc: Document, baseDir: string, fs: FileAccess): Promise<[Document, [string, string][]]> {
   const rewritten: Block[] = []
   const images: [string, string][] = []
   const bySource = new Map<string, string>()  // de-dupe identical paths

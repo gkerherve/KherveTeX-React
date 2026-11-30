@@ -195,6 +195,23 @@ export async function pushProject(doc: Document, baseDir: string, folder: string
   return { status: `Sent to Overleaf (${mainName}.tex).`, tex, commit: await io.headCommit?.(folder) ?? null }
 }
 
+// Write `files` (path in the project -> bytes) into the working copy and
+// push them: a project's master, documents and pictures.
+export async function pushFiles(folder: string, files: Record<string, Uint8Array>, token: string,
+  message = 'Update from kTeX', io: OverleafIo = overleafIo()): Promise<{ status: string; commit: string | null }> {
+  for (const [name, data] of Object.entries(files)) await io.fs.write(join(folder, name), data)
+  const tree = await io.stageAll(folder)
+  const head = await io.headTree(folder)
+  if (head !== null && head === tree) return { status: 'Overleaf already has this version.', commit: await io.headCommit?.(folder) ?? null }
+  await io.commit(folder, `refs/heads/${BRANCH}`, message, tree)
+  try {
+    await io.push(folder, `refs/heads/${BRANCH}`, token)
+  } catch (exc) {
+    throw explain(exc)
+  }
+  return { status: `Sent to Overleaf (${Object.keys(files).filter(n => n.endsWith('.tex')).length} .tex files).`, commit: await io.headCommit?.(folder) ?? null }
+}
+
 // Push `doc` to the Overleaf project. Returns a line for the status bar.
 // `fs` reads the document's figures (from `baseDir`) and writes the clone.
 export async function send(doc: Document, baseDir: string, link: string, token: string,

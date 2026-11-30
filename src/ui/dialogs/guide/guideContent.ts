@@ -692,6 +692,10 @@ are both kept, and a paragraph you both changed keeps yours with theirs on it as
 Reject keeps yours). Send brings their changes in first, so nothing of theirs is written over; if they type while you
 send, kTeX brings that in too and sends again. A linked document gets their changes by itself within a minute when you
 have nothing unsaved.</p>
+<p>A whole project (a thesis) goes as Overleaf users lay one out: <code>main.tex</code>, a <code>.tex</code> file for each
+document, and each document’s pictures in a folder of its own. What co-authors change in a document’s file comes into that
+document; a package or a setting they change in <code>main.tex</code> comes into the project’s settings. The list of
+documents stays kTeX’s (the Documents panel).</p>
 <p>Both need Overleaf’s Git access (a paid plan, or a project owned by someone who has one). On a free plan,
 <b>Download for Overleaf</b> makes a zip to upload as a new project; when co-authors have worked on it, download it from
 Overleaf (<b>Menu ▸ Download ▸ Source</b>) and <b>Get changes from an Overleaf .zip</b> brings their edits in the same

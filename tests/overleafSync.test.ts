@@ -13,6 +13,8 @@ import type { Block, Document, Inline } from '../src/core/model.ts'
 import * as overleaf from '../src/core/overleaf.ts'
 import { cliOverleafIo } from '../src/core/overleafCli.ts'
 import { figuresByContent, figuresByPath, mergeOverleafVersion, type OverleafBase } from '../src/core/overleafMerge.ts'
+import { masterChanges, mergeChapterFromOverleaf, projectLatex, type ProjectBase } from '../src/core/overleafProject.ts'
+import { chapterStem } from '../src/core/serializer.ts'
 import { nodeFs } from './nodeFs.ts'
 
 const hasGit = spawnSync('git', ['--version']).status === 0
@@ -152,5 +154,86 @@ describe.skipIf(!hasGit)('Overleaf, both ways, with a real git', () => {
     expect(onServer()).not.toBe(before)
     expect(onServer()).toContain('as Ann would put it.')
     expect(onServer()).not.toContain('as I would put it.')
+  })
+})
+
+describe.skipIf(!hasGit)('a whole project on Overleaf, with a real git', () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'overleaf-project-'))
+  const server = join(tmp, 'server.git')
+  execFileSync('git', ['init', '-q', '--bare', '-b', 'master', server])
+  const cache = join(tmp, 'cache')
+  const opt = { author: 'Ann Lee', time: '2026-11-30T10:00:00' }
+  const read = async (p: string) => (await nodeFs.exists(p) ? nodeFs.read(p) : null)
+  const meta = M.docMeta({ documentclass: 'report', packages: ['amsmath', 'graphicx'] })
+  const proj = M.project({ meta, chapters: [
+    M.chapterEntry({ path: 'Introduction.ktex', label: 'Introduction' }),
+    M.chapterEntry({ path: 'Results.ktex', label: 'Results' }),
+  ] })
+  let docs: Document[] = [
+    M.document([M.section(0, [M.text('Introduction')]), M.paragraph([M.text('Why this work matters, said at some length here.')]),
+      M.paragraph([M.text('What the chapters after this one go on to show.')])], meta),
+    M.document([M.section(0, [M.text('Results')]), M.paragraph([M.text('The rate doubled at forty degrees, as expected.')]),
+      M.paragraph([M.text('The chloride slowed it down in every sample.')])], meta),
+  ]
+  let base: ProjectBase | null = null
+  let commit: string | null = null
+
+  async function sendProject(): Promise<number> {
+    const folder = await overleaf.openProject(server, '', cache, io)
+    const main = await overleaf.readMain(folder, io)
+    let clashes = 0
+    if (base) {
+      // Their changes into each document.
+      const cloneFs = await overleaf.cloneImportFs(folder, io)
+      for (const [i, entry] of proj.chapters.entries()) {
+        const file = `${chapterStem(entry)}.tex`
+        const theirs = readFileSync(join(folder, file), 'utf8')
+        if (theirs === base.chapters[file].tex) continue
+        const m = await mergeChapterFromOverleaf(base.chapters[file], docs[i], theirs, 'report', opt, folder, cloneFs, read, read)
+        docs[i] = figuresByPath(m.doc, m.files)
+        clashes += m.report.clashes
+      }
+      const mc = masterChanges(proj.meta, base.main, main!.tex)
+      if (mc.meta) proj.meta = mc.meta
+    }
+    if (clashes) return clashes
+    const pl = await projectLatex(proj, proj.chapters.map((entry, i) => ({ entry, doc: docs[i], dir: tmp })), nodeFs, main?.name ?? 'main')
+    const sent = await overleaf.pushFiles(folder, pl.files, '', 'Update from kTeX', io)
+    commit = sent.commit
+    const chapters: Record<string, OverleafBase> = {}
+    pl.chapterFiles.forEach((f, i) => { chapters[f] = { tex: pl.texts[f], doc: docs[i] } })
+    base = { main: pl.texts[pl.main], chapters }
+    return 0
+  }
+  const onServer = (file: string) => {
+    const w = join(tmp, 'look')
+    rmSync(w, { recursive: true, force: true })
+    execFileSync('git', ['clone', '-q', server, w])
+    return readFileSync(join(w, file), 'utf8')
+  }
+
+  it('goes as main.tex and a file per document', async () => {
+    await sendProject()
+    expect(onServer('main.tex')).toMatch(/\\include\{Introduction\}[\s\S]*\\include\{Results\}/)
+    expect(onServer('Results.tex')).toContain('The rate doubled at forty degrees')
+    expect(commit).toMatch(/^[0-9a-f]{40}$/)
+  })
+
+  it('a chapter edited on Overleaf, another in kTeX, a package added to main.tex: all kept', async () => {
+    const work = join(tmp, 'ann')
+    rmSync(work, { recursive: true, force: true })
+    execFileSync('git', ['clone', '-q', server, work])
+    writeFileSync(join(work, 'Results.tex'), readFileSync(join(work, 'Results.tex'), 'utf8').replace('in every sample.', 'in every sample, by a third.'))
+    writeFileSync(join(work, 'main.tex'), readFileSync(join(work, 'main.tex'), 'utf8').replace('\\begin{document}', '\\usepackage{siunitx}\n\\begin{document}'))
+    git(work, 'add', '-A')
+    git(work, '-c', 'user.name=Ann Lee', '-c', 'user.email=ann@example.org', 'commit', '-q', '-m', 'Update on Overleaf.')
+    git(work, 'push', '-q', 'origin', 'HEAD:master')
+    docs[0] = { ...docs[0], children: docs[0].children.map((b, k) => (k === 2 ? M.paragraph([M.text('What the later chapters show, rewritten in kTeX.')]) : b)) }
+    expect(await sendProject()).toBe(0)
+    expect(texts(docs[1])).toContain('The chloride slowed it down in every sample, by a third.')
+    expect(proj.meta.packages).toContain('siunitx')
+    expect(onServer('Results.tex')).toContain('by a third.')
+    expect(onServer('Introduction.tex')).toContain('rewritten in kTeX.')
+    expect(onServer('main.tex')).toContain('\\usepackage{siunitx}')
   })
 })
