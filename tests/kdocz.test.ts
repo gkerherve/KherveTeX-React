@@ -212,8 +212,12 @@ save_kdocz(GALLERY[2][2](), Path(sys.argv[1]))
 `, out)
     const z = unzipSync(readFileSync(out))
     const [loaded] = await loadKdocz(out, join(dir, 'x'), nodeFs)
-    const { serializeDocument } = await import('../src/core/serializer.ts')
-    expect(serializeDocument(loaded)).toBe(new TextDecoder().decode(z['document.tex']))
+    const { serializeDocument, KT_UNICODE_BLOCK } = await import('../src/core/serializer.ts')
+    // Since the Python app froze, its lines for special characters sit in a
+    // block that also gives pdfLaTeX (Overleaf) its own: compared without it.
+    const asPython = (tex: string) => tex.replace(KT_UNICODE_BLOCK, b =>
+      b.split('\n').filter(l => l.includes('\\lccode')).map(l => l + '\n').join(''))
+    expect(asPython(serializeDocument(loaded))).toBe(new TextDecoder().decode(z['document.tex']))
     expect(toJson(loaded)).toBe(new TextDecoder().decode(z['document.json']))
   })
 })

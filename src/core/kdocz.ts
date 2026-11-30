@@ -19,6 +19,7 @@ import type { Block, Document, Figure } from './model.ts'
 import { basename, dirname, isAbsolute, join, normalize, suffix, withSuffix } from './paths.ts'
 import { pyJson, strip, zpad } from './py.ts'
 import { serializeDocument } from './serializer.ts'
+import { overleafEngine, XELATEX_LATEXMKRC } from './pdftexChars.ts'
 
 export const SCHEMA_VERSION = 1
 export const MANIFEST_BASENAME = 'manifest.json'
@@ -195,7 +196,11 @@ export async function exportLatexZip(doc: Document, baseDir: string, fs: FileAcc
   extra: Record<string, Uint8Array> = {}): Promise<Uint8Array> {
   const [texDoc, images] = await bundleFigures(doc, baseDir, fs)
   const files: Zippable = {}
-  files[`${mainName}.tex`] = strToU8(serializeDocument(texDoc))
+  const tex = serializeDocument(texDoc)
+  files[`${mainName}.tex`] = strToU8(tex)
+  // Overleaf compiles with pdfLaTeX unless told: a document only XeLaTeX
+  // can compile (a font package, Chinese...) says so in a latexmkrc.
+  if (overleafEngine(tex) === 'xelatex') files['latexmkrc'] = strToU8(XELATEX_LATEXMKRC)
   for (const [name, data] of Object.entries(extra)) files[name] = data
   for (const [srcPath, arcName] of images) files[arcName] = await fs.read(srcPath)
   let n = 0

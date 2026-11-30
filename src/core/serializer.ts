@@ -16,6 +16,7 @@ import type {
   Block, ChapterEntry, DocMeta, Document, Figure, Inline, Keywords, List, Paragraph, Project, Table,
 } from './model.ts'
 import { byCode } from './pageSizes.ts'
+import { pdftexNeeds, unicodeHex } from './pdftexChars.ts'
 import { capitalize, lstrip, pyFixed, pyFloat, rstrip, splitlines, strip } from './py.ts'
 
 const LATEX_ESCAPES: Record<string, string> = {
@@ -1055,16 +1056,34 @@ function withFloatPlacement(packages: string, m: DocMeta, isJournal: boolean, do
 // alphanumerics, 𝛿, whose letter is one) as an active character: plain TeX,
 // as newunicodechar does, which tectonic's offline cache lacks. Added after
 // the packages, before \title reads any text.
+//
+// The same document compiled by pdfLaTeX (Overleaf's default compiler) must
+// not stop at a character either: there, each character pdfLaTeX's fonts
+// lack is declared with \DeclareUnicodeCharacter (pdftexChars.ts), and T1 is
+// loaded for the Latin letters only it has. The engine is told apart by
+// its primitives, so the one source compiles under XeTeX, LuaTeX and pdfTeX.
+// That block as the importer finds it, to leave out of the preamble kept.
+export const KT_UNICODE_BLOCK = /^\\newif\\ifkTunicode.*\n\\ifkTunicode\n[\s\S]*?^\\fi[ \t]*(?:\n|$)/m
+
 function withUnicodeFallbacks(packages: string, ...scanned: string[]): string {
+  const text = scanned.join('')
   const found = new Map<string, string>()
-  for (const ch of new Set([...scanned.join('')])) {
+  for (const ch of new Set([...text])) {
     const base = ch.codePointAt(0)! >= 0x1D400 ? ch.normalize('NFKC') : ch
     if (Object.prototype.hasOwnProperty.call(TEXT_FALLBACKS, base)) found.set(ch, TEXT_FALLBACKS[base])
   }
-  if (!found.size) return packages
+  const pdf = pdftexNeeds(text)
+  if (!found.size && !pdf.declare.length && !pdf.t1) return packages
   const lines = [...found.keys()].sort((a, b) => a.codePointAt(0)! - b.codePointAt(0)!)
     .map((ch) => `\\begingroup\\lccode\`\\~=\`${ch}\\lowercase{\\endgroup\\def~}{${found.get(ch)}}\\catcode\`${ch}=\\active`)
-  return packages + '\n' + lines.join('\n')
+  const pdfLines = [
+    ...(pdf.t1 && !/\{fontenc\}/.test(packages) ? ['\\usepackage[T1]{fontenc}'] : []),
+    ...pdf.declare.map(([ch, tex]) => `\\DeclareUnicodeCharacter{${unicodeHex(ch)}}{${tex}}`),
+  ]
+  return packages + '\n' + [
+    '\\newif\\ifkTunicode\\ifdefined\\XeTeXrevision\\kTunicodetrue\\fi\\ifdefined\\directlua\\kTunicodetrue\\fi',
+    '\\ifkTunicode', ...lines, '\\else', ...pdfLines, '\\fi',
+  ].join('\n')
 }
 
 // ulem for \sout (strikethrough), [normalem] so \emph stays italic.
@@ -1301,6 +1320,13 @@ function withLayoutOptions(packages: string, m: DocMeta): string {
   }
   if (m.hyphenation === false) add.push('\\hyphenpenalty=10000', '\\exhyphenpenalty=10000', '\\sloppy')
   return add.length ? `${packages}\n${add.join('\n')}` : packages
+}
+
+// polyglossia's \setdefaultlanguage, as a template sets it: a class that
+// loads polyglossia under XeTeX loads babel under pdfTeX (Overleaf's
+// default), where the command does not exist.
+function languageGuarded(extras: string): string {
+  return extras.replace(/^(\\set(?:default|other)languages?\b.*)$/gm, '\\ifdefined\\setdefaultlanguage $1\\fi')
 }
 
 function documentclassLine(m: DocMeta): string {
@@ -1587,7 +1613,7 @@ export function serializeDocument(doc: Document): string {
   if (changes) packages += '\n' + changes
   // User preamble (\lstset, \definecolor, \hypersetup, \newcommand...),
   // preserved verbatim from the imported .tex.
-  if (m.preamble_extras && strip(m.preamble_extras)) packages += '\n' + strip(m.preamble_extras)
+  if (m.preamble_extras && strip(m.preamble_extras)) packages += '\n' + languageGuarded(strip(m.preamble_extras))
   // Design tab: heading styles, colours, paragraph spacing, page background.
   const design = designPreamble(m.design, clsLower)
   if (design) packages += '\n' + design
@@ -2101,7 +2127,7 @@ export function serializeProjectMaster(proj: Project, chapterDocs: Document[] | 
   let packages = geometry ? strip(geometry + '\n' + pkgLines) : pkgLines
   if (widgetDefs) packages += '\n' + widgetDefs
   if (preambleExtras) packages += '\n' + preambleExtras
-  if (m.preamble_extras && strip(m.preamble_extras)) packages += '\n' + strip(m.preamble_extras)
+  if (m.preamble_extras && strip(m.preamble_extras)) packages += '\n' + languageGuarded(strip(m.preamble_extras))
   // Chapters are body-only, so packages and macros a chapter added to its
   // own settings must be hoisted into the master or it won't build.
   for (const cdoc of chapterDocs ?? []) {

@@ -9,7 +9,7 @@
 import * as M from './model.ts'
 import type { Block, Document, Inline, Mark, Table, Text } from './model.ts'
 import { DEFAULT_PACKAGES } from './model.ts'
-import { REVIEW_PREAMBLE } from './serializer.ts'
+import { KT_UNICODE_BLOCK, REVIEW_PREAMBLE } from './serializer.ts'
 import {
   capitalize, isAlpha, lstrip, pyFloatParse, pyIntParse, pyRe, pyRound, reEscape, reFindall,
   reFullmatch, reMatch, reSearch, reSplit, reSub, rstrip, splitlines, strip,
@@ -1348,6 +1348,9 @@ export function importTex(texSource: string, baseDir: string | null = null, fs: 
   // The review column is written back by the serializer while there are
   // comments: never kept as the document's own preamble.
   texSource = texSource.replace(REVIEW_PREAMBLE, '')
+  // The characters each engine is given (serializer's withUnicodeFallbacks):
+  // written again on export.
+  texSource = texSource.replace(KT_UNICODE_BLOCK, '')
   // Callout boxes' definitions: the serializer writes them again for the boxes in use.
   texSource = texSource.replace(/^\\(?:definecolor\{k(?:[A-Z][a-z]+Box|Box)C[0-9A-F]*\}|newtcolorbox\{k[A-Z][a-z]+Box\}).*\n?/gm, '')
   // Strip line comments first — Elsevier templates use `%%` ruled
