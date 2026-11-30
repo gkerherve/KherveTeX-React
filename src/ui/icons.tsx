@@ -635,6 +635,16 @@ export function Sync(p: IconProps) {
   </Svg>
 }
 
+// The blue title bar's Sync with Overleaf: the same arrows, in white.
+export function TbSync(p: IconProps) {
+  return <Svg {...p}>
+    <path d='M4.5,11 A7.5,7.5 0 0 1 17.8,6.2' stroke='#fff' strokeWidth={1.8} fill='none' />
+    {P([[18.6, 2.6], [18.4, 6.8], [14.3, 6.2]], { color: '#fff', closed: false, lw: 1.8 })}
+    <path d='M19.5,13 A7.5,7.5 0 0 1 6.2,17.8' stroke='#fff' strokeWidth={1.8} fill='none' />
+    {P([[5.4, 21.4], [5.6, 17.2], [9.7, 17.8]], { color: '#fff', closed: false, lw: 1.8 })}
+  </Svg>
+}
+
 // File ▸ Share ▸ GitHub: a cloud with a branch in it.
 export function GitHub(p: IconProps) {
   return <Svg {...p}>
@@ -2076,7 +2086,7 @@ export const ICONS: Record<string, (p: IconProps) => ReactElement> = {
   accept_change: AcceptChange, reject_change: RejectChange,
   prev_comment: PrevComment, next_comment: NextComment, history: History,
   commit: Commit, overleaf_send: OverleafSend, overleaf_get: OverleafGet,
-  overleaf_zip: OverleafZip, branch: Branch, github: GitHub, coauthors: CoAuthors, sync: Sync, captions: Captions, reference_style: ReferenceStyle, compile_pdf: CompilePdf,
+  overleaf_zip: OverleafZip, branch: Branch, github: GitHub, coauthors: CoAuthors, sync: Sync, tb_sync: TbSync, captions: Captions, reference_style: ReferenceStyle, compile_pdf: CompilePdf,
   auto_compile_on: AutoCompileOn, auto_compile_off: AutoCompileOff, fast_latex: FastLatex,
   compile_no_images: CompileNoImages, compile_range: CompileRange, no_compile: NoCompile, chapters: Chapters, review_log: ReviewLog,
   figure: Figure, table: Table, drawing: Drawing,

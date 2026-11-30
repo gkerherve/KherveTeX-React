@@ -3,7 +3,7 @@ import type { CommandState } from './commands'
 import { aboutToShow, useLiveMenus, withLiveMenus } from './liveMenus'
 import { Mnemonic, Popup } from './Menu'
 import { MENU_BAR } from './menuModel'
-import { ToolSearch } from './Ribbon'
+import { FeedbackButtons, ToolSearch } from './Ribbon'
 
 export function MenuBar({ cmd }: { cmd: CommandState }) {
   const [open, setOpen] = useState<{ index: number, rect: DOMRect } | null>(null)
@@ -30,6 +30,7 @@ export function MenuBar({ cmd }: { cmd: CommandState }) {
         </div>
       ))}
       <div className='menubar-fill' />
+      <FeedbackButtons />
       <ToolSearch />
       {open && (
         <Popup key={open.index}

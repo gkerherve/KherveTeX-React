@@ -35,6 +35,8 @@ export const PREF_DEFAULTS = {
   'autocorrect/capitalise': false,
   // Save
   'save/autosave_minutes': 0,
+  // Overleaf ▸ AutoSync: every minute, their changes in and yours out.
+  'overleaf/auto_sync': false,
   // Track Changes (editor look)
   'track/look': { insert: 'underline', delete: 'strike', colour: 'author' } as TrackLook,
   // User Information

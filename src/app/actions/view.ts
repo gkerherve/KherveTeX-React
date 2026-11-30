@@ -1,4 +1,5 @@
 import { registerActions } from '../actions'
+import { isCommandChecked, setCommandChecked } from '../../ui/commands'
 import { appStore, type LayoutMode } from '../store'
 
 const layout = (mode: LayoutMode) => () => {
@@ -17,3 +18,18 @@ registerActions({
   side_by_side: layout('side'),
   pdf_window: layout('window'),
 })
+
+// The Visual / Code / Console buttons show the page in front, however it
+// was chosen (a button, the View menu, Ctrl+1/2/6).
+if (typeof window !== 'undefined') {
+  setTimeout(() => {
+    const sync = () => {
+      const tab = appStore().get().tab
+      for (const t of ['visual', 'code', 'console']) {
+        if (isCommandChecked(`page_${t}`) !== (tab === t)) setCommandChecked(`page_${t}`, tab === t)
+      }
+    }
+    appStore().subscribe(sync)
+    sync()
+  }, 0)
+}

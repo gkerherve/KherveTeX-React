@@ -20,6 +20,7 @@ import { loadSettings, setSetting, setting } from '../../platform/settings'
 import { askOverleaf } from '../../ui/dialogs/OverleafDialog'
 import { registerActions } from '../actions'
 import { appStore, replaceDoc } from '../store'
+import { pref, setPref } from '../prefs'
 import type { Document } from '../../core/model'
 import { describeMerge } from '../../core/docMerge'
 import { importTex } from '../../core/importers'
@@ -321,6 +322,7 @@ async function bringIn(link: string, folder: string, main: MainFile, base: Base,
   await keepingPlace(() => replaceDoc(doc, { dirty: true }))
   await keepBase(link, m.base, await gitIo.headCommit?.(folder).catch(() => null) ?? null)
   const what = describeMerge(m.report, who)
+  cameIn = what || `the changes of ${who}`
   appStore().set({ status: `✔ From Overleaf: ${what || `the changes of ${who}`}.` })
   if (m.report.clashes || m.report.bothKept) {
     const notes: string[] = []
@@ -469,6 +471,7 @@ async function projectBringIn(link: string, folder: string, base: ProjectBase & 
   }
   await keepingPlace(() => ps.openProjectFromPath(ps.projectPath!))
   const what = describeMerge(report, who)
+  cameIn = what || `the changes of ${who}`
   appStore().set({ status: `✔ From Overleaf: ${what || `the changes of ${who}`}.` })
   if (report.clashes) {
     notes.unshift(`${report.clashes === 1 ? 'A paragraph' : `${report.clashes} paragraphs`} you and ${who} both changed: `
@@ -553,7 +556,7 @@ async function projectSend(link: string, token: string, gitIo: OverleafIo, stop:
 // the upload (it was not made on its latest version): theirs comes in
 // again and yours goes once more.
 
-async function overleafSend(): Promise<void> {
+async function overleafSend(auto = false): Promise<void> {
   if (busy) { appStore().set({ status: 'Overleaf is busy: one moment…' }); return }
   const ask = await linkedOrAsk('Send to')
   if (ask === null) return
@@ -610,7 +613,7 @@ async function overleafSend(): Promise<void> {
     if (!(exc instanceof overleaf.OverleafError)) throw exc
     appStore().set({ status: '' })
     if (refused(exc)) askAgain = true
-    await warning('Send to Overleaf', exc.message)
+    if (!auto) await warning('Send to Overleaf', exc.message)
   } finally {
     busy = false
   }
@@ -671,6 +674,7 @@ async function overleafGet(): Promise<void> {
 // you have nothing unsaved (and is saved), else the status bar says so.
 
 async function look(): Promise<void> {
+  if (!pref('overleaf/auto_sync')) return
   if (busy || (typeof document !== 'undefined' && document.hidden)) return
   try { await loadSettings() } catch { return }
   const link = host().settingValue(overleafLinkKey()) ?? ''
@@ -682,49 +686,65 @@ async function look(): Promise<void> {
   }
   const base = await loadBase(link)
   if (!base) return
-  busy = true
-  try {
-    const gitIo = io()
-    const folder = await overleaf.openProject(link, token, await overleafCache(link), gitIo)
-    const main = await overleaf.readMain(folder, gitIo)
-    if (!main || main.tex === base.tex) return
-    // Typing since: it waits for a save (or Get changes).
-    if (appStore().get().dirty) {
-      const who = await whoChanged(gitIo, folder, base)
-      appStore().set({ status: `↻ ${who.length ? names(who) : 'A co-author'} changed it on Overleaf: Get changes from Overleaf brings it in.` })
-      return
-    }
-    const r = await bringIn(link, folder, main, base, gitIo, true)
-    if (r && !r.clashes && appStore().get().path) {
+  // Typing since: it waits for a save (AutoSave), then both ways go.
+  if (appStore().get().dirty) {
+    busy = true
+    try {
+      const gitIo = io()
+      const folder = await overleaf.openProject(link, token, await overleafCache(link), gitIo)
+      const main = await overleaf.readMain(folder, gitIo)
+      if (main && main.tex !== base.tex) {
+        const who = await whoChanged(gitIo, folder, base)
+        appStore().set({ status: `↻ ${who.length ? names(who) : 'A co-author'} changed it on Overleaf: it comes in at your next save.` })
+      }
+    } catch {
+      // Offline, or Overleaf busy: next minute.
+    } finally {
       busy = false
-      await save()
     }
-  } catch {
-    // Offline, or Overleaf busy: next minute.
-  } finally {
-    busy = false
+    return
   }
+  await overleafSync(true)
 }
 
 async function lookProject(link: string, token: string): Promise<void> {
   const base = await loadProjectBase(link)
   if (!base) return
-  busy = true
-  try {
-    const gitIo = io()
-    const folder = await overleaf.openProject(link, token, await overleafCache(link), gitIo)
-    if (!(await projectDiffers(folder, base, gitIo))) return
-    if (appStore().get().dirty) {
-      const who = await whoChanged(gitIo, folder, base)
-      appStore().set({ status: `↻ ${who.length ? names(who) : 'A co-author'} changed the project on Overleaf: Get changes from Overleaf brings it in.` })
-      return
-    }
-    await projectBringIn(link, folder, base, gitIo, true)
-  } catch {
-    // Offline, or Overleaf busy: next minute.
-  } finally {
-    busy = false
+  if (appStore().get().dirty) return
+  void token
+  await overleafSync(true)
+}
+
+// Sync: what changed on Overleaf comes in, what you changed goes, and the
+// status bar says which. A document with unsaved changes is saved first.
+let cameIn: string | null = null
+async function overleafSync(auto = false): Promise<void> {
+  if (busy) { if (!auto) appStore().set({ status: 'Overleaf is busy: one moment…' }); return }
+  if (appStore().get().dirty && appStore().get().path) {
+    await save()
+    if (appStore().get().dirty) return
   }
+  cameIn = null
+  await overleafSend(auto)
+  const st = appStore().get().status ?? ''
+  if (!/Sent to Overleaf|already has this version/.test(st)) return
+  const sent = /Sent to Overleaf/.test(st)
+  const parts: string[] = []
+  if (cameIn) parts.push(`↓ from Overleaf: ${cameIn}`)
+  if (sent) parts.push('↑ your changes sent')
+  // What came in is saved, so a reopen has it too.
+  if (cameIn && appStore().get().path && appStore().get().dirty) await save()
+  const time = new Date().toTimeString().slice(0, 5)
+  appStore().set({ status: parts.length ? `✔ Overleaf synced ${time}: ${parts.join('; ')}.`
+    : `✔ Overleaf is up to date (${time}): nothing changed on either side.` })
+}
+
+// AutoSync on: link (and send) first when the document has no project yet.
+async function toggleAutoSync(): Promise<void> {
+  if (pref('overleaf/auto_sync')) { setPref('overleaf/auto_sync', false); return }
+  setPref('overleaf/auto_sync', true)
+  if (!(await loadBase(host().settingValue(overleafLinkKey()) ?? '').catch(() => null)) && !inProject()) await overleafSync()
+  else void look()
 }
 
 if (typeof window !== 'undefined') setInterval(() => { void look() }, 60_000)
@@ -831,7 +851,9 @@ async function overleafLink(): Promise<void> {
 }
 
 registerActions({
-  overleaf_send: overleafSend,
+  overleaf_send: () => overleafSend(),
+  overleaf_sync: () => overleafSync(),
+  overleaf_auto_sync: toggleAutoSync,
   overleaf_get: overleafGet,
   overleaf_zip: exportLatexZipAction,
   overleaf_zip_get: overleafZipGet,

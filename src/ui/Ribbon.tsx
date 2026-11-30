@@ -722,8 +722,8 @@ function CornerButton({ id, ctx }: { id: string, ctx: Ctx }) {
 // (macOS) they stay here, by the menus (the bar holds AutoSave, Save and the exports).
 function leftCorner(hidden: string[]): (string | null)[] {
   const onBar: string[] = []
-  // Without the bar, Export .docx / .pdf sit next to Save here.
-  const base = titleBarShown() ? CORNER_LEFT : CORNER_LEFT.flatMap(id => (id === 'save' ? ['save', 'export_docx', 'export_pdf'] : [id]))
+  // Without the bar, Export .pdf sits next to Save here.
+  const base = titleBarShown() ? CORNER_LEFT : CORNER_LEFT.flatMap(id => (id === 'save' ? ['save', 'export_pdf'] : [id]))
   const ids = base.filter(id => id === null || (!hidden.includes(id) && !onBar.includes(id)))
   while (ids.length && ids[ids.length - 1] === null) ids.pop()
   return ids
@@ -863,6 +863,24 @@ function TabBar({ tabs, current, onPick, onFold }: {
 
 // Word's Search box: type what you want to do; each tool shows where it
 // lives (Tab ▸ Group). Enter or a click goes there and runs it.
+// Send feedback and the coffee mug, in the menu bar left of the Search box.
+export function FeedbackButtons() {
+  return (
+    <>
+      <button type='button' className='rb-feedback'
+        title={`Email your feedback to ${FEEDBACK_EMAIL}`}
+        onClick={() => { void runAction('send_feedback') }}>
+        Send feedback
+      </button>
+      <button type='button' className='rb-coffee' aria-label='Buy me a coffee'
+        title='Buy me a coffee: support kTeX (shows a QR code)'
+        onClick={() => { void runAction('buy_coffee') }}>
+        <Icon name='coffee' size={18} />
+      </button>
+    </>
+  )
+}
+
 export function ToolSearch({ onGo = h => window.dispatchEvent(new CustomEvent('kt-tool-go', { detail: h })) }: { onGo?: (h: ToolHit) => void }) {
   const [q, setQ] = useState('')
   const [open, setOpen] = useState(false)
@@ -1013,17 +1031,6 @@ export function Ribbon({ cmd, context }: { cmd: CommandState, context: ContextKi
         <Corner ids={leftCorner(hiddenQuick)} ctx={ctx} side='left' />
         <TabBar tabs={visible} current={shown.name} onPick={pick} onFold={toggleFold} />
         <div className='rb-bar-fill' />
-        <button type='button' className='rb-feedback'
-          title={`Email your feedback to ${FEEDBACK_EMAIL}`}
-          onClick={() => { void runAction('send_feedback') }}>
-          {/* Small, so the ribbon's tabs keep their room. */}
-          Send feedback
-        </button>
-        <button type='button' className='rb-coffee' aria-label='Buy me a coffee'
-          title='Buy me a coffee: support kTeX (shows a QR code)'
-          onClick={() => { void runAction('buy_coffee') }}>
-          <Icon name='coffee' size={18} />
-        </button>
         {!titleBarShown() && <WordControls />}
         <Corner ids={CORNER_RIGHT} ctx={ctx} side='right' />
       </div>

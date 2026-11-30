@@ -1,7 +1,7 @@
 // The window's blue title bar, as Word's on a Mac: the system title bar is
 // hidden (tauri.conf.json titleBarStyle "Overlay") and the three window
-// buttons sit over this bar. On it: AutoSave, Save, Export .docx and Export .pdf on
-// the left, the document's name in the middle. The bar moves the window
+// buttons sit over this bar. On it: AutoSave, Save, Export .pdf, Overleaf AutoSync
+// and Sync with Overleaf on the left, the document's name in the middle. The bar moves the window
 // (data-tauri-drag-region) and a double-click on it zooms it, as the
 // system's does. Shown in the macOS app only (or with ?titlebar in a
 // browser, to try it).
@@ -37,6 +37,7 @@ export function TitleBar() {
     return () => { mo.disconnect(); window.removeEventListener(PREFS_EVENT, on) }
   }, [])
   const autosave = Number(pref('save/autosave_minutes')) > 0
+  const autosync = !!pref('overleaf/auto_sync')
   const toggleAutosave = async () => {
     if (autosave) { setPref('save/autosave_minutes', 0); return }
     // AutoSave needs a file to save to: a new document is saved first.
@@ -48,7 +49,6 @@ export function TitleBar() {
   }
   // The full tooltips (what a .ktex is; why Word export is beta).
   const saveTip = useTipProps({ rich: lookupTip('act_save')!, shortcut: '⌘S' })
-  const docxTip = useTipProps({ rich: lookupTip('act_export_docx')! })
   const pdfTip = useTipProps({ rich: lookupTip('act_export_pdf')! })
   return (
     <div className='titlebar' data-tauri-drag-region>
@@ -64,11 +64,22 @@ export function TitleBar() {
         <button type='button' className='tb-btn' aria-label='Save' {...saveTip} onClick={() => { void runAction('save') }}>
           <Icon name='tb_save' size={16} />
         </button>
-        <button type='button' className='tb-export' aria-label='Export a Word document (.docx), beta' {...docxTip} onClick={() => { void runAction('export_docx') }}>
-          <Icon name='tb_docx' size={16} /><span>.docx</span>
-        </button>
         <button type='button' className='tb-export' aria-label='Export the PDF' {...pdfTip} onClick={() => { void runAction('export_pdf') }}>
           <Icon name='tb_pdf' size={16} /><span>.pdf</span>
+        </button>
+        <span className='tb-sep' />
+        <button type='button' className={'tb-autosave' + (autosync ? ' on' : '')} role='switch' aria-checked={autosync}
+          title={autosync ? 'Overleaf AutoSync is on: every minute, co-authors\' changes on Overleaf come in and yours (once saved) go out. Click to turn it off.'
+            : 'Overleaf AutoSync is off. Turn it on to keep this document and its Overleaf project the same, every minute (the first time, it asks for the project).'}
+          onClick={() => { void runAction('overleaf_auto_sync') }}>
+          <span className='tb-autosave-label'>Overleaf</span>
+          <span className='tb-switch'><i /></span>
+          <span className='tb-state'>{autosync ? 'On' : 'Off'}</span>
+        </button>
+        <button type='button' className='tb-export' aria-label='Sync with Overleaf'
+          title='Sync with Overleaf now: saves, brings in what co-authors changed there, sends what you changed, and says which in the status bar.'
+          onClick={() => { void runAction('overleaf_sync') }}>
+          <Icon name='tb_sync' size={16} /><span>Sync</span>
         </button>
       </div>
       <div className='tb-title' data-tauri-drag-region>{title}</div>
