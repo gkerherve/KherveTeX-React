@@ -508,9 +508,14 @@ body.kt-larger-controls .ribbon { zoom: 1.18; }
 .rb-pop span { display: flex; flex-direction: column; gap: 2px; }
 .rb-pop b { font-size: 13px; }
 .rb-pop small { font-size: 11.5px; color: #5b6472; }
-.rb-pop-share { min-width: 320px; max-height: min(78vh, 640px); overflow-y: auto; }
-.rb-pop-head { padding: 8px 10px 2px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #6b7280; }
-.rb-pop-head:not(:first-child) { margin-top: 4px; border-top: 1px solid #e5e7eb; padding-top: 10px; }
+.rb-pop-share { min-width: 300px; }
+.rb-pop-share button { width: 100%; }
+.rb-pop-sep { height: 1px; margin: 4px 6px; background: #e5e7eb; }
+/* A submenu: opens to the left (the Share button is at the window's right). */
+.rb-sub { position: relative; }
+.rb-sub > button span:first-child { flex: 1; }
+.rb-sub-caret { align-self: center; font-size: 20px; line-height: 1; color: #4b5563; }
+.rb-pop.rb-flyout { top: -7px; right: calc(100% + 6px); min-width: 280px; }
 /* Viewing: the page is read only. */
 .kt-viewing { caret-color: transparent; }
 

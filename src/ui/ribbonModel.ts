@@ -1266,9 +1266,9 @@ export const RIBBON_TABS: RibbonTab[] = [
     { label: 'Comments', large: ['comment'], rows: [['prev_change'], ['next_change']], text: true },
     { label: 'Tracking', large: ['track_changes'], rows: [['markup_view'], ['markup_options']], text: true },
     { label: 'Changes', large: ['accept_comment', 'reject_comment', 'review_log'] },
-    { label: 'Co-authors', large: ['coauthors', 'sync'] },
     { label: 'Overleaf', large: ['overleaf_send', 'overleaf_get', 'overleaf_zip'],
       rows: [['overleaf_open'], ['overleaf_link'], ['overleaf_zip_get']], text: true },
+    { label: 'Co-authors (beta)', large: ['coauthors', 'sync'] },
   ] },
   // Compile and History in one tab: make the PDF, keep its versions.
   { name: 'Compile', groups: [

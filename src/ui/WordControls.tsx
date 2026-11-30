@@ -13,28 +13,44 @@ const MODES: [EditMode, string, string, string][] = [
   ['reviewing', 'Reviewing', 'Your changes become suggestions (Track Changes), and you can comment', 'mode_reviewing'],
   ['viewing', 'Viewing', 'Read the document; nothing can be changed', 'mode_viewing'],
 ]
-// In three groups: write it together, ask for a review, send a copy.
-// A row with no command ('') is the group's heading.
-const SHARES: [string, string, string][] = [
-  ['', 'Write it together', ''],
-  ['coauthors', 'Co-authors in kTeX…', 'Invite people to write it with you; each save or Sync merges everyone\'s changes'],
-  ['overleaf_send', 'Send to Overleaf', 'Their Overleaf changes come in first, then yours go (Overleaf with Git)'],
-  ['overleaf_get', 'Get changes from Overleaf', 'What co-authors changed on Overleaf, into this document'],
-  ['overleaf_zip', 'Download for Overleaf (.zip)…', 'A zip to upload as a new Overleaf project (free plan)'],
-  ['overleaf_zip_get', 'Get changes from an Overleaf .zip…', 'The project downloaded from Overleaf, its changes into this document'],
-  ['', 'Ask for a review', ''],
-  ['share:email_ktex', 'Email the document (.ktex, Mail)', 'They comment and edit with Track Changes on in kTeX, and send it back'],
-  ['share:outlook_ktex', 'Email the document (.ktex, Outlook)', 'The same, with Outlook'],
-  ['', 'Send a copy', ''],
-  ['share:email_pdf', 'Email the PDF (Mail)', 'Compile, then a new mail in Mail with the PDF attached'],
-  ['share:outlook', 'Email the PDF (Outlook)', 'Compile, then a new Outlook message with the PDF attached'],
-  ['share:teams', 'Send the PDF in Teams', 'Compile, then the PDF is shown ready to drag into a Teams chat'],
-  ['share:whatsapp', 'Send the PDF with WhatsApp', 'Compile, then share the PDF in WhatsApp'],
-  ['share:reveal_pdf', 'Show the PDF in the Finder', 'To drop it into any other app'],
+// Share: Overleaf first (what most co-authors use), the email and the
+// other apps each in a submenu, and working together in kTeX itself - not
+// yet tried with real co-authors - at the bottom.
+interface ShareCommand { id: string; label: string; text?: string }
+interface ShareSubmenu { label: string; text?: string; items: ShareCommand[] }
+type ShareRow = ShareCommand | ShareSubmenu | '-'
+
+const SHARE_MENU: ShareRow[] = [
+  { id: 'overleaf_send', label: 'Send to Overleaf', text: 'To its Overleaf project; what co-authors changed there comes in first' },
+  { id: 'overleaf_get', label: 'Get changes from Overleaf', text: 'What co-authors changed on Overleaf, into this document' },
+  { id: 'overleaf_open', label: 'Open in Overleaf', text: 'The linked project, in your browser' },
+  { label: 'Free Overleaf plan', text: 'Without Overleaf\'s Git: as a zip', items: [
+    { id: 'overleaf_zip', label: 'Download for Overleaf (.zip)…', text: 'To upload on Overleaf as a new project' },
+    { id: 'overleaf_zip_get', label: 'Get changes from an Overleaf .zip…', text: 'The project downloaded from Overleaf (Menu ▸ Download ▸ Source)' },
+  ] },
+  '-',
+  { label: 'Email', text: 'The PDF, or the document to review', items: [
+    { id: 'share:email_pdf', label: 'The PDF, with Mail', text: 'Compile, then a new mail with the PDF attached' },
+    { id: 'share:outlook', label: 'The PDF, with Outlook', text: 'Compile, then a new Outlook message with the PDF attached' },
+    { id: 'share:email_ktex', label: 'The document (.ktex), with Mail', text: 'They review it in kTeX with Track Changes, and send it back' },
+    { id: 'share:outlook_ktex', label: 'The document (.ktex), with Outlook', text: 'The same, with Outlook' },
+  ] },
+  { label: 'Send the PDF', text: 'To another app', items: [
+    { id: 'share:teams', label: 'In Teams', text: 'Shown ready to drag into a Teams chat' },
+    { id: 'share:whatsapp', label: 'With WhatsApp', text: 'Compile, then share it in WhatsApp' },
+    { id: 'share:reveal_pdf', label: 'Show it in the Finder', text: 'To drop it into any other app' },
+  ] },
+  '-',
+  { label: 'Co-authors in kTeX (beta)', text: 'Not yet tried with real co-authors', items: [
+    { id: 'coauthors', label: 'Co-authors…', text: 'Share it (private, on GitHub) and invite people to write it with you' },
+    { id: 'sync', label: 'Sync with co-authors', text: 'Send your changes and bring theirs in' },
+  ] },
 ]
 
 export function WordControls({ onBar = false }: { onBar?: boolean }) {
   const [open, setOpen] = useState<'mode' | 'share' | null>(null)
+  // The Share submenu shown (by its label).
+  const [sub, setSub] = useState<string | null>(null)
   const [, tick] = useState(0)
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -46,7 +62,12 @@ export function WordControls({ onBar = false }: { onBar?: boolean }) {
   }, [])
   const mode = editMode()
   const cur = MODES.find(m => m[0] === mode)!
-  const go = (id: string) => { setOpen(null); void runAction(id) }
+  const go = (id: string) => { setOpen(null); setSub(null); void runAction(id) }
+  const item = (c: ShareCommand) => (
+    <button key={c.id} type='button' role='menuitem' onClick={() => go(c.id)}>
+      <span><b>{c.label}</b>{c.text && <small>{c.text}</small>}</span>
+    </button>
+  )
   return (
     <div className={'rb-word' + (onBar ? ' rb-word-bar' : '')} ref={box}>
       <button type='button' className='rb-word-icon' title='New comment (⌥⌘M): a note on the selected text'
@@ -72,16 +93,25 @@ export function WordControls({ onBar = false }: { onBar?: boolean }) {
       </div>
       <div className='rb-word-drop'>
         <button type='button' className='rb-pill rb-share' aria-haspopup='menu' aria-expanded={open === 'share'}
-          title='Share this document' onClick={() => setOpen(open === 'share' ? null : 'share')}>
+          title='Share this document' onClick={() => { setSub(null); setOpen(open === 'share' ? null : 'share') }}>
           <Icon name='share' size={15} /> Share <span className='rb-caret'>▾</span>
         </button>
         {open === 'share' && (
           <div className='rb-pop rb-pop-share' role='menu'>
-            {SHARES.map(([id, label, text]) => (id ? (
-              <button key={id} type='button' role='menuitem' onClick={() => go(id)}>
-                <span><b>{label}</b><small>{text}</small></span>
-              </button>
-            ) : <div key={label} className='rb-pop-head' role='presentation'>{label}</div>))}
+            {SHARE_MENU.map((row, k) => {
+              if (row === '-') return <div key={`sep${k}`} className='rb-pop-sep' role='separator' />
+              if (!('items' in row)) return <div key={row.id} onMouseEnter={() => setSub(null)}>{item(row)}</div>
+              return (
+                <div key={row.label} className='rb-sub' onMouseEnter={() => setSub(row.label)}>
+                  <button type='button' role='menuitem' aria-haspopup='menu' aria-expanded={sub === row.label}
+                    className={sub === row.label ? 'on' : ''} onClick={() => setSub(sub === row.label ? null : row.label)}>
+                    <span><b>{row.label}</b>{row.text && <small>{row.text}</small>}</span>
+                    <span className='rb-sub-caret' aria-hidden='true'>›</span>
+                  </button>
+                  {sub === row.label && <div className='rb-pop rb-flyout' role='menu' aria-label={row.label}>{row.items.map(item)}</div>}
+                </div>
+              )
+            })}
           </div>
         )}
       </div>
