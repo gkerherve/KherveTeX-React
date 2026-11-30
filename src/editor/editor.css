@@ -1334,3 +1334,8 @@ body.kt-latex-source .kt-verb-hide { display: inline; color: #8a8a8a; }
 body.kt-moving .kt-eq-grip, body.kt-moving .kt-eq-num, body.kt-moving .kt-eq-close,
 body.kt-moving .kt-tbl-grip, body.kt-moving .kt-tbl-close { display: none !important; }
 @media print { .kt-eq-grip, .kt-eq-num, .kt-eq-close, .kt-tbl-grip, .kt-tbl-close { display: none !important; } }
+
+/* Where a figure LaTeX moves is anchored in the text (plugins.ts). */
+.kt-float-anchor { display: block; position: relative; height: 0; overflow: visible; left: -24px; top: -6px; width: 14px;
+  font-size: 12px; line-height: 12px; color: #2b579a; opacity: .45; cursor: help; user-select: none; }
+.kt-float-anchor:hover { opacity: .9; }

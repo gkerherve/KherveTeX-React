@@ -644,6 +644,21 @@ function spacerDecos(doc: PMNode, spacers: Spacer[]): DecorationSet {
         style: `margin-bottom:${-s.height}px;transform:translateY(${s.dy ?? 0}px);position:relative;z-index:2;`,
         'data-kt-lift': String(s.height), 'data-kt-dy': String(s.dy ?? 0),
       }))
+      // Where it is in the text, when LaTeX prints it elsewhere: a faint
+      // anchor in the margin, so a figure dragged here and printed a page
+      // later explains itself.
+      if (Math.abs(s.dy ?? 0) > 4) {
+        const down = (s.dy ?? 0) > 0
+        decos.push(Decoration.widget(s.pos, () => {
+          const a = document.createElement('span')
+          a.className = 'kt-float-anchor'
+          a.contentEditable = 'false'
+          a.textContent = '⚓'
+          a.title = `The figure is here in the text; LaTeX prints it ${down ? 'further down (at the top of a later page)' : 'higher up'}, `
+            + 'where it fits. To keep it here, choose Here (H) with its placement button.'
+          return a
+        }, { side: -1, marks: [], ignoreSelection: true, key: `anchor-${s.pos}-${down ? 1 : 0}` }))
+      }
       continue
     }
     // marks: [] keeps the gap outside bold, links, tracked changes...: a
