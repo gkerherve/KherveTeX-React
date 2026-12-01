@@ -42,6 +42,8 @@ export interface EditorApi {
   // the text there no longer reads `word`).
   misspellings?(): Misspelling[]
   selectRange?(start: number, end: number): void
+  // The word at the caret (or the one word selected), for the Thesaurus.
+  wordAtCaret?(): { from: number; to: number; text: string } | null
   replaceRange?(start: number, end: number, word: string, text: string): boolean
   // The document's thebibliography block (the first), or null.
   bibliography(): { pos: number; text: string } | null

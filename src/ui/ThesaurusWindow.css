@@ -1,0 +1,37 @@
+/* The Thesaurus window (ThesaurusWindow.tsx). */
+.thesaurus { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+
+.th-search { display: flex; gap: 6px; padding: 8px 8px 6px; }
+.th-search input { flex: 1; min-width: 0; padding: 3px 6px; font-size: 13px; }
+.th-back { width: 26px; padding: 0; font-size: 16px; line-height: 1; }
+
+.th-results { flex: 1; min-height: 0; overflow: auto; padding: 0 10px 8px; user-select: text; }
+.th-none, .th-lemma { padding: 8px 2px; color: var(--text-muted); }
+.th-lemma { padding: 0 2px 4px; font-size: 12px; }
+
+.th-meaning { padding: 7px 0 8px; border-bottom: 1px solid var(--hairline); }
+.th-meaning:last-child { border-bottom: none; }
+.th-def { margin-bottom: 5px; line-height: 1.35; }
+.th-pos { font-style: italic; color: var(--text-muted); margin-right: 2px; }
+
+.th-words, .th-opp { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.th-opp { margin-top: 6px; color: var(--text-muted); font-size: 12px; }
+.th-word {
+  padding: 1px 7px;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  background: var(--surface);
+  color: #1a4f9c;
+  font-size: 12.5px;
+  line-height: 18px;
+  cursor: default;
+}
+.th-word:hover { background: var(--hover-blue); }
+.th-word.chosen { border-color: #2b6cd8; background: #2b6cd8; color: #fff; }
+.th-word.opp { color: #9c3b1a; }
+.th-word.opp.chosen { color: #fff; }
+.th-more { padding: 1px 6px; border: none; background: transparent; color: var(--text-muted); font-size: 12px; text-decoration: underline; }
+
+.th-buttons { display: flex; flex: none; gap: 6px; justify-content: flex-end; padding: 8px; border-top: 1px solid var(--hairline); }
+.th-buttons button { max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.th-credit { flex: none; padding: 0 8px 6px; color: var(--text-muted); font-size: 10.5px; text-align: right; }

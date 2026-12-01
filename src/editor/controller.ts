@@ -1731,6 +1731,16 @@ export class EditorController implements ViewHost {
       focus: () => this.view.focus(),
       misspellings: () => [...misspellings(this.view.state.doc, spellHighlighter()), ...grammarItems(this.view.state.doc, grammarChecker())]
         .sort((a, b) => a.start - b.start || a.end - b.end),
+      wordAtCaret: () => {
+        const { state } = this.view
+        const sel = state.selection
+        if (!sel.empty) {
+          const text = state.doc.textBetween(sel.from, sel.to, ' ', '\uFFFC')
+          return /^[\p{L}][\p{L}'’-]*$/u.test(text.trim()) && text.trim() === text ? { from: sel.from, to: sel.to, text } : null
+        }
+        const w = C.wordAt(sel.$from)
+        return w ? { ...w, text: state.doc.textBetween(w.from, w.to) } : null
+      },
       selectRange: (start, end) => {
         const doc = this.view.state.doc
         const at = (n: number) => Math.max(0, Math.min(n, doc.content.size))

@@ -1,13 +1,14 @@
-// The "Spelling" dock (QDockWidget holding SpellingPanel in
-// khervedoc/spelling_panel.py), on the right of the window: every spelling
+// The Spelling & Grammar window (SpellingPanel in khervedoc/spelling_panel.py,
+// a window of its own over the page since v663, not docked): every spelling
 // mistake of the document, the suggestions for the one selected, and the
 // buttons that fix or skip it. Its logic is SpellingPanelModel in
 // src/app/spellingPanel.ts; this is only the widgets.
-import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent } from 'react'
+import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { setSpellingDock, spellingPanel, useSpellingDock } from '../app/actions/spell'
 import { useApp } from '../app/store'
 import { grammarChecker } from '../spell/shared'
 import { shownMessage } from '../spell/grammar'
+import { ToolWindow } from './ToolWindow'
 import './SpellingPanel.css'
 
 export function SpellingPanel() {
@@ -15,7 +16,6 @@ export function SpellingPanel() {
   const m = spellingPanel
   useSyncExternalStore(m.subscribe, m.version)
   const doc = useApp(s => s.doc)
-  const [width, setWidth] = useState(300)
   const list = useRef<HTMLDivElement>(null)
 
   // The list follows the text while the panel is open: checked again a
@@ -40,18 +40,6 @@ export function SpellingPanel() {
 
   if (!visible) return null
 
-  const dragSplitter = (e: PointerEvent<HTMLDivElement>) => {
-    const startX = e.clientX
-    const start = width
-    const move = (ev: globalThis.PointerEvent) => setWidth(Math.min(700, Math.max(200, start - (ev.clientX - startX))))
-    const up = () => {
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', up)
-    }
-    window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', up)
-  }
-
   const has = m.current >= 0 && m.current < m.items.length
   const canChange = has && m.chosen() !== null
   const grammar = has ? m.items[m.current].grammar : undefined
@@ -63,15 +51,8 @@ export function SpellingPanel() {
   }
 
   return (
-    <div className='spelling-dock' style={{ width }}>
-      <div className='sp-splitter' onPointerDown={dragSplitter} />
-      <div className='dock-title'>
-        <span>Spelling &amp; Grammar</span>
-        <button type='button' className='dock-close' title='Close' onClick={() => setSpellingDock(false)}>
-          {'✕'}
-        </button>
-      </div>
-      <div className='sp-body'>
+    <ToolWindow id='spelling' title='Spelling & Grammar' onClose={() => setSpellingDock(false)} width={330} height={520} step={1}>
+      <div className='spelling-dock sp-body'>
         <div className='sp-top'>
           <span className='sp-summary'>{m.summaryText}</span>
           <button type='button' className='sp-recheck' title='Check the whole document again'
@@ -124,6 +105,6 @@ export function SpellingPanel() {
             onClick={() => m.addToDictionary()}>Add to dictionary</button>
         </div>
       </div>
-    </div>
+    </ToolWindow>
   )
 }

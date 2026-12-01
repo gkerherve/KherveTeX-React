@@ -150,6 +150,11 @@ export function showContextMenu(ed: EditorController, e: MouseEvent): boolean {
     entries.push({ text: 'Convert to equation…', run: () => { void convertSelection(ed) } }, '-')
   }
 
+  // Synonyms of the word under the mouse: the Thesaurus window.
+  if (word && /\p{L}{2,}/u.test(state.doc.textBetween(word.from, word.to))) {
+    entries.push({ text: `Synonyms of “${state.doc.textBetween(word.from, word.to)}”…`, run: () => { void runAction('thesaurus', true) } }, '-')
+  }
+
   entries.push(
     { text: 'Insert citation…', run: () => { void runAction('citation') } },
     { text: 'Cross-reference…', run: () => { void runAction('crossref') } }, '-',

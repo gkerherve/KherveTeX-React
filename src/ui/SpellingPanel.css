@@ -1,12 +1,12 @@
-/* The Spelling dock (QDockWidget + SpellingPanel), on the right. */
+/* The Spelling & Grammar window (SpellingPanel in a ToolWindow). */
 
 .spelling-dock {
   position: relative;
   display: flex;
-  flex: none;
+  flex: 1 1 0;
   flex-direction: column;
   min-width: 0;
-  border-left: 1px solid var(--border);
+  padding: 0 8px 8px;
   background: var(--surface);
   color: var(--text);
   font-size: 13px;

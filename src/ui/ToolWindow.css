@@ -1,0 +1,54 @@
+/* A tool window over the page (ToolWindow.tsx): a title bar to drag, a
+   corner to size it. */
+.tool-window {
+  position: fixed;
+  z-index: 900;
+  display: flex;
+  flex-direction: column;
+  min-width: 220px;
+  min-height: 180px;
+  overflow: hidden;
+  resize: both;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  box-shadow: 0 10px 32px rgba(0, 0, 0, .22), 0 2px 6px rgba(0, 0, 0, .12);
+}
+
+.tool-window-title {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  height: 28px;
+  padding: 0 6px 0 10px;
+  background: var(--chrome);
+  border-bottom: 1px solid var(--hairline);
+  font-weight: 600;
+  cursor: move;
+  user-select: none;
+}
+
+.tool-window-close {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 20px;
+  cursor: default;
+}
+
+.tool-window-close:hover { background: var(--hover-blue); }
+
+.tool-window-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}

@@ -508,6 +508,13 @@ export function SpellCheck(p: IconProps) {
       { color: BLUE, closed: false, lw: 2 })}</Svg>
 }
 
+// Thesaurus: an open book.
+export function ThesaurusIcon(p: IconProps) {
+  return <Svg {...p}>{P([[12, 6], [7, 4], [2.5, 4.5], [2.5, 19], [7, 18.5], [12, 20.5], [17, 18.5], [21.5, 19], [21.5, 4.5], [17, 4], [12, 6]], { fill: PAPER })}
+    {L(12, 6, 12, 20.5, INK, 1.1)}
+    {[8.5, 11.5, 14.5].map(y => <g key={y}>{L(4.5, y, 10, y + 0.6, BLUE, 1)}{L(14, y + 0.6, 19.5, y, BLUE, 1)}</g>)}</Svg>
+}
+
 // Grammar: a word with Word's blue double underline.
 export function GrammarCheck(p: IconProps) {
   return <Svg {...p}>{T([0, 2, 24, 13], 'Abc', { size: 9, bold: true })}
@@ -2095,7 +2102,7 @@ export const ICONS: Record<string, (p: IconProps) => ReactElement> = {
   numbered_list: NumberedList, align_left: AlignLeft,
   align_center: AlignCenter, align_right: AlignRight,
   align_justify: AlignJustify, formatting_marks: FormattingMarks,
-  gallery_more: GalleryMore, spell_check: SpellCheck, grammar_check: GrammarCheck, spelling_list: SpellingList, comment: Comment,
+  gallery_more: GalleryMore, spell_check: SpellCheck, grammar_check: GrammarCheck, thesaurus: ThesaurusIcon, spelling_list: SpellingList, comment: Comment,
   accept_change: AcceptChange, reject_change: RejectChange,
   prev_comment: PrevComment, next_comment: NextComment, history: History,
   commit: Commit, overleaf_send: OverleafSend, overleaf_get: OverleafGet,
