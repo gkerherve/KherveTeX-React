@@ -31,6 +31,11 @@ import type { Run as BibRun } from './autoBibliography.ts'
 import { parseTheBibliography } from './bibliography.ts'
 import { referables } from './labels.ts'
 import { ommlDisplay, ommlInline } from './latexOmml.ts'
+import { acronymShown, isAcronymUse, listTitle, parseAcronyms, type Acronym } from './abbreviations.ts'
+import { docNames } from './languages.ts'
+import { inlineRawLook } from '../editor/inlineRawLook.ts'
+import { elegantKind, elegantLabel, elegantLook } from '../editor/elegantTheorems.ts'
+import { classSupportsChapter } from './model.ts'
 
 // Optional progress callback: (current_block, total_blocks).
 export type ProgressCallback = ((current: number, total: number) => void) | null
@@ -43,6 +48,21 @@ export interface DocxOptions {
   bibText?: string
   // Who signs comments that carry no author (Review > Your name).
   author?: string
+  // A LaTeX block's picture as the compiled PDF prints it (a TikZ
+  // drawing, one of kTeX's elements, a package's environment): PNG pieces
+  // (one per page it runs over), their size and left offset in points.
+  // Absent or null: no picture, the block is written as it can be.
+  blockPicture?: BlockPictureSource
+}
+
+export type BlockPicture = { png: Uint8Array; widthPt: number; heightPt: number; leftPt: number }
+export type BlockPictureSource = (latex: string) => Promise<BlockPicture[] | null> | BlockPicture[] | null
+
+// Where the app's pictures come from when the caller names none (the
+// pictures the page shows, from the last compile: app/actions/docxPictures).
+let pictureSource: BlockPictureSource | null = null
+export function setBlockPictureSource(source: BlockPictureSource | null): void {
+  pictureSource = source
 }
 
 // ---------------------------------------------------------------- lxml tree
@@ -179,6 +199,7 @@ const PARAGRAPH_STYLE_IDS: Record<string, string> = {
   Title: 'Title', Subtitle: 'Subtitle', 'Heading 1': 'Heading1', 'Heading 2': 'Heading2',
   'Heading 3': 'Heading3', 'Heading 4': 'Heading4', 'Heading 5': 'Heading5',
   'List Number': 'ListNumber', 'List Bullet': 'ListBullet',
+  'List Number 2': 'ListNumber2', 'List Bullet 2': 'ListBullet2', 'List Number 3': 'ListNumber3', 'List Bullet 3': 'ListBullet3',
 }
 const TABLE_STYLE_IDS: Record<string, string> = { 'Table Grid': 'TableGrid' }
 
@@ -389,6 +410,12 @@ class Builder {
   inNote: 'footnotes' | 'comments' | null = null
   resolver: ReferenceResolver | null = null
   author = ''
+  // Tracked changes' ids (w:ins / w:del), apart from the comments'.
+  changeId = 1000
+  // Abbreviations (core/abbreviations.ts): declared, and used so far
+  // (the first use is written in full).
+  acronyms = new Map<string, Acronym>()
+  acroUsed = new Set<string>()
   constructor(templateRIds: string[]) {
     this.rIds = new Set(templateRIds)
   }
@@ -424,6 +451,15 @@ class Builder {
     this.rIds.add(rId)
     this.rels.push({ rId, reltype, target: part.partname.slice('/word/'.length), external: false, part })
     return rId
+  }
+
+  // A list numbered from 1 again: a new w:num on its style's numbering
+  // (written into numbering.xml at the end); its id.
+  restarts: { numId: number; styleId: string }[] = []
+  restartList(styleId: string): number {
+    const numId = 100 + this.restarts.length
+    this.restarts.push({ numId, styleId })
+    return numId
   }
 
   addParagraph(text = '', style: string | null = null): El {
@@ -485,7 +521,29 @@ function _addInlines(b: Builder, para: El, inlines: Inline[]): void {
         else if (mark === 'superscript') setVertAlign(run, 'superscript')
         else if (mark === 'smallcaps') setBool(run, 'w:smallCaps', true)
         else if (mark === 'code') setFontName(run, 'Courier New')
+        // Word's Font group: colour, size, font, underline style.
+        else if (mark.startsWith('color:')) {
+          const hex = mark.slice(6).replace(/^#/, '').toUpperCase()
+          if (/^[0-9A-F]{6}$/.test(hex)) setAttr(getOrAdd(getOrAddRPr(run), 'w:color', RPR_SEQ), 'w:val', hex)
+        } else if (mark.startsWith('size:')) {
+          const pt = parseFloat(mark.slice(5))
+          if (pt > 0 && pt < 800) {
+            setAttr(getOrAdd(getOrAddRPr(run), 'w:sz', RPR_SEQ), 'w:val', String(Math.round(pt * 2)))
+            setAttr(getOrAdd(getOrAddRPr(run), 'w:szCs', RPR_SEQ), 'w:val', String(Math.round(pt * 2)))
+          }
+        } else if (mark.startsWith('font:')) {
+          const name = mark.slice(5).trim()
+          if (name) setFontName(run, name)
+        } else if (mark.startsWith('uline:')) {
+          const style = ({ double: 'double', wave: 'wave', dotted: 'dotted', dashed: 'dash' } as Record<string, string>)[mark.slice(6)] ?? 'single'
+          setUnderline(run)
+          setAttr(findChild(getOrAddRPr(run), 'w:u')!, 'w:val', style)
+        }
       }
+      // Track Changes: the run inside Word's own insertion or deletion,
+      // signed with its author and time, to accept or reject in Word.
+      const change = inline.marks.find(m => m.startsWith('ins:') || m.startsWith('del:'))
+      if (change) trackedRun(b, para, run, change)
     } else if (inline.type === 'MathInline') {
       // A Word equation the reader can edit.
       append(para, rawEl(ommlInline(inline.latex)))
@@ -502,8 +560,31 @@ function _addInlines(b: Builder, para: El, inlines: Inline[]): void {
     } else if (inline.type === 'CrossRef') {
       addRun(para, b.resolver ? b.resolver.refText(inline.label, inline.kind) : `[${inline.kind}:${inline.label}]`)
     } else if (inline.type === 'InlineRaw') {
-      const run = addRun(para, inline.latex)
-      setFontName(run, 'Courier New')
+      // What the PDF prints there, when it is known: an abbreviation, a
+      // symbol, a space, a line break; else the LaTeX itself.
+      const use = isAcronymUse(inline.latex)
+      const a = use ? b.acronyms.get(use.key) : undefined
+      if (use && a) {
+        const first = !b.acroUsed.has(use.key)
+        if (['ac', 'acp', 'acf'].includes(use.cmd.toLowerCase())) b.acroUsed.add(use.key)
+        else b.acroUsed.add(`~${use.key}`)
+        addRun(para, acronymShown(use.cmd, a, first))
+        continue
+      }
+      // A margin note: Word has none, its comments stand in the margin.
+      const note = marginNoteText(inline.latex)
+      if (note !== null && b.inNote === null) {
+        _addComment(b, para, { type: 'Comment', children: [], note, author: 'Margin note', timestamp: '', resolved: false })
+        continue
+      }
+      const look = inlineRawLook(inline.latex)
+      if (look.kind === 'text') addRun(para, look.text)
+      else if (look.kind === 'space') addRun(para, '\u00a0'.repeat(Math.max(1, Math.round(look.em * 2))))
+      else if (look.kind === 'break') append(addRun(para), new El('w:br'))
+      else if (look.kind === 'none') { /* prints nothing */ } else {
+        const run = addRun(para, inline.latex)
+        setFontName(run, 'Courier New')
+      }
     } else if (inline.type === 'Highlight') {
       addRun(para)
       _addInlinesToRunGroup(b, para, inline.children)
@@ -559,6 +640,45 @@ function _addFootnote(b: Builder, para: El, children: Inline[]): void {
   try { _addInlines(b, p, children) } finally { b.inNote = null }
   for (const r of paraRuns(p)) setAttr(getOrAdd(getOrAddRPr(r), 'w:sz', RPR_SEQ), 'w:val', '20')
   b.footnotes.push(`<w:footnote w:id="${id}">${serialize(p)}</w:footnote>`)
+}
+
+// The text of a margin note (\\kMarginNote[colour]{style}{text}, \\marginnote,
+// \\marginpar), or null.
+function marginNoteText(latex: string): string | null {
+  const m = /^\s*\\(kMarginNote|marginnote|marginpar)\s*(?:\[[^\]]*\])?/.exec(latex)
+  if (!m) return null
+  const groups: string[] = []
+  let i = m[0].length
+  while (i < latex.length && latex[i] === '{') {
+    let depth = 0, j = i
+    for (; j < latex.length; j++) {
+      if (latex[j] === '{') depth++
+      else if (latex[j] === '}' && --depth === 0) break
+    }
+    groups.push(latex.slice(i + 1, j))
+    i = j + 1
+    while (i < latex.length && /\s/.test(latex[i])) i++
+  }
+  if (!groups.length || latex.slice(i).trim()) return null
+  return texText(groups[groups.length - 1]).replace(/\s+/g, ' ').trim()
+}
+
+// A run of tracked text inside Word's w:ins (inserted) or w:del (deleted,
+// its text then w:delText), with the change's author and time.
+function trackedRun(b: Builder, para: El, run: El, mark: string): void {
+  const del = mark.startsWith('del:')
+  const bar = mark.indexOf('|')
+  let author = 'Co-author'
+  try { author = decodeURIComponent(mark.slice(4, bar > 0 ? bar : undefined)) || 'Co-author' } catch { /* as written */ }
+  const attrs: [string, string][] = [['w:id', String(b.changeId++)], ['w:author', author]]
+  const date = bar > 0 ? wordDate(mark.slice(bar + 1)) : ''
+  if (date) attrs.push(['w:date', date])
+  const wrap = new El(del ? 'w:del' : 'w:ins', attrs)
+  const at = para.kids.indexOf(run)
+  detach(run)
+  insertAt(para, at, wrap)
+  append(wrap, run)
+  if (del) for (const k of run.kids) if (k.tag === 'w:t') k.tag = 'w:delText'
 }
 
 // A Word comment on the text it covers, signed with its author's name
@@ -1069,13 +1189,75 @@ const NOTE_NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/200
   + 'xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"'
 
 // "Figure 2: caption" under a figure, "Table 1: caption" under a table.
-function captionPara(b: Builder, name: string, number: string | undefined, caption: string, align: Jc): void {
+function captionPara(b: Builder, name: string, number: string | undefined, caption: string, align: Jc, seq = name): void {
   const cap = b.addParagraph()
   setAlignment(cap, align)
-  if (number) setBold(addRun(cap, `${name} ${number}: `), true)
+  if (number) {
+    // The number in a SEQ field, as Word's Insert Caption writes it, so
+    // Word's list of figures (or tables) finds the captions; locked, so
+    // Word keeps the number LaTeX gives ("2.1").
+    setBold(addRun(cap, `${name} `), true)
+    const f = append(cap, new El('w:fldSimple', [['w:instr', ` SEQ ${seq} \\* ARABIC `], ['w:fldLock', '1']]))
+    setBold(addRun(f, number), true)
+    setBold(addRun(cap, ': '), true)
+  }
   addRun(cap, caption)
-  for (const run of paraRuns(cap)) setItalic(run, true)
+  for (const run of [...paraRuns(cap), ...cap.kids.filter(k => k.tag === 'w:fldSimple').flatMap(f => findChildren(f, 'w:r'))]) setItalic(run, true)
 }
+
+// A Word field spread over paragraphs (a table of contents): its
+// instruction, the entries Word shows until it updates it, marked dirty so
+// Word fills it (page numbers) when the file is opened.
+function fieldParagraphs(b: Builder, instr: string, entries: { text: string; indent: number }[]): void {
+  const shown = entries.length ? entries : [{ text: 'Update the field (F9) to fill it.', indent: 0 }]
+  shown.forEach((e, k) => {
+    const p = b.addParagraph()
+    if (e.indent) append(getOrAddPPr(p), new El('w:ind', [['w:left', String(e.indent * 360)]]))
+    if (k === 0) {
+      append(addRun(p), new El('w:fldChar', [['w:fldCharType', 'begin'], ['w:dirty', 'true']]))
+      const ir = addRun(p)
+      const it = append(ir, new El('w:instrText', [['xml:space', 'preserve']]))
+      setText(it, ` ${instr} `)
+      append(addRun(p), new El('w:fldChar', [['w:fldCharType', 'separate']]))
+    }
+    addRun(p, e.text)
+    if (k === shown.length - 1) append(addRun(p), new El('w:fldChar', [['w:fldCharType', 'end']]))
+  })
+}
+
+// A figure's width as LaTeX's (0.8\textwidth, 6cm, 3in), in inches.
+function widthInches(spec: string | undefined, textIn: number): number | null {
+  const s = (spec || '').trim()
+  const rel = /^([\d.]*)\s*\\(?:textwidth|linewidth|columnwidth|hsize)$/.exec(s)
+  if (rel) return Math.max(0.3, Math.min(textIn, (rel[1] ? parseFloat(rel[1]) : 1) * textIn))
+  const abs = /^([\d.]+)\s*(cm|mm|in|pt|bp)$/.exec(s)
+  if (!abs) return null
+  const v = parseFloat(abs[1])
+  const inches = abs[2] === 'cm' ? v / 2.54 : abs[2] === 'mm' ? v / 25.4 : abs[2] === 'in' ? v : v / 72.27
+  return inches > 0 ? Math.min(textIn, inches) : null
+}
+
+// A list's title, as LaTeX's \chapter* or \section*: bold and larger,
+// outside the contents.
+function listHeading(b: Builder, title: string): void {
+  const p = b.addParagraph()
+  const r = addRun(p, title)
+  setBold(r, true)
+  setAttr(getOrAdd(getOrAddRPr(r), 'w:sz', RPR_SEQ), 'w:val', '32')
+  append(getOrAddPPr(p), new El('w:spacing', [['w:before', '240'], ['w:after', '120']]))
+}
+
+// Lines of LaTeX that print nothing (settings, spacing): left out of Word.
+const SILENT_LINE = new RegExp('^\\s*(?:%.*|\\\\(?:noindent|centering|raggedright|raggedleft|sloppy|fussy|onehalfspacing|doublespacing'
+  + '|singlespacing|null|par|phantomsection|linenumbers|nolinenumbers|appendix|frontmatter|mainmatter|backmatter|flushbottom'
+  + '|raggedbottom|smallskip|medskip|bigskip|vfill|clearpage|newpage|pagebreak|cleardoublepage|maketitle)(?![A-Za-z])\\s*(?:%.*)?'
+  + '|\\\\(?:pagestyle|thispagestyle|pagenumbering|label|vspace\\*?|hspace\\*?|setstretch|bibliographystyle|graphicspath|selectlanguage'
+  + '|markboth|markright)\\s*(?:\\[[^\\]]*\\])?(?:\\{[^{}]*\\}){1,2}\\s*'
+  + '|\\\\(?:setcounter|addtocounter|setlength|addtolength)\\s*\\{[^{}]*\\}\\s*\\{[^{}]*\\}\\s*'
+  + '|\\\\addcontentsline\\s*(?:\\{[^{}]*\\}){3}\\s*)?$')
+const PAGE_BREAK = /\\(?:newpage|clearpage|pagebreak|cleardoublepage)\b/
+const VERBATIM = /^\s*\\begin\{(lstlisting|verbatim|minted|Verbatim)\}(?:\[[^\]]*\]|\{[^}]*\})*[ \t]*\n?([\s\S]*?)\n?\\end\{\1\}\s*$/
+const TOC_KIND = /^\s*\\(tableofcontents|listoffigures|listoftables)\s*$/
 
 // A reference list: a "References" heading and one paragraph per entry,
 // its label ("[1]") hanging in the margin.
@@ -1212,10 +1394,39 @@ export async function exportDocx(doc: Document, baseDir: string, fs: FileAccess,
   const hasTitle = doc.children.some(bl => bl.type === 'Title')
   const textTwips = () => Math.round((b.pageWidth - b.leftMargin - b.rightMargin) / EMUS_PER_TWIP)
 
+  // The document's words (Figure, Contents...) in its language.
+  const names = docNames(meta)
+  // Abbreviations: declared in the preamble; those used anywhere (the
+  // list may come before them).
+  b.acronyms = new Map(parseAcronyms(meta.preamble_extras || '').map(a => [a.key, a]))
+  const usedAcronyms = new Set<string>()
+  JSON.stringify(doc.children, (_k, v) => {
+    if (v && v.type === 'InlineRaw') { const u = isAcronymUse(v.latex); if (u) usedAcronyms.add(u.key) }
+    return v
+  })
+  // What a table of contents and the lists of figures and tables show
+  // until Word updates them (with its page numbers).
+  const contents = doc.children.flatMap((bl, k) => (bl.type === 'Section' && bl.level <= 3
+    ? [{ text: `${bl.numbered && numbers.get(k) ? `${numbers.get(k)}  ` : ''}${plainText(bl.children)}`, indent: bl.level - 1 }] : []))
+  const captions = (t: 'Figure' | 'Table') => doc.children.flatMap((bl, k) => (bl.type === t && bl.caption
+    ? [{ text: `${t === 'Figure' ? names.figure : names.table} ${numbers.get(k) ?? ''}: ${bl.caption}`, indent: 0 }] : []))
+  // Theorems numbered as LaTeX numbers them: one counter within the
+  // section (kTeX's \newtheorem ... [section]); elegantbook's each kind
+  // within the chapter.
+  const elegant = elegantLook(meta)
+  const chapters = classSupportsChapter(meta.documentclass || '')
+  let thmSection = '', thmCount = 0, chapterNo = ''
+  const ebCount = new Map<string, number>()
+  // Each numbered list counts from 1 (Word's List Number style alone
+  // would go on from the list before).
+  let orderedLists = 0
+  const pageNumbers = !/\\pagestyle\{empty\}/.test(meta.preamble_extras || '')
+
   let boxCell: El | null = null  // the callout box paragraphs go into
   for (let i = 0; i < doc.children.length; i++) {
     const block = doc.children[i]
-    if (block.type !== 'Theorem' || !isCallout(block.kind)) boxCell = null
+    const ek = block.type === 'Theorem' && elegant && !isCallout(block.kind) ? elegantKind(elegant, block.kind) : null
+    if (block.type !== 'Theorem' || !(isCallout(block.kind) || ek?.boxed)) boxCell = null
     if (i === lastFront + 1 && hasTitle && meta.show_date !== false) {
       // A DATE field, as \\today: Word writes the day the file is opened.
       const pic: Record<string, string> = {
@@ -1252,37 +1463,80 @@ export async function exportDocx(doc: Document, baseDir: string, fs: FileAccess,
       // in the text points somewhere.
       const n = numbers.get(i)
       if (n && block.numbered && Math.max(block.level, 1) <= numberDepth) addRun(para, `${n}\u2003`)
+      if (block.numbered && n) {
+        if (block.level === 1) { chapterNo = n; ebCount.clear() }
+        const sec = chapters ? (block.level === 1 ? `${n}.0` : block.level === 2 ? n : thmSection) : (block.level === 1 ? n : thmSection)
+        if (sec !== thmSection) { thmSection = sec; thmCount = 0 }
+      }
       _addInlines(b, para, block.children)
-    } else if (block.type === 'Theorem' && isCallout(block.kind)) {
+    } else if (block.type === 'Theorem' && (isCallout(block.kind) || ek?.boxed)) {
       // Its first paragraph opens the box; the ones continuing it go in the same cell.
       if (block.start || !boxCell) {
-        boxCell = calloutTable(b, block.title || CALLOUT_KINDS[block.kind].name, calloutColor(block.kind, block.color))
+        if (ek) {
+          // elegantbook's theorem box: its title in the box's colour.
+          const n = (ebCount.get(block.kind) ?? 0) + 1
+          ebCount.set(block.kind, n)
+          const name = has(THEOREM_KINDS, block.kind) ? THEOREM_KINDS[block.kind] : pyTitle(block.kind)
+          boxCell = calloutTable(b, elegantLabel(ek, name, `${chapterNo || '0'}.${n}`, block.title || ''), ek.color.replace('#', ''))
+        } else {
+          boxCell = calloutTable(b, block.title || CALLOUT_KINDS[block.kind].name, calloutColor(block.kind, block.color))
+        }
       }
-      const para = append(boxCell, new El('w:p'))
+      const para = append(boxCell!, new El('w:p'))
       _addInlines(b, para, block.children)
+      if (ek?.italic) for (const run of paraRuns(para)) setItalic(run, true)
       // A gap after the box, as the PDF's after skip: Word would join two tables.
       const nx = doc.children[i + 1]
-      if (!nx || nx.type !== 'Theorem' || !isCallout(nx.kind) || nx.start) b.addParagraph()
+      if (!nx || nx.type !== 'Theorem' || nx.kind !== block.kind || nx.start) b.addParagraph()
     } else if (block.type === 'Theorem') {
       const para = b.addParagraph()
       if (block.start) {
         const name = has(THEOREM_KINDS, block.kind) ? THEOREM_KINDS[block.kind]
           : has(CALLOUT_KINDS, block.kind) ? CALLOUT_KINDS[block.kind].name : pyTitle(block.kind)
-        const head = block.title ? `${name} (${block.title}). ` : `${name}. `
+        let head: string
+        if (ek) {
+          const n = (ebCount.get(block.kind) ?? 0) + 1
+          if (ek.numbered) ebCount.set(block.kind, n)
+          head = `${elegantLabel(ek, name, `${chapterNo || '0'}.${n}`, block.title || '')} `
+        } else {
+          let num = ''
+          if (block.kind !== 'proof' && has(THEOREM_KINDS, block.kind)) {
+            thmCount += 1
+            num = /[1-9]/.test(thmSection) ? ` ${thmSection.replace(/\.0$/, chapters ? '.0' : '')}.${thmCount}` : ` ${thmCount}`
+          }
+          head = block.title ? `${name}${num} (${block.title}). ` : `${name}${num}. `
+        }
         const run = addRun(para, head)
         const proof = block.kind === 'proof'
-        setBold(run, !proof)
-        setItalic(run, proof)
+        setBold(run, !proof || !!ek)
+        setItalic(run, proof && !ek)
+        if (ek) setAttr(getOrAdd(getOrAddRPr(run), 'w:color', RPR_SEQ), 'w:val', ek.color.replace('#', ''))
       }
       _addInlines(b, para, block.children)
+      // A theorem's text is italic (plain style); definitions, examples,
+      // remarks and proofs upright.
+      if (block.start && (ek ? ek.italic : ['theorem', 'lemma', 'proposition', 'corollary'].includes(block.kind))) {
+        for (const run of paraRuns(para).slice(1)) setItalic(run, true)
+      }
     } else if (block.type === 'Paragraph') {
       const para = b.addParagraph()
       _addInlines(b, para, block.children)
       setAlignment(para, has(_ALIGN_MAP, block.alignment) ? _ALIGN_MAP[block.alignment] : 'both')
     } else if (block.type === 'List') {
-      const style = block.ordered ? 'List Number' : 'List Bullet'
+      // Nested items in Word's List ... 2 and 3 styles; a numbered list
+      // after the first counts from 1 again (its own w:num, numbering.xml).
+      const restart = block.ordered && orderedLists++ > 0
+      const numIds = new Map<number, number>()
       for (const item of block.items) {
+        const level = Math.min(2, item.level ?? 0)
+        const style = (block.ordered ? 'List Number' : 'List Bullet') + (level ? ` ${level + 1}` : '')
         const para = b.addParagraph('', style)
+        if (restart) {
+          if (!numIds.has(level)) numIds.set(level, b.restartList(PARAGRAPH_STYLE_IDS[style]))
+          const numPr = getOrAdd(getOrAddPPr(para), 'w:numPr', PPR_SEQ)
+          append(numPr, new El('w:ilvl', [['w:val', '0']]))
+          append(numPr, new El('w:numId', [['w:val', String(numIds.get(level))]]))
+        }
         _addInlines(b, para, item.children)
       }
     } else if (block.type === 'MathBlock') {
@@ -1316,7 +1570,8 @@ export async function exportDocx(doc: Document, baseDir: string, fs: FileAccess,
         const row = block.extra && block.extra.length > 0
         // A row of pictures shares the text width (about 6 in), each on
         // its own run; a lone picture keeps its 4.5 in.
-        const rowIn = row ? 6 / (1 + block.extra!.length) - 0.1 : 4.5
+        const textIn = (b.pageWidth - b.leftMargin - b.rightMargin) / EMUS_PER_INCH
+        const rowIn = row ? 6 / (1 + block.extra!.length) - 0.1 : (widthInches(block.width, textIn) ?? 4.5)
         addPicture(b, run, block.path === '' ? '.' : block.path, blob, rowIn)
         for (const e of block.extra ?? []) {
           const ep = join(baseDir, e.path)
@@ -1330,7 +1585,7 @@ export async function exportDocx(doc: Document, baseDir: string, fs: FileAccess,
       } else {
         addRun(para, `[Image: ${block.path}]`)
       }
-      if (block.caption) captionPara(b, 'Figure', numbers.get(i), block.caption, align)
+      if (block.caption) captionPara(b, names.figure, numbers.get(i), block.caption, align, 'Figure')
     } else if (block.type === 'Table') {
       if (block.rows.length) exportTable(b, block, numbers.get(i))
     } else if (block.type === 'RawLatex') {
@@ -1347,10 +1602,58 @@ export async function exportDocx(doc: Document, baseDir: string, fs: FileAccess,
           const text = [e.author, e.title, e.year].map((x) => texText(x ?? '')).filter(Boolean).join('. ')
           return { label: resolver.citeMode?.authorYear ? '' : `[${resolver.cite_numbers.get(k)}]`, runs: [{ text: text ? `${text}.` : k }] }
         }))
+      } else if (TOC_KIND.test(block.text)) {
+        // A table of contents, list of figures or of tables: Word's own,
+        // filled (with page numbers) when Word opens the file.
+        const kind = TOC_KIND.exec(block.text)![1]
+        if (kind === 'tableofcontents') {
+          listHeading(b, names.contents)
+          fieldParagraphs(b, 'TOC \\o "1-3" \\h \\z \\u', contents)
+        } else {
+          const fig = kind === 'listoffigures'
+          listHeading(b, fig ? names.listfigure : names.listtable)
+          fieldParagraphs(b, `TOC \\h \\z \\c "${fig ? 'Figure' : 'Table'}"`, captions(fig ? 'Figure' : 'Table'))
+        }
+      } else if (listTitle(block.text) !== null) {
+        // The list of abbreviations: those used, sorted, as acro prints it.
+        listHeading(b, listTitle(block.text)!)
+        const used = [...b.acronyms.values()].filter(a => usedAcronyms.has(a.key))
+          .sort((x, y) => x.short.localeCompare(y.short, undefined, { sensitivity: 'base' }))
+        for (const a of used) {
+          const p = b.addParagraph()
+          append(getOrAddPPr(p), new El('w:ind', [['w:left', '1700'], ['w:hanging', '1700']]))
+          setBold(addRun(p, a.short), true)
+          addRun(p, `\t${a.long}`)
+        }
+      } else if (block.text.split('\n').every(l => SILENT_LINE.test(l))) {
+        // Settings and spacing print nothing; a page break is Word's.
+        if (PAGE_BREAK.test(block.text)) append(addRun(b.addParagraph()), new El('w:br', [['w:type', 'page']]))
+      } else if (VERBATIM.test(block.text)) {
+        // Code as code: its lines in a monospaced font, on a light ground.
+        for (const line of VERBATIM.exec(block.text)![2].split('\n')) {
+          const p = b.addParagraph()
+          append(getOrAddPPr(p), new El('w:spacing', [['w:after', '0'], ['w:line', '240'], ['w:lineRule', 'auto']]))
+          const r = addRun(p, line || ' ')
+          setFontName(r, 'Courier New')
+          setAttr(getOrAdd(getOrAddRPr(r), 'w:sz', RPR_SEQ), 'w:val', '18')
+          setAttr(getOrAdd(getOrAddRPr(r), 'w:shd', RPR_SEQ), 'w:val', 'clear')
+          setAttr(getOrAdd(getOrAddRPr(r), 'w:shd', RPR_SEQ), 'w:fill', 'F2F2F2')
+        }
       } else {
-        const para = b.addParagraph()
-        const run = addRun(para, block.text)
-        setFontName(run, 'Courier New')
+        // As the PDF prints it, when its picture is known; else its LaTeX.
+        let pieces: BlockPicture[] | null = null
+        try { pieces = await (options.blockPicture ?? pictureSource)?.(block.text.replace(/\s+$/, '')) ?? null } catch { pieces = null }
+        if (pieces && pieces.length) {
+          pieces.forEach((pc, k) => {
+            const p = b.addParagraph()
+            if (pc.leftPt > 0.5) append(getOrAddPPr(p), new El('w:ind', [['w:left', String(Math.round(pc.leftPt * 20))]]))
+            addPicture(b, addRun(p), `latex-block-${i + 1}-${k + 1}.png`, pc.png, pc.widthPt / 72)
+          })
+        } else {
+          const para = b.addParagraph()
+          const run = addRun(para, block.text)
+          setFontName(run, 'Courier New')
+        }
       }
     } else if (block.type === 'Frame') {
       const para = b.addParagraph('', 'Heading 1')
@@ -1390,6 +1693,7 @@ export async function exportDocx(doc: Document, baseDir: string, fs: FileAccess,
     for (let n = 1; b.rIds.has(rId = `rId${n}`); n++);
     b.rIds.add(rId)
     rels += `<Relationship Id="${rId}" Type="${OFFICE_RELS}/${rel}" Target="${name}"/>`
+    return rId
   }
   if (b.footnotes.length) {
     addPart('footnotes.xml', `${WML_TYPE}.footnotes+xml`, 'footnotes', XML_DECL + `<w:footnotes ${NOTE_NS}>`
@@ -1401,6 +1705,26 @@ export async function exportDocx(doc: Document, baseDir: string, fs: FileAccess,
     addPart('comments.xml', `${WML_TYPE}.comments+xml`, 'comments',
       XML_DECL + `<w:comments ${NOTE_NS}>` + b.comments.join('') + '</w:comments>', b.commentRels)
   }
+  // The page number at the foot of each page, centred, as LaTeX's plain
+  // page style (none when the document sets \pagestyle{empty}).
+  let sect = sectPr
+  if (pageNumbers) {
+    const rId = addPart('footer1.xml', `${WML_TYPE}.footer+xml`, 'footer', XML_DECL + `<w:ftr ${NOTE_NS}>`
+      + '<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:fldSimple w:instr=" PAGE "><w:r><w:t>1</w:t></w:r></w:fldSimple></w:p></w:ftr>', [])
+    sect = sect.replace(/^<w:sectPr[^>]*>/, m => `${m}<w:footerReference w:type="default" r:id="${rId}"/>`)
+  }
+  // Numbered lists counted from 1 again: their w:num, on the numbering
+  // their style uses.
+  let numbering = tpl.files['word/numbering.xml'] ? strFromU8(tpl.files['word/numbering.xml']) : ''
+  if (b.restarts.length && numbering) {
+    const styles = strFromU8(tpl.files['word/styles.xml'])
+    const nums = b.restarts.map(r => {
+      const styleNum = new RegExp(`w:styleId="${r.styleId}"[\\s\\S]*?<w:numId w:val="(\\d+)"`).exec(styles)?.[1]
+      const abs = styleNum ? new RegExp(`<w:num w:numId="${styleNum}"><w:abstractNumId w:val="(\\d+)"`).exec(numbering)?.[1] : null
+      return abs ? `<w:num w:numId="${r.numId}"><w:abstractNumId w:val="${abs}"/><w:lvlOverride w:ilvl="0"><w:startOverride w:val="1"/></w:lvlOverride></w:num>` : ''
+    }).join('')
+    numbering = numbering.replace('</w:numbering>', `${nums}</w:numbering>`)
+  }
   let types = contentTypesXml(strFromU8(tpl.files['[Content_Types].xml']), b.images)
   if (extraTypes.length) {
     types = types.replace('</Types>', extraTypes.map(([n, t]) => `<Override PartName="${n}" ContentType="${t}"/>`).join('') + '</Types>')
@@ -1408,7 +1732,8 @@ export async function exportDocx(doc: Document, baseDir: string, fs: FileAccess,
   const generated: Record<string, string> = {
     '[Content_Types].xml': types,
     'docProps/core.xml': core,
-    'word/document.xml': bodyXml,
+    'word/document.xml': bodyXml.replace(sectPr, sect),
+    ...(b.restarts.length && numbering ? { 'word/numbering.xml': numbering } : {}),
     // A current Word file (not "Compatibility Mode", Word 2010's layout).
     'word/settings.xml': strFromU8(tpl.files['word/settings.xml']).replace(
       /(w:name="compatibilityMode" w:uri="http:\/\/schemas.microsoft.com\/office\/word" w:val=")\d+"/, '$115"'),

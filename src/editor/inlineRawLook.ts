@@ -89,6 +89,16 @@ export function inlineRawLook(latex: string): InlineRawLook {
   const hs = /^\\hspace\*?\s*\{([^{}]*)\}$/.exec(s)
   if (hs) { const em = lengthEm(hs[1]); return em === null ? { kind: 'source' } : { kind: 'space', em: Math.max(0, em) } }
   if (/^\\vspace\*?\s*\{[^{}]*\}$/.test(s)) return { kind: 'none' }
+  // A symbol (\LaTeX, \ldots, \textdegree...): before the silent words, as
+  // \LaTeX alone reads as one.
+  const sym: Record<string, string> = {
+    '\\LaTeX': 'LaTeX', '\\TeX': 'TeX', '\\ldots': '…', '\\dots': '…', '\\textbullet': '•',
+    '\\textdegree': '°', '\\texttimes': '×', '\\S': '§', '\\P': '¶', '\\copyright': '©',
+    '\\textregistered': '®', '\\texttrademark': '™', '\\euro': '€', '\\pounds': '£',
+    '\\textendash': '–', '\\textemdash': '—', '\\checkmark': '✓', '\\today': new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }),
+  }
+  const bare = s.replace(/\{\}$/, '')
+  if (bare in sym) return { kind: 'text', text: sym[bare] }
   // A run of silent / spacing control words, e.g. "\noindent" or "\medskip\noindent".
   const words = s.match(/\\([a-zA-Z]+|[, ~])\s*/g)
   if (words && words.join('').replace(/\s/g, '') === s.replace(/\s/g, '')) {
@@ -100,13 +110,5 @@ export function inlineRawLook(latex: string): InlineRawLook {
     }
     return em > 0 ? { kind: 'space', em } : { kind: 'none' }
   }
-  const sym: Record<string, string> = {
-    '\\LaTeX': 'LaTeX', '\\TeX': 'TeX', '\\ldots': '…', '\\dots': '…', '\\textbullet': '•',
-    '\\textdegree': '°', '\\texttimes': '×', '\\S': '§', '\\P': '¶', '\\copyright': '©',
-    '\\textregistered': '®', '\\texttrademark': '™', '\\euro': '€', '\\pounds': '£',
-    '\\textendash': '–', '\\textemdash': '—', '\\checkmark': '✓', '\\today': new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }),
-  }
-  const bare = s.replace(/\{\}$/, '')
-  if (bare in sym) return { kind: 'text', text: sym[bare] }
   return { kind: 'source' }
 }

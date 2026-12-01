@@ -107,7 +107,8 @@ describe('citations and cross-references', () => {
     const d = (await parts(doc))['word/document.xml']
     expect(d).toContain('<w:t>1</w:t></w:r><w:r><w:t xml:space="preserve"> and </w:t>')
     expect(d).toContain('<w:t>(1)</w:t>')
-    expect(d).toContain('<w:t xml:space="preserve">Figure 1: </w:t>')
+    // "Figure 1: ", its number in a SEQ field Word's list of figures finds.
+    expect(d).toMatch(/<w:t xml:space="preserve">Figure <\/w:t><\/w:r><w:fldSimple w:instr=" SEQ Figure \\\* ARABIC " w:fldLock="1"><w:r><w:rPr><w:b\/><w:i\/><\/w:rPr><w:t>1<\/w:t>/)
     expect(d).toContain('<w:t xml:space="preserve">1\u2003</w:t>')
     // The number at the right margin, in the equation's own row.
     expect(d).toMatch(/<w:jc w:val="right"\/><\/w:pPr><w:r><w:t>\(1\)<\/w:t><\/w:r>/)
