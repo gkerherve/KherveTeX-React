@@ -26,6 +26,7 @@ import { offerSaveBefore, openPath, save } from './file'
 import { reloadCurrent, setPuller, setUploader } from './git'
 import { githubSession, openGitHub } from './github'
 import { session as projectSession } from './project'
+import { t } from '../../i18n/index.ts'
 
 function status(msg: string): void {
   appStore().set({ status: msg })
@@ -122,7 +123,7 @@ let busy = false
 // (a save, the watch), so no window unless something needs your eye.
 export async function syncNow(quiet = false, saveFirst = true): Promise<SyncResult | null> {
   if (busy) {
-    if (!quiet) status('A sync is already on its way…')
+    if (!quiet) status(t('A sync is already on its way…'))
     return null
   }
   if (!syncAvailable()) {
@@ -142,13 +143,13 @@ export async function syncNow(quiet = false, saveFirst = true): Promise<SyncResu
   busy = true
   try {
     if (saveFirst) await save()
-    status('Syncing with your co-authors (beta)…')
+    status(t('Syncing with your co-authors (beta)…'))
     const project = appStore().get().projectPath !== null
     const res = await session().sync(folder, project ? null : docStem(path), basename(path))
     await applyResult(res, quiet)
     return res
   } catch (e) {
-    const msg = `Sync (beta) failed: ${e instanceof Error ? e.message : String(e)}`
+    const msg = t('Sync (beta) failed: {0}', e instanceof Error ? e.message : String(e))
     status(msg)
     if (!quiet) await warning('Sync (beta)', msg)
     return null
@@ -158,7 +159,7 @@ export async function syncNow(quiet = false, saveFirst = true): Promise<SyncResu
 }
 
 async function applyResult(res: SyncResult, quiet: boolean): Promise<void> {
-  status(res.ok ? `✔ Co-authors (beta): ${res.message}` : `⚠ Co-authors (beta): ${res.message}`)
+  status(res.ok ? t('✔ Co-authors (beta): {0}', res.message) : t('⚠ Co-authors (beta): {0}', res.message))
   if (!res.ok) {
     if (!quiet) await warning('Sync (beta)', res.message)
     return
@@ -168,20 +169,22 @@ async function applyResult(res: SyncResult, quiet: boolean): Promise<void> {
   if (res.changed.some(mine)) await reloadKeepingPlace()
   const who = names(res.authors)
   const notes: string[] = []
-  if (res.report.clashes) {
-    notes.push(`${res.report.clashes === 1 ? 'A paragraph' : `${res.report.clashes} paragraphs`} you and ${who} both changed: `
-      + `yours is kept, with ${who}'s version on it as tracked changes. Accept takes theirs, Reject keeps yours `
-      + '(Review ▸ Next goes from one to the next; Review ▸ Decisions lists them).')
+  const n = res.report.clashes, k = res.report.bothKept
+  if (n) {
+    notes.push(n === 1
+      ? t('A paragraph you and {0} both changed: yours is kept, with {0}\'s version on it as tracked changes. Accept takes theirs, Reject keeps yours (Review ▸ Next goes from one to the next; Review ▸ Decisions lists them).', who)
+      : t('{0} paragraphs you and {1} both changed: yours is kept, with {1}\'s version on it as tracked changes. Accept takes theirs, Reject keeps yours (Review ▸ Next goes from one to the next; Review ▸ Decisions lists them).', n, who))
   }
-  if (res.report.bothKept) {
-    notes.push(`${res.report.bothKept === 1 ? 'A figure, table or equation' : `${res.report.bothKept} figures, tables or equations`} you both changed: `
-      + 'both versions are kept, one after the other. Delete the one you do not want.')
+  if (k) {
+    notes.push(k === 1
+      ? t('A figure, table or equation you both changed: both versions are kept, one after the other. Delete the one you do not want.')
+      : t('{0} figures, tables or equations you both changed: both versions are kept, one after the other. Delete the one you do not want.', k))
   }
   if (res.keptYours.length) {
-    notes.push(`Changed by both of you and kept as yours: ${res.keptYours.map(p => basename(p)).join(', ')}.`)
+    notes.push(t('Changed by both of you and kept as yours: {0}.', res.keptYours.map(p => basename(p)).join(', ')))
   }
   if (notes.length) await information('Synced with your co-authors (beta)', notes.join('\n\n'))
-  else if (!quiet && res.received) status(`✔ Co-authors (beta): ${res.message}`)
+  else if (!quiet && res.received) status(t('✔ Co-authors (beta): {0}', res.message))
 }
 
 // ---- the watch: a co-author's changes, seen without asking ----
@@ -199,7 +202,7 @@ async function look(): Promise<void> {
   if (!st || st.behind === 0) return
   // Nothing unsaved: theirs comes in now; else with your next save.
   if (!appStore().get().dirty) await syncNow(true, false)
-  else status(`↻ Co-authors (beta): ${names(st.authors)} changed this document: it comes in when you save (or Review ▸ Sync).`)
+  else status(t('↻ Co-authors (beta): {0} changed this document: it comes in when you save (or Review ▸ Sync).', names(st.authors)))
 }
 
 function watch(): void {
@@ -241,7 +244,7 @@ export async function openCoAuthors(): Promise<void> {
     review: () => { const f = sharedFolder(); return f ? reviewTheirs(f) : false },
     setReview: on => { const f = sharedFolder(); if (f) setReviewTheirs(f, on) },
     openUrl: url => { void pf.openUrl(url) },
-    chooseFolder: async () => (await pf.openFolderDialog?.('Where to put the shared document')) ?? null,
+    chooseFolder: async () => (await pf.openFolderDialog?.(t('Where to put the shared document'))) ?? null,
     openAction: id => { void runAction(id) },
     openDocument: async (path, all) => {
       let pick: string | null = path
@@ -254,10 +257,10 @@ export async function openCoAuthors(): Promise<void> {
       else if (all.length > 1) {
         const dir = path.replace(/[\\/][^\\/]*$/, '')
         const list = all.map(p => (p.startsWith(dir) ? p.slice(dir.length + 1) : p))
-        const chosen = await promptItem('Open the shared document', 'The shared folder holds several documents. Open:', list)
+        const chosen = await promptItem(t('Open the shared document'), t('The shared folder holds several documents. Open:'), list)
         pick = chosen === null ? null : all[list.indexOf(chosen)]
       }
-      if (pick && await offerSaveBefore(`opening ${pick.replace(/^.*[\\/]/, '')}`)) {
+      if (pick && await offerSaveBefore(t('opening {0}', pick.replace(/^.*[\\/]/, '')))) {
         // A project's main document opens the whole project.
         await openPath(pick)
       }

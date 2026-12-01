@@ -34,6 +34,7 @@ import { GALLERY } from '../../ui/ribbonModel'
 import { showWelcomeDialog } from '../../ui/WelcomeDialog'
 import { SHORT_NAME, VERSION } from '../../version'
 import { getBundledBib, latexPackageExtras, refreshKherverefBib, setBundledBib } from './refs'
+import { N_, t } from '../../i18n/index.ts'
 
 const RECENT_FILES_MAX = 8
 // project_store.WORK_DIR: working files live in .kherve/ so the folder
@@ -69,7 +70,7 @@ export function windowTitle(): string {
   const path = appStore().get().path
   if (path === null && importedStem !== null) return `${SHORT_NAME} ${VERSION} — ${importedStem} (imported)`
   const branch = path !== null && branchSuffix.path === path ? branchSuffix.suffix : ''
-  return `${SHORT_NAME} ${VERSION} — ${path ? basename(path) + branch : 'Untitled'}`
+  return `${SHORT_NAME} ${VERSION} — ${path ? basename(path) + branch : t('Untitled')}`
 }
 
 export function updateTitle(): void {
@@ -194,7 +195,7 @@ export async function openUnsaved(doc: KDocument): Promise<void> {
   updateTitle()
 }
 
-export async function newDocumentAction(reason = 'starting a new document'): Promise<void> {
+export async function newDocumentAction(reason = t('starting a new document')): Promise<void> {
   if (!(await offerSaveBefore(reason))) return
   await newBlank()
 }
@@ -224,7 +225,7 @@ export async function newBlank(): Promise<void> {
 export async function offerSaveBefore(reason: string): Promise<boolean> {
   const s = appStore().get()
   if (!s.dirty) return true
-  const name = s.path ? basename(s.path) : 'Untitled'
+  const name = s.path ? basename(s.path) : t('Untitled')
   const answer = await messageBox({
     title: 'Unsaved changes', icon: 'question',
     text: `Save the changes to ${name} before ${reason}?`,
@@ -260,9 +261,9 @@ const OPEN_FILTERS: FileFilter[] = [
 ]
 
 export async function openAction(): Promise<void> {
-  const picked = await platform().openFileDialog({ title: 'Open document', filters: OPEN_FILTERS })
+  const picked = await platform().openFileDialog({ title: t('Open document'), filters: OPEN_FILTERS })
   if (!picked?.length) return
-  if (!(await offerSaveBefore(`opening ${basename(picked[0])}`))) return
+  if (!(await offerSaveBefore(t('opening {0}', basename(picked[0]))))) return
   await openPath(picked[0])
 }
 
@@ -289,9 +290,11 @@ export async function texBibIntoLibrary(doc: KDocument, dir: string): Promise<{ 
   }
   if (!bib) return null
   const n = refs.entries(bib).size
-  let report = `${n} reference${n === 1 ? '' : 's'} from ${found.files.filter(f => !missing.includes(f)).join(', ')} put in the reference library.`
-  if (missing.length) report += ` Not found: ${missing.join(', ')}.`
-  if (clashes.length) report += ` The same key was used for different references in these files: ${[...new Set(clashes)].join(', ')} (the first one is kept).`
+  const from = found.files.filter(f => !missing.includes(f)).join(', ')
+  let report = n === 1 ? t('1 reference from {0} put in the reference library.', from)
+    : t('{0} references from {1} put in the reference library.', n, from)
+  if (missing.length) report += ' ' + t('Not found: {0}.', missing.join(', '))
+  if (clashes.length) report += ' ' + t('The same key was used for different references in these files: {0} (the first one is kept).', [...new Set(clashes)].join(', '))
   return { doc: adoptLibrary(doc, found), bib, report }
 }
 
@@ -349,9 +352,8 @@ export async function finishImport(doc: KDocument, path: string,
   // ChatGPT, connected to kTeX, can compare it with the original and fix
   // what the rules missed (its how_to word_to_ktex guide).
   const fromOffice = /\.(docx|odt|rtf|pdf)$/i.test(path)
-  const tip = fromOffice ? ' — for a closer match, ask Claude or ChatGPT to tidy it '
-    + '(Tools ▸ Connect to Claude or ChatGPT)' : ''
-  showMessage((opts.message ?? `Imported ${basename(path)} — Save As to keep it`) + tip,
+  const tip = fromOffice ? ' — ' + t('for a closer match, ask Claude or ChatGPT to tidy it (Tools ▸ Connect to Claude or ChatGPT)') : ''
+  showMessage((opts.message ?? t('Imported {0} — Save As to keep it', basename(path))) + tip,
     fromOffice ? 12000 : opts.message ? 8000 : 6000)
 }
 
@@ -412,9 +414,7 @@ export async function openPath(path: string): Promise<void> {
     if (cls && !classKtexKnows(cls)) {
       const answer = await messageBox({
         title: 'Open LaTeX', icon: 'question',
-        text: `${basename(path)} uses the class \u201c${cls}\u201d, which kTeX does not know.\n\n`
-          + 'Open it as LaTeX, exactly as written: edit it in the Code tab, the PDF compiles it unchanged, Save writes it back. '
-          + 'Or import it into the visual editor, where commands kTeX does not know show as code.',
+        text: t('{0} uses the class “{1}”, which kTeX does not know.\n\nOpen it as LaTeX, exactly as written: edit it in the Code tab, the PDF compiles it unchanged, Save writes it back. Or import it into the visual editor, where commands kTeX does not know show as code.', basename(path), cls),
         buttons: [{ label: 'Open as it is', default: true }, { label: 'Edit visually' }, { label: 'Cancel' }],
       })
       if (answer === 'Cancel' || answer === null) return
@@ -536,11 +536,9 @@ async function askSplit(name: string, doc: KDocument, folder: string, keepLabel:
   const sections = chapterPlan(doc, 'section').filter(p => p[1] === 'section').length
   const answer = await messageBox({
     title: 'Split into documents', icon: 'question',
-    text: `${name} has ${chapters} chapters${sections ? ` and ${sections} sections` : ''}`
-      + ` (about ${estimatePages(doc)} pages).\n\n`
-      + 'A long document is faster to edit and compile as a project of smaller documents, one per '
-      + 'chapter or one per section; the project still prints the whole document, page for page. '
-      + `The documents go in a new folder, \u201c${basename(folder)}\u201d, beside it.`,
+    text: (sections ? t('{0} has {1} chapters and {2} sections (about {3} pages).', name, chapters, sections, estimatePages(doc))
+      : t('{0} has {1} chapters (about {2} pages).', name, chapters, estimatePages(doc))) + '\n\n'
+      + t('A long document is faster to edit and compile as a project of smaller documents, one per chapter or one per section; the project still prints the whole document, page for page. The documents go in a new folder, “{0}”, beside it.', basename(folder)),
     buttons: [{ label: 'Split by chapter', default: true },
       ...(sections ? [{ label: 'Split by section' }] : []), { label: keepLabel }],
   })
@@ -571,7 +569,7 @@ async function offerChapterSplit(path: string, doc: KDocument, opened = false): 
   const declined = Array.isArray(raw) ? raw.map(String) : typeof raw === 'string' ? [raw] : []
   if (opened && declined.includes(path)) return false
   const folder = await projectFolder(path, fileAccess())
-  const by = await askSplit(basename(path), doc, folder, 'Keep as one document')
+  const by = await askSplit(basename(path), doc, folder, N_('Keep as one document'))
   if (by === null) {
     if (opened) setSetting('split_declined', [...declined, path])
     return false
@@ -624,12 +622,11 @@ export async function openDropped(paths: string[]): Promise<void> {
     else refused.push(basename(f))
   }
   if (refused.length) {
-    showMessage(`kTeX cannot open ${refused.join(', ')}: drop a .ktex, .tex, LaTeX package (.zip, .tar.gz, .tar.bz2), `
-      + 'Word, PDF, RTF, OpenDocument or Markdown file', 8000)
+    showMessage(t('kTeX cannot open {0}: drop a .ktex, .tex, LaTeX package (.zip, .tar.gz, .tar.bz2), Word, PDF, RTF, OpenDocument or Markdown file', refused.join(', ')), 8000)
   }
   if (!docs.length) return
   const [first, ...rest] = docs
-  if (await offerSaveBefore(`opening ${basename(first)}`)) await openPath(first)
+  if (await offerSaveBefore(t('opening {0}', basename(first)))) await openPath(first)
   const { openWindow } = await import('./window')
   for (const path of rest) await openWindow({ kind: 'open', path })
 }
@@ -677,8 +674,8 @@ export async function importLatexPackage(path: string): Promise<void> {
     const files = readArchive(await p.readFile(path), basename(path))
     const main = findMainTex(files)
     if (!main) {
-      throw new Error(`${basename(path)} has no main LaTeX file (a .tex with \\documentclass). `
-        + `It holds: ${[...files.keys()].slice(0, 12).join(', ')}${files.size > 12 ? '…' : ''}`)
+      throw new Error(t('{0} has no main LaTeX file (a .tex with \\documentclass). It holds: {1}',
+        basename(path), [...files.keys()].slice(0, 12).join(', ') + (files.size > 12 ? '…' : '')))
     }
     folder = await unpackFolder(path)
     for (const [rel, data] of files) {
@@ -702,7 +699,7 @@ export async function importLatexPackage(path: string): Promise<void> {
   bundledBib = got?.bib ?? ''
   setBundledBib(bundledBib)
   await finishImport(doc, mainPath, { sourceDir: dirname(mainPath),
-    message: `Imported ${basename(path)}: ${count} files unpacked into “${basename(folder)}” beside it — Save As to keep the document` })
+    message: t('Imported {0}: {1} files unpacked into “{2}” beside it — Save As to keep the document', basename(path), count, basename(folder)) })
   if (got) {
     void refreshKherverefBib(doc).catch(() => {})
     void information('References', got.report)
@@ -712,7 +709,7 @@ export async function importLatexPackage(path: string): Promise<void> {
 async function importAction(title: string, filters: FileFilter[], kind: 'tex' | 'md'): Promise<void> {
   const picked = await platform().openFileDialog({ title, filters })
   if (!picked?.length) return
-  if (!(await offerSaveBefore(`importing ${basename(picked[0])}`))) return
+  if (!(await offerSaveBefore(t('importing {0}', basename(picked[0]))))) return
   const path = picked[0]
   appStore().set({ status: 'Importing…' })
   let doc: KDocument
@@ -768,7 +765,7 @@ export async function save(): Promise<void> {
 
 export async function saveAs(): Promise<void> {
   const picked = await platform().saveFileDialog({
-    title: 'Save document', defaultName: defaultTarget(nativeSuffix()),
+    title: t('Save document'), defaultName: defaultTarget(nativeSuffix()),
     // Every format Save As can write: macOS would otherwise add .ktex to
     // a name typed as talk.docx (talk.docx.ktex). A .ktex is a ZIP: it can
     // be named .ktex.zip to say so (Settings ▸ Save), the same file.
@@ -865,11 +862,11 @@ async function writeTo(target: string): Promise<void> {
 async function exportTex(): Promise<void> {
   const doc = appStore().get().doc
   if (compileUi().engine === 'typst') {
-    const path = await platform().saveFileDialog({ title: 'Export Typst', defaultName: defaultTarget('.typ'),
+    const path = await platform().saveFileDialog({ title: t('Export Typst'), defaultName: defaultTarget('.typ'),
       filters: [{ name: 'Typst', extensions: ['typ'] }] })
     if (path) await platform().writeText(path, serializeTypst(doc))
   } else {
-    const path = await platform().saveFileDialog({ title: 'Export LaTeX', defaultName: defaultTarget('.tex'),
+    const path = await platform().saveFileDialog({ title: t('Export LaTeX'), defaultName: defaultTarget('.tex'),
       filters: [{ name: 'LaTeX', extensions: ['tex'] }] })
     if (path) await writeTexTo(path)
   }
@@ -893,7 +890,7 @@ export async function writeTexTo(path: string): Promise<void> {
 registerSaveAsExport('.tex', writeTexTo)
 
 async function exportLatexPackage(): Promise<void> {
-  const picked = await platform().saveFileDialog({ title: 'Export LaTeX package', defaultName: defaultTarget('.zip'),
+  const picked = await platform().saveFileDialog({ title: t('Export LaTeX package'), defaultName: defaultTarget('.zip'),
     filters: [{ name: 'Zip archive', extensions: ['zip'] }] })
   if (!picked) return
   await writeLatexZipTo(suffix(picked).toLowerCase() === '.zip' ? picked : withSuffix(picked, '.zip'))
@@ -912,8 +909,8 @@ export async function writeLatexZipTo(path: string): Promise<void> {
 
 async function exportPdf(to: string | null = null): Promise<void> {
   let target: string | null = to
-  const result = await fullCompile('export PDF', async () => {
-    target ??= await platform().saveFileDialog({ title: 'Export PDF', defaultName: defaultTarget('.pdf'),
+  const result = await fullCompile(t('export PDF'), async () => {
+    target ??= await platform().saveFileDialog({ title: t('Export PDF'), defaultName: defaultTarget('.pdf'),
       filters: [{ name: 'PDF', extensions: ['pdf'] }] })
     return target !== null
   })
@@ -965,7 +962,7 @@ export function subscribeRecent(l: () => void): () => void {
 
 async function openRecent(arg: unknown): Promise<void> {
   if (typeof arg !== 'string') return
-  if (!(await offerSaveBefore(`opening ${basename(arg)}`))) return
+  if (!(await offerSaveBefore(t('opening {0}', basename(arg))))) return
   await openPath(arg)
 }
 
@@ -1038,7 +1035,7 @@ export async function startFileService(): Promise<boolean> {
 
   if (isTauri()) {
     await getCurrentWindow().onCloseRequested(async (e) => {
-      if (!(await offerSaveBefore('closing'))) { e.preventDefault(); return }
+      if (!(await offerSaveBefore(t('closing')))) { e.preventDefault(); return }
       saveUserDefaults()
       await shutdownCompiles()
     })
@@ -1093,7 +1090,7 @@ async function extractKtex(): Promise<void> {
   let src = st.path && isKdoczPath(st.path) ? st.path : null
   if (src && st.dirty) await save()
   if (!src) {
-    src = (await platform().openFileDialog({ title: 'Extract the files of a .ktex',
+    src = (await platform().openFileDialog({ title: t('Extract the files of a .ktex'),
       filters: [{ name: 'kTeX documents', extensions: ['ktex', 'zip', 'ktexz', 'kdocz'] }, { name: 'All files', extensions: [] }] }))?.[0] ?? null
   }
   if (!src) return
@@ -1108,12 +1105,12 @@ async function extractKtex(): Promise<void> {
   const pick = platform().openFolderDialog
   if (!pick) {
     // No folders online: the same bytes as a .zip to download.
-    const to = await platform().saveFileDialog({ title: 'Download the files as a .zip', defaultName: `${name}.zip`,
+    const to = await platform().saveFileDialog({ title: t('Download the files as a .zip'), defaultName: `${name}.zip`,
       filters: [{ name: 'ZIP archive', extensions: ['zip'] }] })
     if (to) await platform().writeFile(to, bytes)
     return
   }
-  const dir = await pick.call(platform(), `Extract the files of ${basename(src)} into…`)
+  const dir = await pick.call(platform(), t('Extract the files of {0} into…', basename(src)))
   if (!dir) return
   const out = join(dir, `${name} files`)
   let n = 0
@@ -1122,8 +1119,7 @@ async function extractKtex(): Promise<void> {
     await platform().writeFile(join(out, entry), data)
     n++
   }
-  await information('Extract files', `${n} files of ${basename(src)} are in\n${out}\n\n`
-    + 'document.tex is the whole document as LaTeX (it compiles with any LaTeX, Overleaf too), figures/ holds the pictures.')
+  await information('Extract files', t('{0} files of {1} are in\n{2}\n\ndocument.tex is the whole document as LaTeX (it compiles with any LaTeX, Overleaf too), figures/ holds the pictures.', n, basename(src), out))
   await platform().reveal(out).catch(() => {})
 }
 
@@ -1139,11 +1135,11 @@ registerActions({
   preferences: (pane) => settingsAction(typeof pane === 'string' ? pane : null),
   new: () => newDocumentAction(),
   // MainWindow wires Close document to _new.
-  close_doc: () => newDocumentAction('closing it'),
+  close_doc: () => newDocumentAction(t('closing it')),
   open: () => openAction(),
   open_tex_as_is: async () => {
-    if (!(await offerSaveBefore('opening'))) return
-    const got = await platform().openFileDialog({ title: 'Open LaTeX as it is', filters: [{ name: 'LaTeX', extensions: ['tex'] }] })
+    if (!(await offerSaveBefore(t('opening')))) return
+    const got = await platform().openFileDialog({ title: t('Open LaTeX as it is'), filters: [{ name: 'LaTeX', extensions: ['tex'] }] })
     if (got?.[0]) await openTexAsIs(got[0])
   },
   open_recent: (arg) => openRecent(arg),
@@ -1151,16 +1147,16 @@ registerActions({
   split_documents: () => splitIntoDocuments(),
   save: () => save(),
   save_as: () => saveAs(),
-  import_tex: () => importAction('Import LaTeX', [{ name: 'LaTeX', extensions: ['tex'] }, { name: 'All files', extensions: [] }], 'tex'),
+  import_tex: () => importAction(t('Import LaTeX'), [{ name: 'LaTeX', extensions: ['tex'] }, { name: 'All files', extensions: [] }], 'tex'),
   import_package: async () => {
-    const picked = await platform().openFileDialog({ title: 'Import a LaTeX package',
+    const picked = await platform().openFileDialog({ title: t('Import a LaTeX package'),
       filters: [{ name: 'LaTeX package (.zip, .tar.gz, .tar.bz2)', extensions: ARCHIVE_EXTENSIONS },
         { name: 'All files', extensions: [] }] })
     if (!picked?.length) return
-    if (!(await offerSaveBefore(`importing ${basename(picked[0])}`))) return
+    if (!(await offerSaveBefore(t('importing {0}', basename(picked[0]))))) return
     await importLatexPackage(picked[0])
   },
-  import_md: () => importAction('Import Markdown', [{ name: 'Markdown', extensions: ['md', 'markdown'] }, { name: 'All files', extensions: [] }], 'md'),
+  import_md: () => importAction(t('Import Markdown'), [{ name: 'Markdown', extensions: ['md', 'markdown'] }, { name: 'All files', extensions: [] }], 'md'),
   export_tex: () => exportTex(),
   export_latex_zip: () => exportLatexPackage(),
   export_pdf: () => exportPdf(null),

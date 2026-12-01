@@ -3,11 +3,13 @@ import type { CommandState } from './commands'
 import { aboutToShow, useLiveMenus, withLiveMenus } from './liveMenus'
 import { Mnemonic, Popup } from './Menu'
 import { MENU_BAR } from './menuModel'
+import { tm, useLanguage } from '../i18n'
 import { FeedbackButtons, ToolSearch } from './Ribbon'
 
 export function MenuBar({ cmd }: { cmd: CommandState }) {
   const [open, setOpen] = useState<{ index: number, rect: DOMRect } | null>(null)
   const live = useLiveMenus()
+  useLanguage()
   const close = useCallback(() => setOpen(null), [])
   const show = (index: number, rect: DOMRect) => {
     aboutToShow(MENU_BAR[index].text)
@@ -26,7 +28,7 @@ export function MenuBar({ cmd }: { cmd: CommandState }) {
           onMouseEnter={e => {
             if (open && open.index !== i) show(i, e.currentTarget.getBoundingClientRect())
           }}>
-          <Mnemonic text={m.text} />
+          <Mnemonic text={tm(m.text)} />
         </div>
       ))}
       <div className='menubar-fill' />

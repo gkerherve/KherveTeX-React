@@ -9,6 +9,7 @@ import { Decoration, DecorationSet } from 'prosemirror-view'
 import { autoBibliography, type AutoBibliography } from '../core/autoBibliography.ts'
 import { docFromPM } from './convert.ts'
 import { charCss, layoutKey } from './plugins.ts'
+import { t } from '../i18n/index.ts'
 
 export const autoBibKey = new PluginKey<DecorationSet>('kt-auto-bib')
 export const AUTO_BIB_REFRESH = 'kt-auto-bib-refresh'
@@ -18,7 +19,7 @@ function listEl(bib: AutoBibliography, state: EditorState, onOpen: () => void): 
   const el = document.createElement('div')
   el.className = 'kt-autobib'
   el.contentEditable = 'false'
-  el.title = 'Written by LaTeX from the cited references. Double-click to manage the references.'
+  el.title = t('Written by LaTeX from the cited references. Double-click to manage the references.')
   if (layout) el.setAttribute('style', charCss(layout.bodyChar))
   const numbered = bib.items.some(i => i.label)
   if (numbered) {

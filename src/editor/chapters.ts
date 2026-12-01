@@ -9,6 +9,7 @@ import type { Node as PMNode } from 'prosemirror-model'
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from 'prosemirror-state'
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view'
 import { ncHooks, setCompiled, topBlocks } from './noCompile.ts'
+import { t } from '../i18n/index.ts'
 
 export interface Chapter {
   index: number
@@ -201,9 +202,12 @@ export function outlineOf(doc: PMNode, c: Chapter): OutlineEntry[] {
 
 function describe(c: Chapter): string {
   const parts: string[] = []
-  const n = (k: number, one: string) => { if (k) parts.push(`${k} ${one}${k > 1 ? 's' : ''}`) }
-  n(c.paragraphs, 'paragraph'); n(c.figures, 'figure'); n(c.tables, 'table'); n(c.equations, 'equation')
-  return parts.join(', ') || 'empty'
+  const n = (k: number, one: string, many: string) => { if (k) parts.push(k > 1 ? many : one) }
+  n(c.paragraphs, t('{0} paragraph', c.paragraphs), t('{0} paragraphs', c.paragraphs))
+  n(c.figures, t('{0} figure', c.figures), t('{0} figures', c.figures))
+  n(c.tables, t('{0} table', c.tables), t('{0} tables', c.tables))
+  n(c.equations, t('{0} equation', c.equations), t('{0} equations', c.equations))
+  return parts.join(', ') || t('empty')
 }
 
 function bar(view: EditorView, c: Chapter, folded: boolean): HTMLElement {
@@ -222,14 +226,14 @@ function bar(view: EditorView, c: Chapter, folded: boolean): HTMLElement {
   if (folded) {
     const note = document.createElement('span')
     note.className = 'kt-ch-note'
-    note.textContent = `Hidden: ${describe(c)}`
+    note.textContent = t('Hidden: {0}', describe(c))
     el.appendChild(note)
   }
-  button(folded ? 'Show' : 'Hide', folded ? 'Show this chapter again, in the editor and in the PDF' : 'Hide this chapter, in the editor and in the PDF (it is left out of the compile)',
+  button(folded ? t('Show') : t('Hide'), folded ? t('Show this chapter again, in the editor and in the PDF') : t('Hide this chapter, in the editor and in the PDF (it is left out of the compile)'),
     () => setChapterFolded(c.key, !folded)(view.state, view.dispatch))
-  button(c.compiled ? '✓ Compile' : '✗ Not compiled', c.compiled ? 'Click to leave this chapter out of the PDF preview (Export keeps it)' : 'Click to compile this chapter again',
+  button(c.compiled ? t('✓ Compile') : t('✗ Not compiled'), c.compiled ? t('Click to leave this chapter out of the PDF preview (Export keeps it)') : t('Click to compile this chapter again'),
     () => setChapterCompiled(c.index, !c.compiled)(view.state, view.dispatch), c.compiled ? 'on' : 'off')
-  button('Chapters…', 'All the chapters: compile, show, add, import, reorder', () => chapterHooks.openWindow())
+  button(t('Chapters…'), t('All the chapters: compile, show, add, import, reorder'), () => chapterHooks.openWindow())
   return el
 }
 

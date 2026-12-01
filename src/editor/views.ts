@@ -17,6 +17,7 @@ import { renderMath } from '../math/render.ts'
 import { captionHtml, cellDisplayText, cellLook, cellPictures } from './convert.ts'
 import type { ReferenceResolver } from '../core/references.ts'
 import { inlineRawLook, lengthEm } from './inlineRawLook.ts'
+import { t } from '../i18n/index.ts'
 
 export interface ViewHost {
   resolver(): ReferenceResolver
@@ -107,7 +108,7 @@ class MathBlockView implements NodeView {
     const grip = document.createElement('span')
     grip.className = 'kt-eq-grip'
     grip.textContent = '⋮⋮'
-    grip.title = 'Drag to move the equation'
+    grip.title = t('Drag to move the equation')
     this.num = document.createElement('button')
     this.num.type = 'button'
     this.num.className = 'kt-eq-num'
@@ -116,7 +117,7 @@ class MathBlockView implements NodeView {
     x.type = 'button'
     x.className = 'kt-widget-close kt-eq-close'
     x.textContent = '\u00d7'
-    x.title = 'Remove the equation (Undo brings it back)'
+    x.title = t('Remove the equation (Undo brings it back)')
     for (const h of [grip, this.num, x]) h.contentEditable = 'false'
     this.dom.append(this.math, grip, this.num, x)
     const at = (fn: (p: number) => void) => (e: Event) => { e.preventDefault(); e.stopPropagation(); const p = getPos(); if (p !== undefined) fn(p) }
@@ -144,7 +145,7 @@ class MathBlockView implements NodeView {
   render() {
     const on = !!this.node.attrs.numbered
     this.num.classList.toggle('on', on)
-    this.num.title = on ? 'Numbered: click for no number' : 'Not numbered: click to number it'
+    this.num.title = on ? t('Numbered: click for no number') : t('Not numbered: click to number it')
     const key = `${this.node.attrs.latex}|${this.host.bodyPx()}`
     if (key === this.shown) return
     this.math.replaceChildren(mathEl(this.node.attrs.latex, true, this.host.bodyPx()))
@@ -243,7 +244,7 @@ class FigureView implements NodeView {
         const im = document.createElement('img')
         im.draggable = false
         if (s) im.src = s
-        else im.alt = `[Image: ${p.path}]`
+        else im.alt = `[${t('Image: {0}', p.path)}]`
         if (p.height) im.style.height = `${lengthPx(p.height)}px`
         else im.style.width = `${figureWidthPx(p.width || '0.3\\textwidth', this.host.textWidthPx())}px`
         row.appendChild(im)
@@ -254,7 +255,7 @@ class FigureView implements NodeView {
       im.src = src
       im.draggable = false
       im.style.width = `${figureWidthPx(a.width, this.host.textWidthPx())}px`
-      im.onerror = () => missing(`[Image not found: ${a.path}]`)
+      im.onerror = () => missing(`[${t('Image not found: {0}', a.path)}]`)
       const frame = document.createElement('span')
       frame.className = 'kt-figure-frame'
       frame.appendChild(im)
@@ -267,7 +268,7 @@ class FigureView implements NodeView {
       }
       img.appendChild(frame)
     } else {
-      missing(`[Image: ${a.path}]`)
+      missing(`[${t('Image: {0}', a.path)}]`)
     }
     rows.push(img)
     if (a.caption) {
@@ -283,7 +284,7 @@ class FigureView implements NodeView {
     if (a.label) {
       const lab = document.createElement('div')
       lab.className = 'kt-figure-row kt-figure-label'
-      lab.textContent = `Label: ${a.label}`
+      lab.textContent = t('Label: {0}', a.label)
       rows.push(lab)
     }
     this.dom.replaceChildren(...rows, placementButton(this.node, this.view, this.getPos))
@@ -294,8 +295,8 @@ class FigureView implements NodeView {
     if (e.button !== 0) return
     e.preventDefault()
     e.stopPropagation()
-    const t = e.currentTarget as HTMLElement
-    t.setPointerCapture(e.pointerId)
+    const tgt = e.currentTarget as HTMLElement
+    tgt.setPointerCapture(e.pointerId)
     // The page is drawn scaled (the zoom): mouse moves are in screen px.
     const scale = im.getBoundingClientRect().width / (im.offsetWidth || 1) || 1
     const w0 = im.offsetWidth
@@ -311,20 +312,20 @@ class FigureView implements NodeView {
     const move = (ev: PointerEvent) => {
       w = resizedWidth(handle, w0, h0, (ev.clientX - x0) / scale, (ev.clientY - y0) / scale, textW)
       im.style.width = `${w}px`
-      tip.textContent = `${Math.round(w / textW * 100)}% of the text width`
+      tip.textContent = t('{0}% of the text width', Math.round(w / textW * 100))
     }
     const up = () => {
-      t.removeEventListener('pointermove', move)
-      t.removeEventListener('pointerup', up)
-      t.removeEventListener('pointercancel', up)
+      tgt.removeEventListener('pointermove', move)
+      tgt.removeEventListener('pointerup', up)
+      tgt.removeEventListener('pointercancel', up)
       tip.remove()
       this.dom.classList.remove('kt-resizing')
       const pos = this.getPos()
       if (pos !== undefined && Math.abs(w - w0) >= 1) this.host.onFigureResized(pos, widthSpec(w, textW))
     }
-    t.addEventListener('pointermove', move)
-    t.addEventListener('pointerup', up)
-    t.addEventListener('pointercancel', up)
+    tgt.addEventListener('pointermove', move)
+    tgt.addEventListener('pointerup', up)
+    tgt.addEventListener('pointercancel', up)
   }
   update(node: PMNode) {
     if (node.type !== this.node.type) return false
@@ -422,13 +423,13 @@ class TableView implements NodeView {
     grip.className = 'kt-tbl-grip'
     grip.contentEditable = 'false'
     grip.textContent = '⋮⋮'
-    grip.title = 'Drag to move the table'
+    grip.title = t('Drag to move the table')
     const x = document.createElement('button')
     x.type = 'button'
     x.className = 'kt-widget-close kt-tbl-close'
     x.contentEditable = 'false'
     x.textContent = '\u00d7'
-    x.title = 'Remove the table (Undo brings it back)'
+    x.title = t('Remove the table (Undo brings it back)')
     grip.addEventListener('mousedown', e => {
       e.preventDefault(); e.stopPropagation()
       const pos = this.getPos()
@@ -856,7 +857,7 @@ function renderInlineRaw(dom: HTMLElement, latex: string, host: ViewHost) {
     case 'text': shown.textContent = look.text; break
     case 'image': {
       const src = host.resolveImage(look.path)
-      if (!src) { shown.textContent = '[image]'; shown.className += ' kt-raw-missing'; break }
+      if (!src) { shown.textContent = `[${t('image')}]`; shown.className += ' kt-raw-missing'; break }
       const im = document.createElement('img')
       im.className = 'kt-inline-image'
       im.src = src
@@ -876,7 +877,7 @@ function renderInlineRaw(dom: HTMLElement, latex: string, host: ViewHost) {
         if (look.scale !== null) im.onload = () => { im.style.width = `${im.naturalWidth * look.scale!}px` }
       }
       if (look.raiseEm) im.style.verticalAlign = `${look.raiseEm * body}px`
-      im.onerror = () => { shown.textContent = `[Image not found: ${look.path}]`; shown.className += ' kt-raw-missing' }
+      im.onerror = () => { shown.textContent = `[${t('Image not found: {0}', look.path)}]`; shown.className += ' kt-raw-missing' }
       shown.appendChild(im)
       break
     }

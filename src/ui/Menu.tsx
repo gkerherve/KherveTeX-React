@@ -5,6 +5,7 @@ import type { CommandState } from './commands'
 import { Icon } from './icons'
 import type { LiveItem } from './liveMenus'
 import { COMMANDS, type MenuEntry } from './ribbonModel'
+import { t, tm } from '../i18n'
 
 interface Resolved {
   text: string
@@ -99,7 +100,10 @@ export function Popup({ entries, anchor, placement = 'below', cmd, onClose,
     }
   }, [placement, onClose])
 
-  const items = entries.map(e => resolve(e, cmd))
+  // In the interface's language; what a live entry names (a recent file,
+  // a saved template, a window) stays as it is.
+  const items = entries.map(e => resolve(e, cmd)).map(it => it && !it.onTrigger
+    ? { ...it, text: tm(it.text), detail: it.detail && t(it.detail) } : it)
   const hasIcons = items.some(it => it?.icon || it?.checkable)
   const hasDetail = items.some(it => it?.detail)
 

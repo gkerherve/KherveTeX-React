@@ -14,6 +14,7 @@ import { showPrintPreview } from '../../ui/dialogs/PrintPreview'
 import { registerActions } from '../actions'
 import { buildDir, compileUi, fullCompile } from '../compile'
 import { appStore } from '../store'
+import { t } from '../../i18n/index.ts'
 
 let statusTimer: ReturnType<typeof setTimeout> | null = null
 function showMessage(msg: string, ms = 0): void {
@@ -38,7 +39,7 @@ export async function pdfForPrinting(): Promise<string | null> {
   showMessage('Preparing the pages to print…')
   let result
   try {
-    result = await fullCompile('print')
+    result = await fullCompile(t('print'))
   } finally {
     showMessage('')
   }
@@ -86,7 +87,7 @@ async function printPreview(): Promise<void> {
   const pdf = await pdfForPrinting()
   if (pdf === null) return
   const stem = basename(pdf).replace(/\.pdf$/i, '')
-  await showPrintPreview(await platform().readFile(pdf), `Print Preview — ${stem}`, () => { void printPdf(pdf) })
+  await showPrintPreview(await platform().readFile(pdf), t('Print Preview — {0}', stem), () => { void printPdf(pdf) })
 }
 
 registerActions({

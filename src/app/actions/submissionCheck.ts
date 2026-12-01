@@ -8,6 +8,7 @@ import { editor } from '../../editor/controller.ts'
 import { submissionCheckDialog } from '../../ui/dialogs/SubmissionCheckDialog.tsx'
 import { registerActions } from '../actions.ts'
 import { appStore } from '../store.ts'
+import { t } from '../../i18n/index.ts'
 
 // The cursor to the start of the document's `index`-th block.
 function goToBlock(index: number): void {
@@ -31,8 +32,8 @@ async function submissionCheck(): Promise<void> {
   const keys = [...e.resolver().entries.keys()]
   const issues = checkDocument(doc, log, keys.length ? keys : undefined)
   const note = !log
-    ? 'Not compiled yet: compile (Compile ▸ Compile PDF) and check again to include lines that run into the margin and the references LaTeX could not resolve.'
-    : ok === false ? 'The last compile failed: the log may be incomplete.' : ''
+    ? t('Not compiled yet: compile (Compile ▸ Compile PDF) and check again to include lines that run into the margin and the references LaTeX could not resolve.')
+    : ok === false ? t('The last compile failed: the log may be incomplete.') : ''
   await submissionCheckDialog(issues, note, goToBlock)
 }
 

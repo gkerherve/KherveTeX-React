@@ -15,6 +15,7 @@ import { isFreePoster, PX_PER_CM } from '../../editor/posterView.ts'
 import { information } from '../../platform/MessageBox'
 import { officeDialog } from '../../ui/dialogs/OfficeDialog.tsx'
 import { registerActions } from '../actions.ts'
+import { t } from '../../i18n/index.ts'
 
 const COLORS: [string, string][] = [['', 'Theme'], ['1F6FB5', 'Blue'], ['00838F', 'Teal'], ['2E7D32', 'Green'], ['E65100', 'Orange'],
   ['C62828', 'Red'], ['AD1457', 'Pink'], ['6A1B9A', 'Purple'], ['455A64', 'Slate'], ['212121', 'Black']]
@@ -133,13 +134,13 @@ async function posterWindow(): Promise<void> {
     const r1 = (v: number) => String(Math.round(v * 2) / 2)
     return [String(i + 1), b.head.title, r1(x), r1(y), r1(w), colorName(b.head.color)]
   })
-  const r = await officeDialog('Poster blocks', [
-    ...(free ? [] : [{ key: 'free', label: 'Place the blocks freely: each can then be dragged anywhere on the sheet and given a colour (they start where they stand now)', value: 'true', type: 'check' as const }]),
+  const r = await officeDialog(t('Poster blocks'), [
+    ...(free ? [] : [{ key: 'free', label: t('Place the blocks freely: each can then be dragged anywhere on the sheet and given a colour (they start where they stand now)'), value: 'true', type: 'check' as const }]),
   ], [{
-    label: `Blocks - x and y from the paper's top left, in cm (the sheet is ${Math.round(sh.w * 10) / 10} x ${Math.round(sh.h * 10) / 10} cm)`,
-    help: 'Remove a row to remove its block with its text; a row added at the end (no number) is a new block. On the page, drag a block by its title bar and widen it by the handle at the bar\'s right end.',
-    cols: [{ name: 'No.', width: 3 }, { name: 'Title', width: 18 }, { name: 'x', width: 6, number: true }, { name: 'y', width: 6, number: true },
-      { name: 'Width', width: 6, number: true }, { name: 'Colour', options: COLORS.map(([, n]) => n) }],
+    label: t('Blocks - x and y from the paper\'s top left, in cm (the sheet is {0} x {1} cm)', Math.round(sh.w * 10) / 10, Math.round(sh.h * 10) / 10),
+    help: t('Remove a row to remove its block with its text; a row added at the end (no number) is a new block. On the page, drag a block by its title bar and widen it by the handle at the bar\'s right end.'),
+    cols: [{ name: t('No.'), width: 3 }, { name: t('Title'), width: 18 }, { name: 'x', width: 6, number: true }, { name: 'y', width: 6, number: true },
+      { name: t('Width'), width: 6, number: true }, { name: t('Colour'), options: COLORS.map(([, n]) => n) }],
     rows,
   }])
   if (!r) return
@@ -405,7 +406,7 @@ async function institute(): Promise<void> {
   if (!e || !isPoster()) return
   const pre = e.meta.preamble_extras || ''
   const cur = /\\institute\s*\{([^}]*)\}/.exec(pre)?.[1] ?? ''
-  const r = await officeDialog('Institute', [{ key: 'inst', label: 'The line under the authors: department, university, place', value: cur }])
+  const r = await officeDialog(t('Institute'), [{ key: 'inst', label: t('The line under the authors: department, university, place'), value: cur }])
   if (!r) return
   const v = (r.values.inst ?? '').replace(/[{}]/g, '').trim()
   const line = `\\institute{${v}}`

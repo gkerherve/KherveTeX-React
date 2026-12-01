@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { platform } from '../../../platform'
 import { GUIDE, type GuideChapter } from './guideContent'
 import { useDragWindow } from '../useDragWindow'
+import { t, useLanguage } from '../../../i18n'
 import './guide.css'
 
 const PART_COLOURS: Record<GuideChapter['part'], string> = {
@@ -59,6 +60,7 @@ function highlight(root: HTMLElement, q: string): HTMLElement | null {
 }
 
 export function UserGuide({ close, onMount }: { close: () => void; onMount?: (el: HTMLElement) => void }) {
+  useLanguage()
   const [cur, setCur] = useState(lastChapter)
   const [q, setQ] = useState('')
   const [zoom, setZoom] = useState<{ src: string; alt: string } | null>(null)
@@ -103,10 +105,10 @@ export function UserGuide({ close, onMount }: { close: () => void; onMount?: (el
   })
 
   const onBody = (e: MouseEvent) => {
-    const t = e.target as HTMLElement
-    const img = t.closest('.g-shot img, .g-tabrow img') as HTMLImageElement | null
+    const el = e.target as HTMLElement
+    const img = el.closest('.g-shot img, .g-tabrow img') as HTMLImageElement | null
     if (img) { setZoom({ src: img.getAttribute('src')!, alt: img.alt }); return }
-    const showMe = t.closest('.g-show') as HTMLElement | null
+    const showMe = el.closest('.g-show') as HTMLElement | null
     if (showMe) {
       const { tab, group } = showMe.dataset
       close()
@@ -115,7 +117,7 @@ export function UserGuide({ close, onMount }: { close: () => void; onMount?: (el
       })), 60)
       return
     }
-    const a = t.closest('a') as HTMLAnchorElement | null
+    const a = el.closest('a') as HTMLAnchorElement | null
     const href = a?.getAttribute('href')
     if (!href) return
     e.preventDefault()
@@ -127,14 +129,14 @@ export function UserGuide({ close, onMount }: { close: () => void; onMount?: (el
 
   let lastPart = ''
   return (
-    <div ref={win} className={'dlg dlg-guide' + (wide ? ' g-big' : '')} role='dialog' aria-modal='false' aria-label='kTeX User Guide'>
-      <div className='g-top' {...drag} title='Drag to move the guide; double-click to centre it'>
-        <div className='g-brand'><span className='g-logo'>kTeX</span><span>User Guide</span></div>
+    <div ref={win} className={'dlg dlg-guide' + (wide ? ' g-big' : '')} role='dialog' aria-modal='false' aria-label={t('kTeX User Guide')}>
+      <div className='g-top' {...drag} title={t('Drag to move the guide; double-click to centre it')}>
+        <div className='g-brand'><span className='g-logo'>kTeX</span><span>{t('User Guide')}</span></div>
         <div className='g-search'>
           <svg width='14' height='14' viewBox='0 0 13 13' aria-hidden='true'>
             <circle cx='5.5' cy='5.5' r='4.2' fill='none' stroke='currentColor' strokeWidth='1.4' />
             <path d='M8.6 8.6 L12 12' stroke='currentColor' strokeWidth='1.5' strokeLinecap='round' /></svg>
-          <input type='search' autoFocus placeholder='Search the guide' aria-label='Search the guide' value={q}
+          <input type='search' autoFocus placeholder={t('Search the guide')} aria-label={t('Search the guide')} value={q}
             onChange={e => {
               const v = e.target.value
               setQ(v)
@@ -145,12 +147,12 @@ export function UserGuide({ close, onMount }: { close: () => void; onMount?: (el
             }}
             />
         </div>
-        <button type='button' className='g-close' title={wide ? 'Beside the document' : 'Bigger, in the middle'}
-          aria-label={wide ? 'Beside the document' : 'Bigger'} onClick={() => setWide(w => !w)}>{wide ? '⇥' : '⤢'}</button>
-        <button type='button' className='g-close' aria-label='Close' onClick={close}>✕</button>
+        <button type='button' className='g-close' title={wide ? t('Beside the document') : t('Bigger, in the middle')}
+          aria-label={wide ? t('Beside the document') : t('Bigger')} onClick={() => setWide(w => !w)}>{wide ? '⇥' : '⤢'}</button>
+        <button type='button' className='g-close' aria-label={t('Close')} onClick={close}>✕</button>
       </div>
       <div className='g-main'>
-        <nav className='g-nav' aria-label='Chapters'>
+        <nav className='g-nav' aria-label={t('Chapters')}>
           {GUIDE.map((c, i) => {
             if (searching && !hits[i]) return null
             const head = !searching && c.part !== lastPart
@@ -161,24 +163,24 @@ export function UserGuide({ close, onMount }: { close: () => void; onMount?: (el
                 <button type='button' className={'g-navitem' + (i === cur ? ' on' : '')} onClick={() => go(i)}
                   style={{ ['--part' as string]: PART_COLOURS[c.part] }}>
                   <span className='g-num'>{i + 1}</span>
-                  <span className='g-navtext'><b>{c.title}</b>{searching && <small>{hits[i]} match{hits[i] === 1 ? '' : 'es'}</small>}</span>
+                  <span className='g-navtext'><b>{c.title}</b>{searching && <small>{hits[i] === 1 ? t('1 match') : t('{0} matches', hits[i])}</small>}</span>
                 </button>
               </div>
             )
           })}
-          {searching && !hits.some(n => n) && <div className='g-none'>Nothing found for “{q}”.</div>}
+          {searching && !hits.some(n => n) && <div className='g-none'>{t('Nothing found for “{0}”.', q)}</div>}
         </nav>
         <div className='g-body' ref={body} onClick={onBody}>
           <article className='g-page' key={ch.id + '|' + q}>
             <header className='g-head' style={{ ['--part' as string]: PART_COLOURS[ch.part] }}>
-              <span className='g-chip'>{ch.part} · Chapter {cur + 1} of {GUIDE.length}</span>
+              <span className='g-chip'>{ch.part} · {t('Chapter {0} of {1}', cur + 1, GUIDE.length)}</span>
               <h2>{ch.title}</h2>
               <p>{ch.blurb}</p>
             </header>
             <div className='g-content' dangerouslySetInnerHTML={{ __html: ch.html }} />
             <footer className='g-foot'>
-              {cur > 0 ? <button type='button' className='g-pn' onClick={() => go(cur - 1)}><small>← Previous</small><b>{GUIDE[cur - 1].title}</b></button> : <span />}
-              {cur < GUIDE.length - 1 ? <button type='button' className='g-pn g-next' onClick={() => go(cur + 1)}><small>Next →</small><b>{GUIDE[cur + 1].title}</b></button> : <span />}
+              {cur > 0 ? <button type='button' className='g-pn' onClick={() => go(cur - 1)}><small>← {t('Previous')}</small><b>{GUIDE[cur - 1].title}</b></button> : <span />}
+              {cur < GUIDE.length - 1 ? <button type='button' className='g-pn g-next' onClick={() => go(cur + 1)}><small>{t('Next')} →</small><b>{GUIDE[cur + 1].title}</b></button> : <span />}
             </footer>
           </article>
         </div>
@@ -186,7 +188,7 @@ export function UserGuide({ close, onMount }: { close: () => void; onMount?: (el
       {zoom && (
         <div className='g-zoom' onClick={() => setZoom(null)} role='presentation'>
           <img src={zoom.src} alt={zoom.alt} />
-          <div className='g-zoomcap'>{zoom.alt} <span>Click or press Esc to close</span></div>
+          <div className='g-zoomcap'>{zoom.alt} <span>{t('Click or press Esc to close')}</span></div>
         </div>
       )}
     </div>

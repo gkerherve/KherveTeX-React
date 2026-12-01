@@ -9,12 +9,13 @@ import { useMemo, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
 import {
   PICKER_HINT, PICKER_MANUAL_PLACEHOLDER, PICKER_NO_LIBRARY, PICKER_NOTHING_SELECTED,
-  PICKER_SEARCH_PLACEHOLDER, STYLES, _BROWSE, pickerBrowse, pickerKeys, pickerLibraries,
+  PICKER_SEARCH_PLACEHOLDER, STYLES, _BROWSE, _BUNDLED, pickerBrowse, pickerKeys, pickerLibraries,
   pickerLoad, pickerRows,
 } from '../../core/kherveref'
 import type { PickerItem, RefFileAccess } from '../../core/kherveref'
 import type { BibEntries } from '../../core/references'
 import { openDialog, type Close } from './dialogHost'
+import { t } from '../../i18n'
 
 export interface CitationChoice {
   keys: string[]
@@ -104,23 +105,23 @@ function CitationPicker({ start, bundled, style: style0, env, close, keys0 = [] 
   }
 
   return (
-    <form className="dlg dlg-cite" role="dialog" aria-label="Insert citation"
+    <form className="dlg dlg-cite" role="dialog" aria-label={t('Insert citation')}
       onSubmit={(e) => { e.preventDefault(); accept() }}>
-      <div className="dlg-title">{keys0.length ? 'Edit citation' : 'Insert citation'}</div>
+      <div className="dlg-title">{keys0.length ? t('Edit citation') : t('Insert citation')}</div>
       <div className="dlg-body">
         <div className="dlg-cite-form">
-          <label htmlFor="cite-lib">Library</label>
+          <label htmlFor="cite-lib">{t('Library')}</label>
           <select id="cite-lib" autoFocus value={lib.index} onChange={(e) => void changeLibrary(Number(e.target.value))}>
-            {lib.items.map((it, i) => <option key={`${i}:${it.data}`} value={i}>{it.label}</option>)}
+            {lib.items.map((it, i) => <option key={`${i}:${it.data}`} value={i}>{it.data === _BUNDLED || it.data === _BROWSE ? t(it.label) : it.label}</option>)}
           </select>
-          <label htmlFor="cite-find">Find</label>
-          <input id="cite-find" type="search" value={query} placeholder={PICKER_SEARCH_PLACEHOLDER}
+          <label htmlFor="cite-find">{t('Find')}</label>
+          <input id="cite-find" type="search" value={query} placeholder={t(PICKER_SEARCH_PLACEHOLDER)}
             onChange={(e) => setQuery(e.target.value)} />
         </div>
         <div className="dlg-cite-table" role="grid" aria-multiselectable="true">
           <table>
             <thead>
-              <tr><th>Key</th><th>Authors</th><th>Year</th><th className="dlg-cite-title">Title</th></tr>
+              <tr><th>{t('Key')}</th><th>{t('Authors')}</th><th>{t('Year')}</th><th className="dlg-cite-title">{t('Title')}</th></tr>
             </thead>
             <tbody>
               {rows.map((row, r) => (
@@ -134,21 +135,21 @@ function CitationPicker({ start, bundled, style: style0, env, close, keys0 = [] 
             </tbody>
           </table>
         </div>
-        {emptyText && <div className="dlg-cite-empty">{emptyText}</div>}
+        {emptyText && <div className="dlg-cite-empty">{t(emptyText)}</div>}
         <div className="dlg-cite-form">
-          <label htmlFor="cite-manual">Also cite</label>
-          <input id="cite-manual" value={manual} placeholder={PICKER_MANUAL_PLACEHOLDER}
+          <label htmlFor="cite-manual">{t('Also cite')}</label>
+          <input id="cite-manual" value={manual} placeholder={t(PICKER_MANUAL_PLACEHOLDER)}
             onChange={(e) => setManual(e.target.value)} />
-          <label htmlFor="cite-style">Style</label>
+          <label htmlFor="cite-style">{t('Style')}</label>
           <select id="cite-style" value={style} onChange={(e) => setStyle(e.target.value)}>
-            {STYLES.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+            {STYLES.map(([code, label]) => <option key={code} value={code}>{t(label)}</option>)}
           </select>
         </div>
       </div>
       <div className="dlg-buttons dlg-cite-buttons">
-        <span className="dlg-cite-hint">{PICKER_HINT}</span>
-        <button type="submit">{keys0.length ? 'OK' : 'Insert'}</button>
-        <button type="button" onClick={() => close(null)}>Cancel</button>
+        <span className="dlg-cite-hint">{t(PICKER_HINT)}</span>
+        <button type="submit">{keys0.length ? t('OK') : t('Insert')}</button>
+        <button type="button" onClick={() => close(null)}>{t('Cancel')}</button>
       </div>
     </form>
   )

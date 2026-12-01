@@ -9,6 +9,7 @@ import { FONT_FAMILIES } from '../core/serializer.ts'
 // depth, so nesting comes back in the order it went in. Text marks rank
 // in the order editor._inlines_from_block reads them back.
 import { Schema, type MarkSpec, type NodeSpec } from 'prosemirror-model'
+import { t } from '../i18n/index.ts'
 
 const inlineAtom = (attrs: Record<string, { default: unknown }>, tag: string, cls: string): NodeSpec => ({
   inline: true, group: 'inline', atom: true, selectable: true, attrs,
@@ -185,11 +186,11 @@ const marks: Record<string, MarkSpec> = {
   // Track Changes: an insertion and a deletion, with author and time.
   trackins: {
     attrs: { author: { default: '' }, time: { default: '' } }, inclusive: false,
-    toDOM: m => ['ins', { class: 'kt-ins', title: `${m.attrs.author} inserted` }, 0],
+    toDOM: m => ['ins', { class: 'kt-ins', title: t('{0} inserted', m.attrs.author) }, 0],
   },
   trackdel: {
     attrs: { author: { default: '' }, time: { default: '' } }, inclusive: false,
-    toDOM: m => ['del', { class: 'kt-del', title: `${m.attrs.author} deleted` }, 0],
+    toDOM: m => ['del', { class: 'kt-del', title: t('{0} deleted', m.attrs.author) }, 0],
   },
   ulinestyle: {
     attrs: { style: { default: 'double' } },

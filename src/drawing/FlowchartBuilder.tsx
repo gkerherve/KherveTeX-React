@@ -25,6 +25,7 @@ import {
 import { compileToPdf, latexAvailable, pdfToCanvas } from './host'
 import { openModal, type Close } from './modal'
 import { showMenu, type MenuEntry } from './PopupMenu'
+import { N_, t } from '../i18n'
 import './drawing.css'
 
 export interface FlowchartResult { chart: Flowchart; pdf: Uint8Array; tikz: string }
@@ -55,12 +56,12 @@ function ToolIcon({ head }: { head: string }) {
 
 // ------------------------------------------------------------- helpers
 const TOOLS: [string, string, string][] = [
-  ['end', 'Arrow', 'Draw an arrow: click the box it starts from, then the box it goes to'],
-  ['curve', 'Curve', 'Draw a curved arrow: click the box it starts from, then the box it goes to'],
-  ['none', 'Line', 'Draw a plain line between two boxes: click one, then the other'],
+  ['end', N_('Arrow'), N_('Draw an arrow: click the box it starts from, then the box it goes to')],
+  ['curve', N_('Curve'), N_('Draw a curved arrow: click the box it starts from, then the box it goes to')],
+  ['none', N_('Line'), N_('Draw a plain line between two boxes: click one, then the other')],
 ]
-const ROUTES: [string, string][] = [['auto', 'Automatic'], ['straight', 'Straight'], ['elbow', 'Elbow'],
-  ['curve', 'Curved']]
+const ROUTES: [string, string][] = [['auto', N_('Automatic')], ['straight', N_('Straight')], ['elbow', N_('Elbow')],
+  ['curve', N_('Curved')]]
 
 const rectUnion = (a: Rect | null, b: Rect): Rect => {
   if (!a) return b
@@ -213,16 +214,16 @@ function FlowchartBuilderDialog({ chart, close }: { chart: Flowchart | null; clo
   const startPreview = async () => {
     if (working.current) { pending.current = true; return }
     if (!fcRef.current.nodes.length) { setPreviewUrl(null); return }
-    setStatus('Updating the preview…')
+    setStatus(t('Updating the preview…'))
     working.current = true
-    const t = tex()
-    const { pdf, log } = await compileToPdf(t, 'khervedoc_flowprev', 'flow')
+    const code = tex()
+    const { pdf, log } = await compileToPdf(code, 'khervedoc_flowprev', 'flow')
     if (alive.current) {
       if (pdf === null) {
         const errs = log.split(/\r?\n/).filter(ln => ln.startsWith('!'))
-        setStatus('The chart could not be compiled: ' + (errs.length ? errs[0] : 'see the LaTeX.'))
+        setStatus(errs.length ? t('The chart could not be compiled: {0}', errs[0]) : t('The chart could not be compiled: see the LaTeX.'))
       } else {
-        lastPdf.current = { tex: t, pdf }
+        lastPdf.current = { tex: code, pdf }
         const box = previewRef.current
         const target = Math.max(300, (box?.clientWidth ?? 360) * 2)
         const r = await pdfToCanvas(pdf, w => target / Math.max(1, w))
@@ -248,12 +249,12 @@ function FlowchartBuilderDialog({ chart, close }: { chart: Flowchart | null; clo
       void latexAvailable().then(ok => {
         latexOk.current = ok
         if (ok) go()
-        else setStatus('LaTeX is not available — no preview.')
+        else setStatus(t('LaTeX is not available — no preview.'))
       })
     } else if (latexOk.current) {
       go()
     } else {
-      setStatus('LaTeX is not available — no preview.')
+      setStatus(t('LaTeX is not available — no preview.'))
     }
   }
 
@@ -356,17 +357,16 @@ function FlowchartBuilderDialog({ chart, close }: { chart: Flowchart | null; clo
     }
     if (fcRef.current.connect(src, target) !== null) {
       commit()
-      setStatus('Arrow added. Select it to give it a label.')
+      setStatus(t('Arrow added. Select it to give it a label.'))
     }
   }
 
   // ---- Arrow / Line tools ----
   const setTool = (head: string, on: boolean) => {
-    const t = on ? head : null
-    setToolState(t)
+    setToolState(on ? head : null)
     toolFrom.current = null
-    const kind = ({ end: 'an arrow', curve: 'a curve' } as Record<string, string>)[head] ?? 'a line'
-    setStatus(on ? `Click the box ${kind} starts from…` : '')
+    const msg = ({ end: N_('Click the box an arrow starts from…'), curve: N_('Click the box a curve starts from…') } as Record<string, string>)[head] ?? N_('Click the box a line starts from…')
+    setStatus(on ? t(msg) : '')
   }
   const toolClick = (nid: string | null) => {
     if (tool === null) return
@@ -377,7 +377,7 @@ function FlowchartBuilderDialog({ chart, close }: { chart: Flowchart | null; clo
     if (toolFrom.current === null) {
       toolFrom.current = nid
       select({ nodes: [nid], edges: [] })
-      setStatus('…then the box it goes to.')
+      setStatus(t('…then the box it goes to.'))
       return
     }
     const e = fcRef.current.connect(toolFrom.current, nid)
@@ -391,8 +391,8 @@ function FlowchartBuilderDialog({ chart, close }: { chart: Flowchart | null; clo
       commit()
     }
     toolFrom.current = null
-    const kind = ({ end: 'arrow', curve: 'curve' } as Record<string, string>)[tool] ?? 'line'
-    setStatus(`Done. Click the box the next ${kind} starts from, or empty space to stop.`)
+    const msg = ({ end: N_('Done. Click the box the next arrow starts from, or empty space to stop.'), curve: N_('Done. Click the box the next curve starts from, or empty space to stop.') } as Record<string, string>)[tool] ?? N_('Done. Click the box the next line starts from, or empty space to stop.')
+    setStatus(t(msg))
   }
 
   const deleteSelected = () => {
@@ -628,10 +628,10 @@ function FlowchartBuilderDialog({ chart, close }: { chart: Flowchart | null; clo
         Object.assign(fcRef.current.node(nid)!, { kind: k })
         commit()
       }
-      entries.push({ label: 'Change shape', sub: Object.entries(KINDS).map(([k, [label]]) =>
+      entries.push({ label: N_('Change shape'), sub: Object.entries(KINDS).map(([k, [label]]) =>
         ({ label, icon: <KindIcon kind={k} size={18} />, action: () => setKind(k) })) })
-      entries.push({ label: 'Edit text', action: () => editItem(item) })
-      entries.push({ label: 'Delete', action: () => {
+      entries.push({ label: N_('Edit text'), action: () => editItem(item) })
+      entries.push({ label: N_('Delete'), action: () => {
         fcRef.current.remove(nid)
         setSel({ nodes: [], edges: [] })
         commit()
@@ -641,13 +641,13 @@ function FlowchartBuilderDialog({ chart, close }: { chart: Flowchart | null; clo
       select({ nodes: [], edges: [e] })
       propEdge.current = e
       const set = (kw: Partial<Edge>) => { Object.assign(e, kw); commit() }
-      entries.push({ label: 'Label…', action: () => editItem(item) })
-      entries.push({ label: 'Route', sub: ROUTES.map(([k, label]) =>
+      entries.push({ label: N_('Label…'), action: () => editItem(item) })
+      entries.push({ label: N_('Route'), sub: ROUTES.map(([k, label]) =>
         ({ label, checked: e.route === k, action: () => set({ route: k }) })) })
-      entries.push({ label: 'Arrowheads', sub: Object.entries(HEADS).map(([k, [label]]) =>
+      entries.push({ label: N_('Arrowheads'), sub: Object.entries(HEADS).map(([k, [label]]) =>
         ({ label, checked: e.head === k, action: () => set({ head: k }) })) })
-      entries.push({ label: 'Reverse direction', action: reverseEdge })
-      entries.push({ label: 'Delete', action: () => {
+      entries.push({ label: N_('Reverse direction'), action: reverseEdge })
+      entries.push({ label: N_('Delete'), action: () => {
         const i = fcRef.current.edges.indexOf(e)
         if (i >= 0) fcRef.current.edges.splice(i, 1)
         setSel({ nodes: [], edges: [] })
@@ -655,10 +655,10 @@ function FlowchartBuilderDialog({ chart, close }: { chart: Flowchart | null; clo
       } })
     } else {
       for (const [k, [label]] of Object.entries(KINDS)) {
-        entries.push({ label: `Add ${label.toLowerCase()}`, icon: <KindIcon kind={k} size={18} />, action: () => add(k) })
+        entries.push({ label: t('Add {0}', t(label).toLowerCase()), icon: <KindIcon kind={k} size={18} />, action: () => add(k) })
       }
       entries.push('-')
-      entries.push({ label: 'Tidy up', action: () => change(() => autoLayout(fcRef.current)) })
+      entries.push({ label: N_('Tidy up'), action: () => change(() => autoLayout(fcRef.current)) })
     }
     void showMenu(entries, ev.clientX, ev.clientY)
   }
@@ -667,19 +667,19 @@ function FlowchartBuilderDialog({ chart, close }: { chart: Flowchart | null; clo
   const insert = async () => {
     const f = fcRef.current
     if (!f.nodes.length) { close(null); return }
-    const t = tex()
-    if (lastPdf.current === null || lastPdf.current.tex !== t) {
+    const code = tex()
+    if (lastPdf.current === null || lastPdf.current.tex !== code) {
       // The preview is behind: compile now (keeping the UI alive).
       busy.current = true
       document.body.style.cursor = 'wait'
-      const { pdf } = await compileToPdf(t, 'khervedoc_flowfinal', 'flow')
+      const { pdf } = await compileToPdf(code, 'khervedoc_flowfinal', 'flow')
       document.body.style.cursor = ''
       busy.current = false
       if (pdf === null) {
         await warning('Flowchart', 'The chart could not be compiled.')
         return
       }
-      lastPdf.current = { tex: t, pdf }
+      lastPdf.current = { tex: code, pdf }
     }
     close({ chart: f, pdf: lastPdf.current.pdf, tikz: toTikz(f) })
   }
@@ -730,26 +730,26 @@ function FlowchartBuilderDialog({ chart, close }: { chart: Flowchart | null; clo
 
   return (
     <div className='kd-dialog' style={{ width: 1240, height: 780 }} onKeyDown={onKeyDown}>
-      <div className='kd-titlebar'>Flowchart builder</div>
+      <div className='kd-titlebar'>{t('Flowchart builder')}</div>
       <div className='kd-body'>
         {/* --- top bar --- */}
         <div className='kd-row'>
-          <span>Start from:</span>
+          <span>{t('Start from:')}</span>
           <select style={{ width: 180 }} value='' onChange={e => applyTemplate(e.target.value)}>
             <option value=''>—</option>
-            {Object.keys(TEMPLATES).map(t => <option key={t} value={t}>{t}</option>)}
+            {Object.keys(TEMPLATES).map(name => <option key={name} value={name}>{t(name)}</option>)}
           </select>
-          <span style={{ marginLeft: 10 }}>Direction:</span>
+          <span style={{ marginLeft: 10 }}>{t('Direction:')}</span>
           <select value={fc.direction} onChange={e => setDirection(e.target.value)}>
-            <option value='TB'>Top to bottom</option>
-            <option value='LR'>Left to right</option>
+            <option value='TB'>{t('Top to bottom')}</option>
+            <option value='LR'>{t('Left to right')}</option>
           </select>
-          <span style={{ marginLeft: 10 }}>Colours:</span>
+          <span style={{ marginLeft: 10 }}>{t('Colours:')}</span>
           <select style={{ width: 104 }} value={SCHEME_NAMES.includes(fc.scheme) ? fc.scheme : SCHEME_NAMES[0]}
             onChange={e => change(() => { fcRef.current.scheme = e.target.value })}>
-            {SCHEME_NAMES.map(s => <option key={s} value={s}>{s}</option>)}
+            {SCHEME_NAMES.map(s => <option key={s} value={s}>{t(s)}</option>)}
           </select>
-          <span style={{ marginLeft: 10 }}>Text:</span>
+          <span style={{ marginLeft: 10 }}>{t('Text:')}</span>
           <span className='kd-row' style={{ gap: 2 }}>
             <input type='number' min={6} max={24} style={{ width: 64 }} value={fc.font_pt}
               onChange={e => {
@@ -758,29 +758,29 @@ function FlowchartBuilderDialog({ chart, close }: { chart: Flowchart | null; clo
               }} />
             <span>pt</span>
           </span>
-          <button type='button' className='kd-btn' style={{ marginLeft: 10 }} title='Lay the chart out automatically'
-            onClick={() => change(() => autoLayout(fcRef.current))}>✨ Tidy up</button>
+          <button type='button' className='kd-btn' style={{ marginLeft: 10 }} title={t('Lay the chart out automatically')}
+            onClick={() => change(() => autoLayout(fcRef.current))}>✨ {t('Tidy up')}</button>
           <span className='kd-stretch' />
-          <button type='button' className='kd-tb' title='Undo (Ctrl+Z)' onClick={() => step(-1)}>↶</button>
-          <button type='button' className='kd-tb' title='Redo (Ctrl+Y)' onClick={() => step(1)}>↷</button>
+          <button type='button' className='kd-tb' title={t('Undo (Ctrl+Z)')} onClick={() => step(-1)}>↶</button>
+          <button type='button' className='kd-tb' title={t('Redo (Ctrl+Y)')} onClick={() => step(1)}>↷</button>
         </div>
 
         {/* --- shape palette --- */}
         <div className='kd-row' style={{ gap: 4 }}>
           {Object.entries(KINDS).map(([kind, [label]]) => (
             <button key={kind} type='button' className='kd-tb' style={{ minWidth: 92 }}
-              title={`Add a “${label}” box after the selected one, joined by an arrow`}
+              title={t('Add a “{0}” box after the selected one, joined by an arrow', t(label))}
               onClick={() => add(kind)}>
               <KindIcon kind={kind} fill={paletteFills[kind][0]} />
-              <span className='kd-tb-label'>{label}</span>
+              <span className='kd-tb-label'>{t(label)}</span>
             </button>
           ))}
           <span style={{ width: 12 }} />
           {TOOLS.map(([head, text, tip]) => (
             <button key={head} type='button' className={'kd-tb' + (tool === head ? ' checked' : '')}
-              style={{ minWidth: 72 }} title={tip} onClick={() => setTool(head, tool !== head)}>
+              style={{ minWidth: 72 }} title={t(tip)} onClick={() => setTool(head, tool !== head)}>
               <ToolIcon head={head} />
-              <span className='kd-tb-label'>{text}</span>
+              <span className='kd-tb-label'>{t(text)}</span>
             </button>
           ))}
           <span className='kd-stretch' />
@@ -855,12 +855,12 @@ function FlowchartBuilderDialog({ chart, close }: { chart: Flowchart | null; clo
             <div style={{ flex: 1, minHeight: 0 }}>
               {page === 0 && (
                 <div className='kd-muted' style={{ padding: 6, whiteSpace: 'pre-wrap' }}>
-                  {'Select a box or an arrow to edit it.\n\nText may contain LaTeX maths, e.g. $x > 0$; \\\\ starts a new line.'}
+                  {t('Select a box or an arrow to edit it.') + '\n\n' + t('Text may contain LaTeX maths, e.g. $x > 0$; \\\\ starts a new line.')}
                 </div>)}
               {page === 1 && pn && (
                 <div className='kd-form'>
-                  <label>Text</label>
-                  <input ref={nodeTextRef} type='text' placeholder='Text (LaTeX allowed)' value={nodeText}
+                  <label>{t('Text')}</label>
+                  <input ref={nodeTextRef} type='text' placeholder={t('Text (LaTeX allowed)')} value={nodeText}
                     onChange={e => {
                       setNodeText(e.target.value)
                       const n = fcRef.current.node(pn.id)
@@ -868,65 +868,65 @@ function FlowchartBuilderDialog({ chart, close }: { chart: Flowchart | null; clo
                     }}
                     onBlur={() => commit(false)}
                     onKeyDown={e => { if (e.key === 'Enter') { e.stopPropagation(); commit(false) } }} />
-                  <label>Shape</label>
+                  <label>{t('Shape')}</label>
                   <select value={pn.kind} onChange={e => setNode({ kind: e.target.value })}>
-                    {Object.entries(KINDS).map(([k, [label]]) => <option key={k} value={k}>{label}</option>)}
+                    {Object.entries(KINDS).map(([k, [label]]) => <option key={k} value={k}>{t(label)}</option>)}
                   </select>
-                  <label>Colour</label>
+                  <label>{t('Colour')}</label>
                   <span className='kd-row'>
                     <button type='button' className='kd-btn' style={pn.fill ? { background: pn.fill } : undefined}
                       onClick={() => {
                         const inp = fillInput.current!
                         inp.value = (pn.fill || '#DEEBF7').toLowerCase()
                         inp.click()
-                      }}>{pn.fill || 'Choose…'}</button>
-                    <button type='button' className='kd-btn' onClick={() => setNode({ fill: '' })}>Automatic</button>
+                      }}>{pn.fill || t('Choose…')}</button>
+                    <button type='button' className='kd-btn' onClick={() => setNode({ fill: '' })}>{t('Automatic')}</button>
                     <input ref={fillInput} type='color' style={{ display: 'none' }}
                       onChange={e => setNode({ fill: e.target.value.toUpperCase() })} />
                   </span>
                 </div>)}
               {page === 2 && pe && (
                 <div className='kd-form'>
-                  <label>Label</label>
-                  <input ref={edgeLabelRef} type='text' placeholder='e.g. Yes / No' value={edgeLabel}
+                  <label>{t('Label')}</label>
+                  <input ref={edgeLabelRef} type='text' placeholder={t('e.g. Yes / No')} value={edgeLabel}
                     onChange={e => {
                       setEdgeLabel(e.target.value)
                       if (fcRef.current.edges.includes(pe)) { pe.label = e.target.value; redraw(); schedule() }
                     }}
                     onBlur={() => commit(false)}
                     onKeyDown={e => { if (e.key === 'Enter') { e.stopPropagation(); commit(false) } }} />
-                  <label>Route</label>
+                  <label>{t('Route')}</label>
                   <select value={pe.route} onChange={e => setEdge({ route: e.target.value })}>
-                    {ROUTES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                    {ROUTES.map(([k, l]) => <option key={k} value={k}>{t(l)}</option>)}
                   </select>
-                  <label>Bend</label>
+                  <label>{t('Bend')}</label>
                   <span className='kd-row' style={{ gap: 2 }}
-                    title='How much a curved link bows: positive to the left, negative to the right (when both sides are chosen, the curve follows the sides instead)'>
+                    title={t('How much a curved link bows: positive to the left, negative to the right (when both sides are chosen, the curve follows the sides instead)')}>
                     <input type='number' min={-90} max={90} step={10} style={{ width: 70 }} value={pe.bend}
                       disabled={pe.route !== 'curve'}
                       onChange={e => setEdge({ bend: Math.max(-90, Math.min(90, Math.round(Number(e.target.value) || 0))) })} />
                     <span>°</span>
                   </span>
-                  <label>Arrowheads</label>
+                  <label>{t('Arrowheads')}</label>
                   <select value={pe.head} onChange={e => setEdge({ head: e.target.value })}>
-                    {Object.entries(HEADS).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}
+                    {Object.entries(HEADS).map(([k, [l]]) => <option key={k} value={k}>{t(l)}</option>)}
                   </select>
-                  <label>Leaves from</label>
+                  <label>{t('Leaves from')}</label>
                   <select value={pe.src_side} onChange={e => setEdge({ src_side: e.target.value })}>
-                    {Object.entries(SIDES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                    {Object.entries(SIDES).map(([k, l]) => <option key={k} value={k}>{t(l)}</option>)}
                   </select>
-                  <label>Arrives at</label>
+                  <label>{t('Arrives at')}</label>
                   <select value={pe.dst_side} onChange={e => setEdge({ dst_side: e.target.value })}>
-                    {Object.entries(SIDES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                    {Object.entries(SIDES).map(([k, l]) => <option key={k} value={k}>{t(l)}</option>)}
                   </select>
                   <span />
                   <label className='kd-row'><input type='checkbox' checked={pe.dashed}
-                    onChange={e => setEdge({ dashed: e.target.checked })} />Dashed</label>
+                    onChange={e => setEdge({ dashed: e.target.checked })} />{t('Dashed')}</label>
                   <span />
-                  <span><button type='button' className='kd-btn' onClick={reverseEdge}>Reverse direction</button></span>
+                  <span><button type='button' className='kd-btn' onClick={reverseEdge}>{t('Reverse direction')}</button></span>
                 </div>)}
             </div>
-            <div><b>Preview</b> — compiled with LaTeX</div>
+            <div><b>{t('Preview')}</b> — {t('compiled with LaTeX')}</div>
             <div ref={previewRef} className='kd-preview' style={{ flex: '1.4 1 0' }}>
               {previewUrl && fc.nodes.length > 0 && <img src={previewUrl} alt='' />}
             </div>
@@ -938,12 +938,12 @@ function FlowchartBuilderDialog({ chart, close }: { chart: Flowchart | null; clo
 
         <div className='kd-row'>
           <button type='button' className={'kd-btn' + (showCode ? ' checked' : '')}
-            onClick={() => setShowCode(s => !s)}>Show LaTeX</button>
+            onClick={() => setShowCode(s => !s)}>{t('Show LaTeX')}</button>
           <span className='kd-hint kd-stretch'>
-            Click a shape to add it after the selected box · drag to move · Ctrl/⌘-click a box to draw an arrow to it · Delete removes
+            {t('Click a shape to add it after the selected box · drag to move · Ctrl/⌘-click a box to draw an arrow to it · Delete removes')}
           </span>
-          <button type='button' className='kd-btn default' onClick={() => void insert()}>Insert</button>
-          <button type='button' className='kd-btn' onClick={() => close(null)}>Cancel</button>
+          <button type='button' className='kd-btn default' onClick={() => void insert()}>{t('Insert')}</button>
+          <button type='button' className='kd-btn' onClick={() => close(null)}>{t('Cancel')}</button>
         </div>
       </div>
     </div>

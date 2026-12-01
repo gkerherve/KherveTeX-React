@@ -12,6 +12,7 @@ import { Plugin, PluginKey, type EditorState } from 'prosemirror-state'
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view'
 import type { CharStyle } from './layout.ts'
 import { charCss, layoutKey } from './plugins.ts'
+import { t } from '../i18n/index.ts'
 
 export const bibKey = new PluginKey('kt-bib')
 
@@ -48,7 +49,7 @@ function titleEl(title: string, c: CharStyle | null, pos: number, view: () => Ed
   el.contentEditable = 'false'
   el.textContent = title
   if (c) el.setAttribute('style', charCss(c))
-  el.title = 'Double-click to edit the bibliography'
+  el.title = t('Double-click to edit the bibliography')
   el.addEventListener('dblclick', e => {
     e.preventDefault()
     const v = view()

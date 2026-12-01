@@ -3,6 +3,7 @@
 import { COMMANDS, RIBBON_TABS, shortText, type MenuEntry, type RibbonItem } from './ribbonModel.ts'
 import { TIPS } from './tooltips.ts'
 import { MORE_TIPS } from './tooltipsMore.ts'
+import { t, uiLang } from '../i18n'
 
 // What a search also matches: the tool's long hover help, so "spectrum"
 // finds Data Plot and "inequality" the Number Line.
@@ -97,7 +98,12 @@ export function searchTools(query: string, limit = 12): ToolHit[] {
   const words = q.split(/\s+/)
   const scored: [number, ToolHit][] = []
   for (const h of toolIndex()) {
-    const label = norm(h.label), where = norm(h.where), kw = norm(h.keywords)
+    // In another language the label and place as shown; the English still
+    // matches (with the hover help).
+    const en = uiLang() === 'en'
+    const label = norm(en ? h.label : t(h.label))
+    const where = norm(en ? h.where : h.where.split(' ▸ ').map(w => t(w)).join(' ▸ '))
+    const kw = norm(en ? h.keywords : `${h.label} ${h.where} ${h.keywords}`)
     if (!words.every(w => label.includes(w) || where.includes(w) || kw.includes(w))) continue
     let s = 4
     if (label.startsWith(q)) s = 0

@@ -5,6 +5,7 @@
 // where fields (page number, date...) show as their values.
 import { HF_FIELD_RE, hfPlacement, type DocMeta, type HeaderFooter } from '../core/model.ts'
 import type { PageGeometry } from './layout.ts'
+import { t } from '../i18n/index.ts'
 
 export type Band = 'header' | 'footer'
 export type Variant = '' | 'first_' | 'even_'
@@ -286,7 +287,7 @@ export class HeaderFooterEditor {
       c.contentEditable = 'true'
       c.spellcheck = true
       c.style.textAlign = align
-      c.dataset.placeholder = ['Type here', '', ''][i]
+      c.dataset.placeholder = [t('Type here'), '', ''][i]
       c.innerHTML = this.editHtml(texts[i], sheet)
       c.addEventListener('focus', () => { this.lastCell = i })
       c.addEventListener('input', () => this.commitSoon())

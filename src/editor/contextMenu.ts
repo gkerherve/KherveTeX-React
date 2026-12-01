@@ -16,6 +16,7 @@ import { dateHooks } from './plugins.ts'
 import { anyNcPart, selectionHidden, setAllNcOpen } from './noCompile.ts'
 import type { Node as PMNode } from 'prosemirror-model'
 import type { EditorController } from './controller.ts'
+import { t } from '../i18n/index.ts'
 
 interface Item { text: string; run?: () => void; disabled?: boolean; checked?: boolean }
 type Entry = Item | '-'
@@ -84,8 +85,8 @@ export function showContextMenu(ed: EditorController, e: MouseEvent): boolean {
   if ((e.target as Element | null)?.closest?.('.kt-date')) {
     const cur = ed.meta.date_format ?? ''
     show([
-      { text: 'Remove date', run: () => { void runAction('show_date') } }, '-',
-      { text: 'Class default', checked: cur === '', run: () => { void runAction('date_format', '') } },
+      { text: t('Remove date'), run: () => { void runAction('show_date') } }, '-',
+      { text: t('Class default'), checked: cur === '', run: () => { void runAction('date_format', '') } },
       ...DATE_FORMATS.map(([k, example]): Item => ({ text: example, checked: cur === k,
         run: () => { void runAction('date_format', k) } })),
     ], e.clientX, e.clientY)
@@ -117,9 +118,9 @@ export function showContextMenu(ed: EditorController, e: MouseEvent): boolean {
           } })
         }
       } else {
-        entries.push({ text: '(no suggestions)', disabled: true })
+        entries.push({ text: t('(no suggestions)'), disabled: true })
       }
-      entries.push('-', { text: `Add “${text}” to dictionary`, run: () => sh.addToDictionary(text) }, '-')
+      entries.push('-', { text: t('Add “{0}” to dictionary', text), run: () => sh.addToDictionary(text) }, '-')
     }
   }
 
@@ -133,49 +134,49 @@ export function showContextMenu(ed: EditorController, e: MouseEvent): boolean {
         if (tr) view.dispatch(tr)
       } })
     }
-    entries.push({ text: 'Ignore', run: () => grammarChecker().ignore(g.issue) }, '-')
+    entries.push({ text: t('Ignore'), run: () => grammarChecker().ignore(g.issue) }, '-')
   }
 
   const mb = C.currentMathBlock(state)
   const mi = mb ? null : C.currentMathInline(state)
   if (mb || mi) {
-    entries.push({ text: 'Open in equation editor…', run: () => { void runAction('eq_edit') } })
+    entries.push({ text: t('Open in equation editor…'), run: () => { void runAction('eq_edit') } })
     if (mb) {
       const on = C.currentEquationNumbered(state)
-      entries.push({ text: 'Numbered equation', checked: on, run: () => ed.run(C.setEquationNumbered(!on)) })
-      entries.push({ text: 'Label…', run: () => { void runAction('eq_label') } })
+      entries.push({ text: t('Numbered equation'), checked: on, run: () => ed.run(C.setEquationNumbered(!on)) })
+      entries.push({ text: t('Label…'), run: () => { void runAction('eq_label') } })
     }
     entries.push('-')
   } else if (!state.selection.empty && state.doc.textBetween(state.selection.from, state.selection.to).trim()) {
-    entries.push({ text: 'Convert to equation…', run: () => { void convertSelection(ed) } }, '-')
+    entries.push({ text: t('Convert to equation…'), run: () => { void convertSelection(ed) } }, '-')
   }
 
   // Synonyms of the word under the mouse: the Thesaurus window.
   if (word && /\p{L}{2,}/u.test(state.doc.textBetween(word.from, word.to))) {
-    entries.push({ text: `Synonyms of “${state.doc.textBetween(word.from, word.to)}”…`, run: () => { void runAction('thesaurus', true) } }, '-')
+    entries.push({ text: t('Synonyms of “{0}”…', state.doc.textBetween(word.from, word.to)), run: () => { void runAction('thesaurus', true) } }, '-')
   }
 
   entries.push(
-    { text: 'Insert citation…', run: () => { void runAction('citation') } },
-    { text: 'Cross-reference…', run: () => { void runAction('crossref') } }, '-',
-    { text: 'Undo', run: () => { void runAction('undo') } },
-    { text: 'Redo', run: () => { void runAction('redo') } }, '-',
-    { text: 'Cut', run: () => { void runAction('cut') }, disabled: state.selection.empty },
-    { text: 'Copy', run: () => { void runAction('copy') }, disabled: state.selection.empty },
-    { text: 'Paste', run: () => { void runAction('paste') } },
-    { text: 'Delete', run: () => ed.run((s, d) => { d?.(s.tr.deleteSelection()); return true }), disabled: state.selection.empty },
-    '-', { text: 'Select All', run: () => { void runAction('select_all') } },
+    { text: t('Insert citation…'), run: () => { void runAction('citation') } },
+    { text: t('Cross-reference…'), run: () => { void runAction('crossref') } }, '-',
+    { text: t('Undo'), run: () => { void runAction('undo') } },
+    { text: t('Redo'), run: () => { void runAction('redo') } }, '-',
+    { text: t('Cut'), run: () => { void runAction('cut') }, disabled: state.selection.empty },
+    { text: t('Copy'), run: () => { void runAction('copy') }, disabled: state.selection.empty },
+    { text: t('Paste'), run: () => { void runAction('paste') } },
+    { text: t('Delete'), run: () => ed.run((s, d) => { d?.(s.tr.deleteSelection()); return true }), disabled: state.selection.empty },
+    '-', { text: t('Select All'), run: () => { void runAction('select_all') } },
     '-', selectionHidden(state)
-      ? { text: 'Compile again', run: () => { void runAction('no_compile') } }
-      : { text: 'Do not compile', run: () => { void runAction('no_compile') } },
+      ? { text: t('Compile again'), run: () => { void runAction('no_compile') } }
+      : { text: t('Do not compile'), run: () => { void runAction('no_compile') } },
     ...(anyNcPart(state).any ? [anyNcPart(state).allOpen
-      ? { text: 'Fold the parts not compiled', run: () => { ed.run(setAllNcOpen(false)) } }
-      : { text: 'Show the parts not compiled', run: () => { ed.run(setAllNcOpen(true)) } }] : []),
+      ? { text: t('Fold the parts not compiled'), run: () => { ed.run(setAllNcOpen(false)) } }
+      : { text: t('Show the parts not compiled'), run: () => { ed.run(setAllNcOpen(true)) } }] : []),
   )
 
   const fig = C.currentFigure(state)
   const hasCaption = C.currentCaption(state)[0].trim() !== ''
-  const captionItem: Item = { text: hasCaption ? 'Edit caption…' : 'Insert caption…', run: () => { void runAction('caption') } }
+  const captionItem: Item = { text: hasCaption ? t('Edit caption…') : t('Insert caption…'), run: () => { void runAction('caption') } }
   // A right-click on a picture offers what is done to a picture first, as
   // Word does: its caption, where it sits, its size.
   if (fig) {
@@ -185,45 +186,45 @@ export function showContextMenu(ed: EditorController, e: MouseEvent): boolean {
     const share = w ? parseFloat(w[1]) : null
     entries.unshift(
       captionItem, '-',
-      { text: 'Align left', checked: align === 'left', run: () => { void runAction('fig_left') } },
-      { text: 'Center', checked: align === 'center', run: () => { void runAction('fig_center') } },
-      { text: 'Align right', checked: align === 'right', run: () => { void runAction('fig_right') } }, '-',
+      { text: t('Align left'), checked: align === 'left', run: () => { void runAction('fig_left') } },
+      { text: t('Center'), checked: align === 'center', run: () => { void runAction('fig_center') } },
+      { text: t('Align right'), checked: align === 'right', run: () => { void runAction('fig_right') } }, '-',
       ...[0.25, 0.5, 0.75, 1].map((f): Item => ({
-        text: `${f * 100}% width`, checked: share !== null && Math.abs(share - f) < 0.005,
+        text: t('{0}% width', f * 100), checked: share !== null && Math.abs(share - f) < 0.005,
         run: () => { void runAction(`fig_w${f * 100}`) },
       })), '-',
-      { text: 'Delete picture', run: () => { void runAction('fig_delete') } }, '-')
+      { text: t('Delete picture'), run: () => { void runAction('fig_delete') } }, '-')
   }
   // A right-click in a box: its name and colour, its type, remove or delete it.
   const kind = C.currentTheoremKind(state)
   if (M.isCallout(kind)) {
     entries.unshift(
-      { text: 'Box name and colour…', run: () => { void runAction('box_style') } }, '-',
+      { text: t('Box name and colour…'), run: () => { void runAction('box_style') } }, '-',
       ...Object.entries(M.CALLOUT_KINDS).filter(([k]) => k !== 'custom').map(([k, v]): Item => ({
         text: v.name, checked: k === kind, run: () => { void runAction(`box_kind_${k}`) },
       })), '-',
-      { text: 'Move up', run: () => { void runAction('block_up') } },
-      { text: 'Move down', run: () => { void runAction('block_down') } },
-      { text: 'Text after box', run: () => { void runAction('box_para_after') } },
-      { text: 'Remove box (keep text)', run: () => { void runAction('box_remove') } },
-      { text: 'Delete box', run: () => { void runAction('box_delete') } }, '-')
+      { text: t('Move up'), run: () => { void runAction('block_up') } },
+      { text: t('Move down'), run: () => { void runAction('block_down') } },
+      { text: t('Text after box'), run: () => { void runAction('box_para_after') } },
+      { text: t('Remove box (keep text)'), run: () => { void runAction('box_remove') } },
+      { text: t('Delete box'), run: () => { void runAction('box_delete') } }, '-')
   }
   if (C.currentTable(state)) {
     entries.push('-', captionItem, '-',
-      { text: 'Insert row above', run: () => ed.run(C.tableInsertRow(false)) },
-      { text: 'Insert row below', run: () => ed.run(C.tableInsertRow(true)) },
-      { text: 'Insert column left', run: () => ed.run(C.tableInsertColumn(false)) },
-      { text: 'Insert column right', run: () => ed.run(C.tableInsertColumn(true)) }, '-',
-      { text: 'Delete row', run: () => ed.run(C.tableDeleteRow) },
-      { text: 'Delete column', run: () => ed.run(C.tableDeleteColumn) },
-      { text: 'Delete table', run: () => ed.run(C.tableDelete) }, '-',
-      { text: 'Move table up', run: () => { void runAction('block_up') } },
-      { text: 'Move table down', run: () => { void runAction('block_down') } })
+      { text: t('Insert row above'), run: () => ed.run(C.tableInsertRow(false)) },
+      { text: t('Insert row below'), run: () => ed.run(C.tableInsertRow(true)) },
+      { text: t('Insert column left'), run: () => ed.run(C.tableInsertColumn(false)) },
+      { text: t('Insert column right'), run: () => ed.run(C.tableInsertColumn(true)) }, '-',
+      { text: t('Delete row'), run: () => ed.run(C.tableDeleteRow) },
+      { text: t('Delete column'), run: () => ed.run(C.tableDeleteColumn) },
+      { text: t('Delete table'), run: () => ed.run(C.tableDelete) }, '-',
+      { text: t('Move table up'), run: () => { void runAction('block_up') } },
+      { text: t('Move table down'), run: () => { void runAction('block_down') } })
     const cell = currentCell(ed)
     if (cell) {
       const pics = cellPictures(cellLatex(cell.node))
-      entries.push('-', { text: 'Insert picture in cell…', run: () => { void insertCellPicture(ed) } })
-      if (pics.length) entries.push({ text: pics.length > 1 ? 'Remove pictures from cell' : 'Remove picture from cell',
+      entries.push('-', { text: t('Insert picture in cell…'), run: () => { void insertCellPicture(ed) } })
+      if (pics.length) entries.push({ text: pics.length > 1 ? t('Remove pictures from cell') : t('Remove picture from cell'),
         run: () => setCell(ed, cell.pos, cellLatex(cell.node).replace(/\s*(?:\\par\s*)?\\includegraphics\s*(?:\[[^\]]*\])?\s*\{[^}]*\}\s*(?:\\par\b)?/g, ' ').replace(/^\s*\\par\b|\\par\s*$/g, '').trim()) })
     }
   }
@@ -244,14 +245,14 @@ async function figureEntries(path: string, source: string): Promise<Entry[]> {
     const resolved = await resolveForMenu(path)
     if (resolved === null) return []
     if (source === 'chart' || await exists(withSuffix(resolved, '.chart.json'))) {
-      return ['-', { text: 'Edit chart…', run: () => { void runAction('fig_edit') } }]
+      return ['-', { text: t('Edit chart…'), run: () => { void runAction('fig_edit') } }]
     }
     if (source === 'flowchart' || await flowchartSourceFor(resolved, exists) !== null) {
-      return ['-', { text: 'Edit flowchart…', run: () => { void runAction('fig_edit') } }]
+      return ['-', { text: t('Edit flowchart…'), run: () => { void runAction('fig_edit') } }]
     }
     if (await drawingSourceFor(resolved, exists) !== null && await exists(withSuffix(resolved, '.svg'))) {
-      return ['-', { text: 'Edit drawing…', run: () => { void runAction('fig_edit') } },
-        { text: 'Edit in KhervePaint', run: () => {
+      return ['-', { text: t('Edit drawing…'), run: () => { void runAction('fig_edit') } },
+        { text: t('Edit in KhervePaint'), run: () => {
           void import('../drawing/insert.ts').then(m => m.editInKhervePaint(resolved))
         } }]
     }
@@ -338,7 +339,7 @@ async function insertCellPicture(ed: EditorController): Promise<void> {
   let path: string | null = null
   try {
     const r = await platform().openFileDialog({
-      title: 'Select image',
+      title: t('Select image'),
       filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'pdf'] }, { name: 'All', extensions: ['*'] }],
     })
     path = r?.[0] ?? null

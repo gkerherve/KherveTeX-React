@@ -6,6 +6,7 @@ import {
   type MouseEvent, type ReactNode,
 } from 'react'
 import { TIPS, WIDGET_TIPS, type Tip } from './tooltips'
+import { t } from '../i18n'
 
 export type TipContent = { rich: Tip, shortcut?: string } | { plain: string }
 
@@ -56,7 +57,7 @@ export function TooltipProvider({ children }: { children: ReactNode }) {
       {shown && (
         <div ref={box} className='qtip' role='tooltip'
           style={pos ?? { left: shown.x, top: shown.y + 20, visibility: 'hidden' }}>
-          {'plain' in shown.content ? shown.content.plain : <RichTip {...shown.content} />}
+          {'plain' in shown.content ? t(shown.content.plain) : <RichTip {...shown.content} />}
         </div>
       )}
     </TipContext.Provider>
@@ -66,11 +67,11 @@ export function TooltipProvider({ children }: { children: ReactNode }) {
 function RichTip({ rich, shortcut }: { rich: Tip, shortcut?: string }) {
   return (
     <div className='qtip-rich'>
-      <p><b>{rich.title}</b>
+      <p><b>{t(rich.title)}</b>
         {shortcut && <span className='qtip-muted'>&nbsp;&nbsp;({shortcut})</span>}</p>
-      <p>{rich.what}</p>
-      {rich.latex && <p className='qtip-muted'>In the PDF: {rich.latex}</p>}
-      {rich.from && <p className='qtip-muted'>Comes from: {rich.from}</p>}
+      <p>{t(rich.what)}</p>
+      {rich.latex && <p className='qtip-muted'>{t('In the PDF:')} {t(rich.latex)}</p>}
+      {rich.from && <p className='qtip-muted'>{t('Comes from:')} {t(rich.from)}</p>}
     </div>
   )
 }

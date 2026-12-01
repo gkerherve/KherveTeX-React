@@ -28,6 +28,7 @@ import {
   fileAccess, importTexFile, newBlank, saveAs, setProjectHooks, updateTitle,
 } from './file'
 import { gitSnapshot } from './git'
+import { t } from '../../i18n/index.ts'
 
 // ---- the Documents dock (QDockWidget "Documents") ----
 
@@ -133,12 +134,12 @@ const host: ProjectHost = {
       return typeof r === 'string' ? r : null
     }
     // The browser's files live in memory: any folder name will do.
-    const r = await promptText(title, 'Folder:', '/browser/Projects')
+    const r = await promptText(title, t('Folder:'), '/browser/Projects')
     return r && r.trim() ? r.trim() : null
   },
   getOpenProject: async () => {
     const picked = await platform().openFileDialog({
-      title: 'Open project',
+      title: t('Open project'),
       filters: [{ name: 'kTeX project', extensions: ['ktex', 'json'] }, { name: 'All files', extensions: [] }],
     })
     return picked?.length ? picked[0] : null

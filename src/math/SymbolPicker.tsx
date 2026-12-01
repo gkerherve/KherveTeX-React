@@ -5,6 +5,7 @@
 import { useRef, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { SYMBOL_GROUPS } from './symbols.ts'
+import { t, useLanguage } from '../i18n'
 import './math.css'
 
 interface Props {
@@ -13,6 +14,7 @@ interface Props {
 }
 
 export function SymbolPicker({ onPick, onClose }: Props) {
+  useLanguage()
   const [pos, setPos] = useState(() => ({
     x: typeof window !== 'undefined' ? Math.max(0, window.innerWidth - 440 - 40) : 0,
     y: 90,
@@ -36,16 +38,16 @@ export function SymbolPicker({ onPick, onClose }: Props) {
   }
 
   return (
-    <div className="sympick" role="dialog" aria-label="Symbols" style={{ left: pos.x, top: pos.y }}
+    <div className="sympick" role="dialog" aria-label={t('Symbols')} style={{ left: pos.x, top: pos.y }}
       onKeyDown={e => { if (e.key === 'Escape') onClose() }}>
       <div className="sympick-title" onMouseDown={startDrag}>
-        <span>Symbols</span>
-        <button className="sympick-close" aria-label="Close" onMouseDown={e => e.stopPropagation()} onClick={onClose}>✕</button>
+        <span>{t('Symbols')}</span>
+        <button className="sympick-close" aria-label={t('Close')} onMouseDown={e => e.stopPropagation()} onClick={onClose}>✕</button>
       </div>
       <div className="sympick-scroll">
         {SYMBOL_GROUPS.map(([groupName, items]) => (
           <div key={groupName}>
-            <div className="sympick-group"><b>{groupName}</b></div>
+            <div className="sympick-group"><b>{t(groupName)}</b></div>
             <div className="sympick-grid">
               {items.map(([latex, glyph]) => (
                 // Keep the editor's caret: a click must not take the focus.

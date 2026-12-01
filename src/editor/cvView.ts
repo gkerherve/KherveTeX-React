@@ -19,6 +19,7 @@ import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view'
 import type { DocMeta } from '../core/model.ts'
 import type { Look } from './classLooks.ts'
 import { charCss, layoutKey } from './plugins.ts'
+import { t } from '../i18n/index.ts'
 
 export const cvKey = new PluginKey('kt-cv')
 
@@ -355,7 +356,7 @@ function entryWidget(html: string, at: number, view: () => EditorView | null): H
   // (paginate.ts), not after it where a click on it would land.
   el.dataset.ktPos = String(at)
   el.innerHTML = html
-  el.title = 'Click to edit this entry'
+  el.title = t('Click to edit this entry')
   el.addEventListener('mousedown', e => {
     const v = view()
     if (!v) return

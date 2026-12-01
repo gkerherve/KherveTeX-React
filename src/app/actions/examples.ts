@@ -8,6 +8,7 @@ import { registerActions } from '../actions'
 import { kickCompile } from '../compile'
 import { appStore } from '../store'
 import { offerSaveBefore, openUnsaved, setExampleOpener } from './file'
+import { N_, t } from '../../i18n/index.ts'
 
 // _open_example_here: user-default meta fields are layered on top
 // (openUnsaved) so the example follows the same conventions as File > New.
@@ -19,7 +20,7 @@ async function openExampleHere(factory: Factory, label: string): Promise<void> {
 
 // _open_example, from the ribbon or the menus.
 async function openExample(factory: Factory, label: string): Promise<void> {
-  if (!(await offerSaveBefore(`opening ${label}`))) return
+  if (!(await offerSaveBefore(t('opening {0}', t(label))))) return
   await openExampleHere(factory, label)
 }
 
@@ -37,7 +38,7 @@ function byArg(arg: unknown): [string, Factory] | null {
 }
 
 registerActions({
-  tour: () => openExample(welcome, 'the guided tour'),
+  tour: () => openExample(welcome, N_('the guided tour')),
   open_example: (arg) => {
     const e = byArg(arg)
     if (e) return openExample(e[1], e[0])

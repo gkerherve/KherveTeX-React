@@ -29,10 +29,11 @@ import { editorApi } from '../editorApi'
 import { appStore, editDoc } from '../store'
 import { editor, setEditorBibliography } from '../../editor/controller'
 import { BIB_STYLES } from '../../core/autoBibliography'
+import { N_, t } from '../../i18n/index.ts'
 
 let fsOverride: RefFileAccess | null = null
 let chooseFolder: () => Promise<string | null> = async () =>
-  (await platform().openFolderDialog?.('KherveRef library folder')) ?? null
+  (await platform().openFolderDialog?.(t('KherveRef library folder'))) ?? null
 
 // The last read of KherveRef's settings; core/kherveref reads value()
 // synchronously, so it is refreshed before each use (reloadKherverefSettings).
@@ -236,8 +237,8 @@ async function manageReferences(importNow?: 'zotero' | 'kherveref' | ImportKind)
   const linked = meta.ref_library && meta.ref_library !== kr.DOCUMENT_LIBRARY
     && await kr.isLibrary(meta.ref_library, fs)
   const note = linked
-    ? `This document cites from the KherveRef library “${await kr.libraryName(meta.ref_library, fs)}”. `
-      + 'Changing the list here gives it a list of its own, its cited references included.'
+    ? t('This document cites from the KherveRef library “{0}”. Changing the list here gives it a list of its own, its cited references included.',
+      await kr.libraryName(meta.ref_library, fs))
     : ''
   const r = await askReferences(start, kr.citedKeys(doc), {
     note,
@@ -248,7 +249,7 @@ async function manageReferences(importNow?: 'zotero' | 'kherveref' | ImportKind)
       if (kind === 'mendeley' || kind === 'endnote') {
         const name = kind === 'mendeley' ? 'Mendeley' : 'EndNote'
         const go = await messageBox({ title: `From ${name} (beta)`, icon: 'information',
-          text: (kind === 'mendeley' ? MENDELEY_HELP : ENDNOTE_HELP) + BETA_REFS(name),
+          text: t(kind === 'mendeley' ? MENDELEY_HELP : ENDNOTE_HELP) + BETA_REFS(name),
           buttons: [{ label: 'Choose file…', default: true }, { label: 'Send feedback' }, { label: 'Cancel' }] })
         if (go === 'Send feedback') { void runAction('send_feedback'); return null }
         if (go !== 'Choose file…') return null
@@ -259,8 +260,8 @@ async function manageReferences(importNow?: 'zotero' | 'kherveref' | ImportKind)
       const en = { name: 'EndNote (.xml, .ris, .enw)', extensions: ['xml', 'ris', 'enw', 'txt'] }
       const all = { name: 'Reference files (.bib, .ris, .enw, .xml)', extensions: ['bib', 'ris', 'enw', 'xml', 'txt'] }
       const paths = await platform().openFileDialog({
-        title: endnote ? 'Import an EndNote export' : kind === 'mendeley' ? 'Import a Mendeley export'
-          : onlyBib ? 'Import a BibTeX file (.bib)' : 'Import references',
+        title: t(endnote ? 'Import an EndNote export' : kind === 'mendeley' ? 'Import a Mendeley export'
+          : onlyBib ? 'Import a BibTeX file (.bib)' : 'Import references'),
         filters: onlyBib ? [bib, { name: 'All files', extensions: [] }]
           : endnote ? [en, bib, { name: 'All files', extensions: [] }]
           : [all, bib, en, { name: 'All files', extensions: [] }],
@@ -327,17 +328,12 @@ export async function addDocumentReferences(bibtex: string): Promise<string[]> {
 // Mendeley has no connection on the computer that other programs can use
 // (Mendeley Cite talks to its web service), so its references come in as
 // an export file.
-const ENDNOTE_HELP = 'In EndNote, select the references, then File ▸ Export… and choose XML, RIS or '
-  + 'EndNote tagged (.enw) as the output style.\n\nThen choose that file here.'
+const ENDNOTE_HELP = N_('In EndNote, select the references, then File ▸ Export… and choose XML, RIS or EndNote tagged (.enw) as the output style.\n\nThen choose that file here.')
 // Mendeley and EndNote imports are written from their file formats, not
 // yet tried on users' own exports.
-const BETA_REFS = (name: string) => `\n\nThis import is in BETA: it has not yet been tested with real ${name} `
-  + `libraries. If a reference comes in wrong or incomplete, please send feedback (with the exported file if you can) so it can be fixed.`
+const BETA_REFS = (name: string) => '\n\n' + t('This import is in BETA: it has not yet been tested with real {0} libraries. If a reference comes in wrong or incomplete, please send feedback (with the exported file if you can) so it can be fixed.', name)
 
-const MENDELEY_HELP = 'In Mendeley Reference Manager, select the references (or press Ctrl/Cmd+A '
-  + 'for all), then File ▸ Export… and choose BibTeX (.bib), RIS (.ris) or EndNote XML (.xml). '
-  + 'In the older Mendeley Desktop: File ▸ Export…, or Tools ▸ Options ▸ BibTeX, which keeps '
-  + 'a .bib file up to date.\n\nThen choose that file here.'
+const MENDELEY_HELP = N_('In Mendeley Reference Manager, select the references (or press Ctrl/Cmd+A for all), then File ▸ Export… and choose BibTeX (.bib), RIS (.ris) or EndNote XML (.xml). In the older Mendeley Desktop: File ▸ Export…, or Tools ▸ Options ▸ BibTeX, which keeps a .bib file up to date.\n\nThen choose that file here.')
 
 // References ▸ From Zotero (in the reference list): the references picked
 // in Zotero with Better BibTeX, else (after asking) the whole library via
@@ -352,8 +348,7 @@ async function fromZotero(): Promise<string | null> {
     }
     if (state === 'local-api') {
       const ok = await question('From Zotero',
-        'Zotero is running without the Better BibTeX add-on, so kTeX cannot show Zotero\'s picker.\n\n'
-        + 'Add every reference of your Zotero library to this document\'s list?')
+        'Zotero is running without the Better BibTeX add-on, so kTeX cannot show Zotero\'s picker.\n\nAdd every reference of your Zotero library to this document\'s list?')
       return ok ? (await zoteroLibrary(get)) || null : null
     }
   } catch (e) {
@@ -361,8 +356,8 @@ async function fromZotero(): Promise<string | null> {
     return null
   }
   await information('From Zotero', (state === 'not-running'
-    ? 'Zotero is not running. Start Zotero, then try again.\n\n'
-    : 'Zotero is running but does not share its references yet.\n\n') + ZOTERO_HELP)
+    ? t('Zotero is not running. Start Zotero, then try again.')
+    : t('Zotero is running but does not share its references yet.')) + '\n\n' + t(ZOTERO_HELP))
   return null
 }
 
@@ -396,9 +391,7 @@ async function references(): Promise<void> {
 async function importReferences(start: 'zotero' | 'kherveref' | ImportKind): Promise<void> {
   if (handWrittenList()) {
     await information('Import references',
-      'This document keeps a hand-written reference list (\\bibitem entries), which kTeX does not fill '
-      + 'from other programs. Add references to it with Reference library…, or start a new document '
-      + 'and import there.')
+      'This document keeps a hand-written reference list (\\bibitem entries), which kTeX does not fill from other programs. Add references to it with Reference library…, or start a new document and import there.')
     return
   }
   await manageReferences(start)

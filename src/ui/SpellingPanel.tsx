@@ -9,9 +9,11 @@ import { useApp } from '../app/store'
 import { grammarChecker } from '../spell/shared'
 import { shownMessage } from '../spell/grammar'
 import { ToolWindow } from './ToolWindow'
+import { N_, t, useLanguage } from '../i18n'
 import './SpellingPanel.css'
 
 export function SpellingPanel() {
+  useLanguage()
   const visible = useSpellingDock()
   const m = spellingPanel
   useSyncExternalStore(m.subscribe, m.version)
@@ -22,15 +24,15 @@ export function SpellingPanel() {
   // moment after each edit (MainWindow._on_doc_changed).
   useEffect(() => {
     if (!visible) return
-    const t = window.setTimeout(() => m.refresh(), 400)
-    return () => window.clearTimeout(t)
+    const timer = window.setTimeout(() => m.refresh(), 400)
+    return () => window.clearTimeout(timer)
   }, [doc, visible, m])
   // Grammar findings come in the background: the list takes them.
   useEffect(() => {
     if (!visible) return
-    let t = 0
-    const off = grammarChecker().onChange(() => { clearTimeout(t); t = window.setTimeout(() => m.refresh(), 300) })
-    return () => { off(); clearTimeout(t) }
+    let timer = 0
+    const off = grammarChecker().onChange(() => { clearTimeout(timer); timer = window.setTimeout(() => m.refresh(), 300) })
+    return () => { off(); clearTimeout(timer) }
   }, [visible, m])
 
   // Keep the selected row in view.
@@ -51,16 +53,16 @@ export function SpellingPanel() {
   }
 
   return (
-    <ToolWindow id='spelling' title='Spelling & Grammar' onClose={() => setSpellingDock(false)} width={330} height={520} step={1}>
+    <ToolWindow id='spelling' title={N_('Spelling & Grammar')} onClose={() => setSpellingDock(false)} width={330} height={520} step={1}>
       <div className='spelling-dock sp-body'>
         <div className='sp-top'>
           <span className='sp-summary'>{m.summaryText}</span>
-          <button type='button' className='sp-recheck' title='Check the whole document again'
-            onClick={() => m.refresh()}>Check again</button>
+          <button type='button' className='sp-recheck' title={t('Check the whole document again')}
+            onClick={() => m.refresh()}>{t('Check again')}</button>
         </div>
-        <div className='sp-head'><span>Mistake</span><span>In the text</span></div>
-        <div ref={list} className='sp-list' role='listbox' tabIndex={0} aria-label='Spelling mistakes'
-          title='Click a mistake to go to it in the document' onKeyDown={onKey}>
+        <div className='sp-head'><span>{t('Mistake')}</span><span>{t('In the text')}</span></div>
+        <div ref={list} className='sp-list' role='listbox' tabIndex={0} aria-label={t('Spelling mistakes')}
+          title={t('Click a mistake to go to it in the document')} onKeyDown={onKey}>
           {m.items.map((it, i) => (
             <div key={`${it.start}-${i}`} role='option' aria-selected={m.current === i}
               className={'sp-row' + (m.current === i ? ' current' : '') + (it.grammar ? ' grammar' : '')}
@@ -80,10 +82,10 @@ export function SpellingPanel() {
           ))}
         </div>
         {grammar && <div className='sp-message'><b>{grammar.title}:</b> {shownMessage(grammar.message)}</div>}
-        <div className='sp-label'>Suggestions:</div>
-        <div className='sp-suggestions' role='listbox' aria-label='Suggestions'
-          title='Double-click a suggestion to change the word to it'>
-          {has && !m.suggestions.length && <div className='sp-sugg none'>(no suggestions)</div>}
+        <div className='sp-label'>{t('Suggestions:')}</div>
+        <div className='sp-suggestions' role='listbox' aria-label={t('Suggestions')}
+          title={t('Double-click a suggestion to change the word to it')}>
+          {has && !m.suggestions.length && <div className='sp-sugg none'>{t('(no suggestions)')}</div>}
           {m.suggestions.map((s, i) => (
             <div key={s} role='option' aria-selected={m.chosenIndex === i}
               className={'sp-sugg' + (m.chosenIndex === i ? ' current' : '')}
@@ -91,18 +93,18 @@ export function SpellingPanel() {
           ))}
         </div>
         <div className='sp-buttons'>
-          <button type='button' disabled={!canChange} title='Change this mistake to the selected suggestion'
-            onClick={() => m.change()}>Change</button>
+          <button type='button' disabled={!canChange} title={t('Change this mistake to the selected suggestion')}
+            onClick={() => m.change()}>{t('Change')}</button>
           <button type='button' disabled={!canChange || !!grammar}
-            title='Change every place this word is spelled so to the selected suggestion'
-            onClick={() => m.changeAll()}>Change all</button>
-          <button type='button' disabled={!has} title='Leave this one as it is'
-            onClick={() => m.ignore()}>Ignore</button>
+            title={t('Change every place this word is spelled so to the selected suggestion')}
+            onClick={() => m.changeAll()}>{t('Change all')}</button>
+          <button type='button' disabled={!has} title={t('Leave this one as it is')}
+            onClick={() => m.ignore()}>{t('Ignore')}</button>
           <button type='button' disabled={!has}
-            title={grammar ? 'Never flag this again where the text reads the same' : 'Leave this word everywhere, until kTeX closes'}
-            onClick={() => m.ignoreAll()}>Ignore all</button>
-          <button type='button' className='sp-wide' disabled={!has || !!grammar} title='Never flag this word again'
-            onClick={() => m.addToDictionary()}>Add to dictionary</button>
+            title={grammar ? t('Never flag this again where the text reads the same') : t('Leave this word everywhere, until kTeX closes')}
+            onClick={() => m.ignoreAll()}>{t('Ignore all')}</button>
+          <button type='button' className='sp-wide' disabled={!has || !!grammar} title={t('Never flag this word again')}
+            onClick={() => m.addToDictionary()}>{t('Add to dictionary')}</button>
         </div>
       </div>
     </ToolWindow>

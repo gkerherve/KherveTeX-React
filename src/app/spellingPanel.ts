@@ -15,6 +15,7 @@
 import type { Misspelling } from '../editor/spellList.ts'
 import type { GrammarChecker } from '../spell/grammar.ts'
 import type { SpellHighlighter } from '../spell/spellcheck.ts'
+import { t } from '../i18n/index.ts'
 
 // What the panel needs of the editor (EditorApi's spelling part).
 export interface SpellingEditor {
@@ -32,10 +33,10 @@ function key(m: Misspelling): Key {
 }
 
 export function summary(n: number, grammar = 0): string {
-  if (n === 0 && grammar === 0) return 'No spelling mistakes found.'
+  if (n === 0 && grammar === 0) return t('No spelling mistakes found.')
   const parts: string[] = []
-  if (n) parts.push(`${n} spelling mistake${n !== 1 ? 's' : ''}`)
-  if (grammar) parts.push(`${grammar} grammar issue${grammar !== 1 ? 's' : ''}`)
+  if (n) parts.push(n !== 1 ? t('{0} spelling mistakes', n) : t('{0} spelling mistake', n))
+  if (grammar) parts.push(grammar !== 1 ? t('{0} grammar issues', grammar) : t('{0} grammar issue', grammar))
   return parts.join(', ')
 }
 
@@ -102,7 +103,7 @@ export class SpellingPanelModel {
     if (row < 0 && select !== null && this.items.length) row = Math.min(Math.max(select, 0), this.items.length - 1)
     this.setCurrent(row, false)
     const g = this.items.filter(m => m.grammar).length
-    this.summaryText = sh.isAvailable() ? summary(this.items.length - g, g) : 'The spelling dictionary is not available.'
+    this.summaryText = sh.isAvailable() ? summary(this.items.length - g, g) : t('The spelling dictionary is not available.')
     this.changed()
     if (go) this.goToCurrent()
   }

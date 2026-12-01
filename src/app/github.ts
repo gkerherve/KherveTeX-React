@@ -11,6 +11,7 @@
 import * as gh from '../core/github.ts'
 import type { Fetch, GitHubRepo, GitHubUser } from '../core/github.ts'
 import { basename, dirname, join } from '../core/paths.ts'
+import { t } from '../i18n/index.ts'
 
 type GitResult = [boolean, string]
 
@@ -62,11 +63,11 @@ export class GitHubSession {
   // Sign in with a token: who it is, kept for next time. Throws a
   // GitHubError the dialog shows.
   async signIn(token: string): Promise<GitHubUser> {
-    const t = token.trim()
-    if (!t) throw new gh.GitHubError(401, 'Paste the token GitHub gave you.')
-    const user = await gh.getUser(this.host.fetch, t)
-    await this.host.secretSet(gh.TOKEN_KEY, t)
-    this.token = t
+    const tok = token.trim()
+    if (!tok) throw new gh.GitHubError(401, t('Paste the token GitHub gave you.'))
+    const user = await gh.getUser(this.host.fetch, tok)
+    await this.host.secretSet(gh.TOKEN_KEY, tok)
+    this.token = tok
     this.user = user
     return user
   }
@@ -98,20 +99,20 @@ export class GitHubSession {
     const repo = await gh.createRepo(this.host.fetch, this.token, gh.repoName(name), priv,
       `${basename(docPath)}, written in kTeX`)
     const [ok, msg] = await this.connectAndUpload(docPath, repo.clone_url, wholeFolder)
-    return [ok, ok ? `Published to ${repo.html_url}` : msg, repo]
+    return [ok, ok ? t('Published to {0}', repo.html_url) : msg, repo]
   }
 
   // Connect the document's folder to an existing repository and upload.
   async connect(docPath: string, repo: GitHubRepo): Promise<[boolean, string]> {
     const [ok, msg] = await this.connectAndUpload(docPath, repo.clone_url)
-    return [ok, ok ? `Connected to ${repo.html_url}` : msg]
+    return [ok, ok ? t('Connected to {0}', repo.html_url) : msg]
   }
 
   private async connectAndUpload(docPath: string, url: string, wholeFolder = false): Promise<[boolean, string]> {
     const g = this.host.git
     const folder = dirname(docPath)
     await g.initRepo(folder)
-    if (!(await g.setRemote(folder, 'origin', url))) return [false, 'The connection could not be saved.']
+    if (!(await g.setRemote(folder, 'origin', url))) return [false, t('The connection could not be saved.')]
     const stem = basename(docPath).replace(/\.[^.]*$/, '')
     await g.commitAll(folder, `Publish ${basename(docPath)} to GitHub`, wholeFolder ? null : stem)
     return g.push(folder, 'origin')
@@ -127,7 +128,7 @@ export class GitHubSession {
   async download(repo: GitHubRepo, parent: string): Promise<[boolean, string, string, string[]]> {
     let dest = join(parent, repo.name)
     for (let n = 2; await this.host.exists(dest); n++) dest = join(parent, `${repo.name}-${n}`)
-    if (!this.host.git.clone) return [false, 'Downloading needs the kTeX desktop app.', dest, []]
+    if (!this.host.git.clone) return [false, t('Downloading needs the kTeX desktop app.'), dest, []]
     const [ok, msg] = await this.host.git.clone(gh.cloneUrl(repo.full_name), dest)
     if (!ok) return [false, msg, dest, []]
     return [true, msg, dest, await this.documentsIn(dest)]

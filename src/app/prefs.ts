@@ -6,6 +6,7 @@ import { setSetting, setting } from '../platform/settings'
 import { spellOptions } from '../spell/spellcheck.ts'
 import type { GrammarDialect } from '../spell/grammar.ts'
 import { grammarChecker, setPreferredDialect } from '../spell/shared.ts'
+import { setUiLang, systemUiLang, uiLang, uiLanguage, type UiLang } from '../i18n/index.ts'
 
 export const PREFS_EVENT = 'kt-prefs-changed'
 
@@ -16,6 +17,8 @@ export interface TrackLook {
 }
 
 export const PREF_DEFAULTS = {
+  // General ▸ Language of kTeX: '' follows the system's language.
+  'ui/language': '',
   // View
   'ribbon/group_titles': true,
   'ribbon/hidden_tabs': [] as string[],
@@ -77,7 +80,28 @@ export function applyPrefs(): void {
   grammarChecker().setEnabled(pref('grammar/check'))
   setPreferredDialect(pref('grammar/dialect'))
   document.body.classList.toggle('kt-larger-controls', pref('access/larger_controls'))
+  applyUiLanguage()
   startAutosave()
+}
+
+// The interface's language: the one chosen, else the system's (English
+// when kTeX does not have it). Remembered in localStorage too, so the next
+// start draws its first frame (and the splash) in it.
+const UI_LANG_CACHE = 'kt-ui-lang'
+export function chosenUiLang(): UiLang {
+  const id = pref('ui/language')
+  return uiLanguage(id)?.id ?? systemUiLang()
+}
+function applyUiLanguage(): void {
+  const id = chosenUiLang()
+  try { localStorage.setItem(UI_LANG_CACHE, id) } catch { /* private mode */ }
+  if (id !== uiLang()) void setUiLang(id)
+}
+// At start-up, before the settings are read.
+export function startUiLanguage(): Promise<void> {
+  let id: string | null = null
+  try { id = localStorage.getItem(UI_LANG_CACHE) } catch { /* private mode */ }
+  return setUiLang(id ?? systemUiLang())
 }
 
 // Save ▸ AutoSave every N minutes: a saved document with unsaved changes

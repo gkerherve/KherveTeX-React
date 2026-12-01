@@ -7,7 +7,7 @@ import type { TemplateGroup } from './equations.ts'
 import { LatexEdit, type LatexEditHandle } from './LatexEdit.tsx'
 import type { RenderedImage } from './mathlayout.ts'
 import { svgFit } from './icons.ts'
-import { placeholderHint } from './fieldLogic.ts'
+import { t } from '../i18n'
 import './math.css'
 
 export type Preview =
@@ -97,7 +97,8 @@ export function PaletteDialog({ spec, initialLatex = '', extra, onAccept, onCanc
 
   const onTextChanged = (text: string) => {
     const n = edit.current ? edit.current.placeholderSpans().length : 0
-    setHint(placeholderHint(n))
+    setHint(!n ? '' : n === 1 ? t('{0} empty slot — click one (or press Tab) to select it, then type to fill it in.', n)
+      : t('{0} empty slots — click one (or press Tab) to select it, then type to fill it in.', n))
     void text
     if (timer.current !== null) window.clearTimeout(timer.current)
     timer.current = window.setTimeout(() => { timer.current = null; updatePreview() }, spec.interval)
@@ -134,34 +135,34 @@ export function PaletteDialog({ spec, initialLatex = '', extra, onAccept, onCanc
   const [bw, bh] = spec.catBtnSize
 
   let body: ReactNode
-  if (rendering) body = <span style={{ color: '#888' }}>Rendering…</span>
-  else if (preview === null) body = <span style={{ color: '#999' }}>{spec.emptyHint}</span>
-  else if (preview.kind === 'error') body = <span style={{ color: '#c00' }}>{preview.text}</span>
+  if (rendering) body = <span style={{ color: '#888' }}>{t('Rendering…')}</span>
+  else if (preview === null) body = <span style={{ color: '#999' }}>{t(spec.emptyHint)}</span>
+  else if (preview.kind === 'error') body = <span style={{ color: '#c00' }}>{t(preview.text)}</span>
   else if (preview.kind === 'svg') body = <span className="pal-svg" dangerouslySetInnerHTML={{ __html: preview.svg }} />
   else body = <img src={preview.url} width={preview.w} height={preview.h} alt="" />
 
   return (
-    <div className="dlg pal" role="dialog" aria-label={spec.title}
+    <div className="dlg pal" role="dialog" aria-label={t(spec.title)}
       style={{ width: spec.size[0], height: spec.size[1] }}
       onKeyDown={ev => {
-        const t = ev.target as HTMLElement
-        if (ev.key === 'Enter' && !['TEXTAREA', 'BUTTON'].includes(t.tagName)) {
+        const el = ev.target as HTMLElement
+        if (ev.key === 'Enter' && !['TEXTAREA', 'BUTTON'].includes(el.tagName)) {
           ev.preventDefault()
           onAccept(edit.current!.text())
         }
       }}>
-      <div className="dlg-title">{spec.title}</div>
+      <div className="dlg-title">{t(spec.title)}</div>
       <div className="pal-root">
         <div className="pal-preview" style={{ minHeight: spec.previewMinHeight }}>{body}</div>
         <div className="pal-toolbar" style={{ gridTemplateColumns: `repeat(${spec.catCols}, ${bw}px)` }}>
           {spec.groups.map(([name], idx) => (
-            <button key={name} className={'pal-cat' + (cat === idx ? ' sel' : '')} title={name}
+            <button key={name} className={'pal-cat' + (cat === idx ? ' sel' : '')} title={t(name)}
               aria-pressed={cat === idx} style={{ width: bw, height: bh }} onClick={() => setCat(idx)}>
               {spec.categoryIcons[idx] || name.slice(0, 3)}
             </button>
           ))}
         </div>
-        <div className="pal-catlabel">{groupName}</div>
+        <div className="pal-catlabel">{t(groupName)}</div>
         <div className="pal-stack">
           <div className="pal-grid">
             {items.map(([latex, label]) => {
@@ -169,7 +170,7 @@ export function PaletteDialog({ spec, initialLatex = '', extra, onAccept, onCanc
               if (img) {
                 const icon = svgFit(img, 100, 50)
                 return (
-                  <button key={latex} className="pal-tpl" title={`${label}\n${latex}`}
+                  <button key={latex} className="pal-tpl" title={`${t(label)}\n${latex}`}
                     style={{ width: Math.min(img.width + 12, 112), height: Math.min(img.height + 8, 58) }}
                     onClick={() => insertTemplate(latex)}>
                     <span className="pal-svg" dangerouslySetInnerHTML={{ __html: icon.svg }} />
@@ -177,20 +178,20 @@ export function PaletteDialog({ spec, initialLatex = '', extra, onAccept, onCanc
                 )
               }
               return (
-                <button key={latex} className="pal-tpl" title={`${label}\n${latex}`} style={{ width: 80, height: 40 }}
-                  onClick={() => insertTemplate(latex)}>{label}</button>
+                <button key={latex} className="pal-tpl" title={`${t(label)}\n${latex}`} style={{ width: 80, height: 40 }}
+                  onClick={() => insertTemplate(latex)}>{t(label)}</button>
               )
             })}
           </div>
         </div>
-        <div className="pal-srclabel">{spec.sourceLabel}</div>
+        <div className="pal-srclabel">{t(spec.sourceLabel)}</div>
         <LatexEdit ref={edit} className="pal-latex" placeholder={spec.placeholder} hint={spec.editHint}
           onChange={onTextChanged} />
         <div className="pal-phhint">{hint}</div>
         {extra}
         <div className="dlg-buttons">
-          <button onClick={() => onAccept(edit.current!.text())}>Insert</button>
-          <button onClick={onCancel}>Cancel</button>
+          <button onClick={() => onAccept(edit.current!.text())}>{t('Insert')}</button>
+          <button onClick={onCancel}>{t('Cancel')}</button>
         </div>
       </div>
     </div>

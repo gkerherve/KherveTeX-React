@@ -8,6 +8,7 @@ import { parseWidget } from '../core/widgets.ts'
 import { isCallout } from '../core/model.ts'
 import { isAtomicRaw, parsePosterHead, posterBlockFoot, posterBlockHead } from './atomicRaw.ts'
 import { TOC_TITLES, tocBlock } from './toc.ts'
+import { t } from '../i18n/index.ts'
 
 // A drag started from a block's own handle (a page break's, a poster
 // block's): dispatched on the editor's DOM with the block's position.
@@ -100,7 +101,7 @@ export function blockMoverPlugin(): Plugin {
     view(view) {
       const grip = document.createElement('div')
       grip.className = 'kt-move-grip'
-      grip.title = 'Drag to move'
+      grip.title = t('Drag to move')
       grip.textContent = '⋮⋮'
       grip.hidden = true
       // A theorem, lemma, proof…: a × at its top right removes it with its
@@ -128,8 +129,8 @@ export function blockMoverPlugin(): Plugin {
         const n = view.state.doc.nodeAt(u.from)
         const toc = n?.type.name === 'raw_latex' ? tocBlock(n.textContent) : null
         if (toc || (n?.type.name === 'theorem' && !isCallout(n.attrs.kind))) {
-          const name = toc ? (toc.kind === 'tableofcontents' ? 'Table of Contents' : TOC_TITLES[toc.kind]) : `${n!.attrs.kind} and its text`
-          close.title = `Remove this ${name} (Undo brings it back)`
+          close.title = toc ? t('Remove this {0} (Undo brings it back)', toc.kind === 'tableofcontents' ? t('Table of Contents') : t(TOC_TITLES[toc.kind]))
+            : t('Remove this {0} and its text (Undo brings it back)', t(n!.attrs.kind))
           close.style.left = `${r.right + 6}px`
           close.style.top = `${r.top + 1}px`
           close.hidden = false

@@ -12,6 +12,7 @@ import { openDialog, type Close } from './dialogs/dialogHost'
 import { promptText } from './dialogs/EditorDialogs'
 import { api as chaptersApi, type ChapterView, type DocumentsWindow } from '../app/actions/chapters'
 import type { ChapterRow } from './dialogs/ChaptersDialog'
+import { N_, t, useLanguage } from '../i18n'
 import './ProjectSidebar.css'
 
 const ROW_MIME = 'application/x-khervetex-row'
@@ -36,8 +37,8 @@ function promptInt(title: string, label: string, value: number, min: number, max
               onChange={e => setV(e.target.value)} />
           </div>
           <div className='dlg-buttons'>
-            <button type='submit'>OK</button>
-            <button type='button' onClick={() => close(null)}>Cancel</button>
+            <button type='submit'>{t('OK')}</button>
+            <button type='button' onClick={() => close(null)}>{t('Cancel')}</button>
           </div>
         </form>
       )
@@ -69,33 +70,33 @@ function rowKeys(e: ReactKeyboardEvent<HTMLDivElement>, space: () => void, enter
 }
 
 const VIEWS: [ChapterView, string, string][] = [
-  ['all', 'All', 'Every chapter shown in the editor'],
-  ['one', 'One', 'One chapter at a time: the one you go to is shown, the others are folded away'],
-  ['outline', 'Outline', 'Each chapter with its sections, to go straight to one'],
+  ['all', N_('All'), N_('Every chapter shown in the editor')],
+  ['one', N_('One'), N_('One chapter at a time: the one you go to is shown, the others are folded away')],
+  ['outline', N_('Outline'), N_('Each chapter with its sections, to go straight to one')],
 ]
 
 function ChapterList() {
+  useLanguage()
   const [rows, setRows] = useState<ChapterRow[]>(() => chaptersApi.list())
   const [view, setView] = useState<ChapterView>(() => chaptersApi.view())
   const [drag, setDrag] = useState<number | null>(null)
   const [over, setOver] = useState<number | null>(null)
   useEffect(() => chaptersApi.subscribe(() => { setRows(chaptersApi.list()); setView(chaptersApi.view()) }), [])
   const views = (
-    <div className='ps-views' role='radiogroup' aria-label='Show the chapters'>
+    <div className='ps-views' role='radiogroup' aria-label={t('Show the chapters')}>
       {VIEWS.map(([v, label, tip]) => (
-        <button key={v} type='button' role='radio' aria-checked={view === v} className={view === v ? 'on' : ''} title={tip}
-          onClick={() => chaptersApi.setView(v)}>{label}</button>
+        <button key={v} type='button' role='radio' aria-checked={view === v} className={view === v ? 'on' : ''} title={t(tip)}
+          onClick={() => chaptersApi.setView(v)}>{t(label)}</button>
       ))}
     </div>
   )
   if (!rows.length) {
     if (!chaptersApi.chapterClass()) {
-      return <div className='ps-empty'>This document is an article: its headings are sections, not chapters.
-        For a thesis or a book in chapters, <button type='button' className='ps-link' onClick={() => chaptersApi.useReportClass()}>use the report class</button>
-        {' '}(or a thesis class in Design ▸ Document type).</div>
+      return <div className='ps-empty'>{t('This document is an article: its headings are sections, not chapters.')}
+        {' '}{t('For a thesis or a book in chapters,')} <button type='button' className='ps-link' onClick={() => chaptersApi.useReportClass()}>{t('use the report class')}</button>
+        {' '}{t('(or a thesis class in Design ▸ Document type).')}</div>
     }
-    return <div className='ps-empty'>No chapters yet. <b>+ Add</b> a document: it becomes a chapter of this file
-      (each Heading 1 is one).</div>
+    return <div className='ps-empty'>{t('No chapters yet. + Add a document: it becomes a chapter of this file (each Heading 1 is one).')}</div>
   }
   return (
     <>
@@ -110,10 +111,10 @@ function ChapterList() {
               onDrop={e => { e.preventDefault(); const from = Number(e.dataTransfer.getData('text/plain') || drag); if (from !== i) chaptersApi.move(from, i); setDrag(null); setOver(null) }}
               onDragEnd={() => { setDrag(null); setOver(null) }}
               onKeyDown={e => rowKeys(e, () => chaptersApi.toggleShown(i), () => chaptersApi.goTo(i))}
-              onClick={() => chaptersApi.goTo(i)} title={`${r.title} - ${r.summary}\nSpace: hide or show · Enter: go to it`}>
-              <input type='checkbox' checked={r.compiled} title='In the PDF and the page (unticked: hidden from both)' tabIndex={-1}
+              onClick={() => chaptersApi.goTo(i)} title={`${r.title} - ${r.summary}\n${t('Space: hide or show · Enter: go to it')}`}>
+              <input type='checkbox' checked={r.compiled} title={t('In the PDF and the page (unticked: hidden from both)')} tabIndex={-1}
                 onClick={e => e.stopPropagation()} onChange={e => chaptersApi.setCompiled(i, e.target.checked)} />
-              <button type='button' tabIndex={-1} className={`ps-eye${r.shown ? '' : ' off'}`} title={r.shown ? 'Shown, in the page and the PDF - click (or Space) to hide it from both' : 'Hidden, from the page and the PDF - click (or Space) to show it in both'}
+              <button type='button' tabIndex={-1} className={`ps-eye${r.shown ? '' : ' off'}`} title={r.shown ? t('Shown, in the page and the PDF - click (or Space) to hide it from both') : t('Hidden, from the page and the PDF - click (or Space) to show it in both')}
                 onClick={e => { e.stopPropagation(); chaptersApi.setShown(r.key, !r.shown) }}>{r.shown ? '👁' : '–'}</button>
               <span className='ps-text'>{i + 1}. {r.title}</span>
             </div>
@@ -133,10 +134,10 @@ function ChapterList() {
 
 async function pickExisting(sb: SidebarModel): Promise<void> {
   const paths = await platform().openFileDialog({
-    title: 'Add existing documents', multiple: true,
+    title: t('Add existing documents'), multiple: true,
     filters: [
-      { name: 'kTeX documents', extensions: ['ktex', 'ktexz', 'json', 'kdocz', 'tex'] },
-      { name: 'All files', extensions: [] },
+      { name: t('kTeX documents'), extensions: ['ktex', 'ktexz', 'json', 'kdocz', 'tex'] },
+      { name: t('All files'), extensions: [] },
     ],
   })
   if (paths?.length) await sb.signals.addExistingRequested?.(paths)
@@ -209,54 +210,55 @@ function PopupMenu({ entries, x, y, onClose }: { entries: MenuEntry[]; x: number
 
 // _on_context_menu
 function contextEntries(sb: SidebarModel, idx: number | null): MenuEntry[] {
-  const add: MenuItem = { text: 'Add document…', run: () => sb.signals.addChapterRequested?.() }
+  const add: MenuItem = { text: t('Add document…'), run: () => sb.signals.addChapterRequested?.() }
   if (idx === null || sb.project === null) return [add]
   const ch = sb.chapters[idx]
   const ctype = ch.chapter_type ?? 'chapter'
   return [
     add,
-    { text: 'Move up', disabled: !(idx > 0), run: () => sb.move(idx, -1) },
-    { text: 'Move down', disabled: !(idx < sb.chapters.length - 1), run: () => sb.move(idx, +1) },
+    { text: t('Move up'), disabled: !(idx > 0), run: () => sb.move(idx, -1) },
+    { text: t('Move down'), disabled: !(idx < sb.chapters.length - 1), run: () => sb.move(idx, +1) },
     '-',
     {
-      text: 'Rename label…',
-      run: async () => sb.rename(idx, await promptText('Rename chapter', 'Label:', ch.label)),
+      text: t('Rename label…'),
+      run: async () => sb.rename(idx, await promptText(t('Rename chapter'), t('Label:'), ch.label)),
     },
     {
-      text: 'Section type',
+      text: t('Section type'),
       items: SECTION_TYPE_LABELS.map(([key, label]) => ({
-        text: label, checked: ctype === key, run: () => sb.setSectionType(idx, key),
+        text: t(label), checked: ctype === key, run: () => sb.setSectionType(idx, key),
       })),
     },
     {
-      text: 'Set chapter number…',
+      text: t('Set chapter number…'),
       run: async () => {
         const cur = ch.chapter_number !== null ? ch.chapter_number : 0
-        const val = await promptInt('Set chapter number', 'Chapter number (0 = auto from position):', cur, 0, 999)
+        const val = await promptInt(t('Set chapter number'), t('Chapter number (0 = auto from position):'), cur, 0, 999)
         if (val !== null) sb.setChapterNumber(idx, val)
       },
     },
     {
-      text: 'Set start page…',
+      text: t('Set start page…'),
       run: async () => {
-        const val = await promptInt('Set start page', 'Page number (0 = continue from previous):',
+        const val = await promptInt(t('Set start page'), t('Page number (0 = continue from previous):'),
           ch.start_page || 0, 0, 9999)
         if (val !== null) sb.setStartPage(idx, val)
       },
     },
     {
-      text: 'Page numbering',
+      text: t('Page numbering'),
       items: [
-        { text: 'Arabic (1, 2, 3…)', checked: ch.numbering === 'arabic', run: () => sb.setNumbering(idx, 'arabic') },
-        { text: 'Roman (i, ii, iii…)', checked: ch.numbering === 'roman', run: () => sb.setNumbering(idx, 'roman') },
+        { text: t('Arabic (1, 2, 3…)'), checked: ch.numbering === 'arabic', run: () => sb.setNumbering(idx, 'arabic') },
+        { text: t('Roman (i, ii, iii…)'), checked: ch.numbering === 'roman', run: () => sb.setNumbering(idx, 'roman') },
       ],
     },
     '-',
-    { text: 'Remove from project…', run: () => sb.signals.removeRequested?.(idx) },
+    { text: t('Remove from project…'), run: () => sb.signals.removeRequested?.(idx) },
   ]
 }
 
 export function ProjectSidebar() {
+  useLanguage()
   const visible = useDocumentsDock()
   const sb = session.sidebar
   useSyncExternalStore(sb.subscribe, sb.version)
@@ -320,10 +322,10 @@ export function ProjectSidebar() {
     <div className={'documents-dock' + (floating ? ' floating' : '')}
       style={floating ? { right: at.right, bottom: at.bottom } : { width }}>
       <div className='dock-title' onPointerDown={moveWindow}>
-        <span>Documents</span>
-        <button type='button' className='dock-mode' title={floating ? 'Dock the panel on the left' : 'Make it a window at the bottom right'}
+        <span>{t('Documents')}</span>
+        <button type='button' className='dock-mode' title={floating ? t('Dock the panel on the left') : t('Make it a window at the bottom right')}
           onClick={() => chaptersApi.setWindow(floating ? 'dock' : 'float')}>{floating ? '⇤' : '⧉'}</button>
-        <button type='button' className='dock-close' title='Close' onClick={() => setDocumentsDock(false)}>
+        <button type='button' className='dock-close' title={t('Close')} onClick={() => setDocumentsDock(false)}>
           {'✕'}
         </button>
       </div>
@@ -331,10 +333,9 @@ export function ProjectSidebar() {
         {proj && <div className='ps-title'><b>{sb.titleText}</b></div>}
         {proj && <div className='ps-summary'>{sb.summaryText}</div>}
         {proj && (
-          <label className='ps-auto' title={'Automatically compute each chapter\'s start page from the\n'
-            + 'cumulative page counts of preceding chapters.\nPage counts update after every compilation.'}>
+          <label className='ps-auto' title={t('Automatically compute each chapter\'s start page from the\ncumulative page counts of preceding chapters.\nPage counts update after every compilation.')}>
             <input type='checkbox' checked={sb.autoPage} onChange={e => void sb.onAutoPageToggled(e.target.checked)} />
-            Auto page numbers
+            {t('Auto page numbers')}
           </label>
         )}
         {!proj && <ChapterList />}
@@ -373,15 +374,15 @@ export function ProjectSidebar() {
         </div>}
         {proj && (
           <div className='ps-buttons'>
-            <button type='button' title='Move selected chapter up' onClick={() => void sb.moveUp()}>{'▲ Up'}</button>
-            <button type='button' title='Move selected chapter down' onClick={() => void sb.moveDown()}>{'▼ Down'}</button>
-            <button type='button' title='Remove the selected document from the project (its file is kept on disk)'
-              onClick={() => void sb.removeCurrent()}>{'✕ Remove'}</button>
+            <button type='button' title={t('Move selected chapter up')} onClick={() => void sb.moveUp()}>{'▲ ' + t('Up')}</button>
+            <button type='button' title={t('Move selected chapter down')} onClick={() => void sb.moveDown()}>{'▼ ' + t('Down')}</button>
+            <button type='button' title={t('Remove the selected document from the project (its file is kept on disk)')}
+              onClick={() => void sb.removeCurrent()}>{'✕ ' + t('Remove')}</button>
           </div>
         )}
         <div className='ps-buttons'>
           <button type='button' className='ps-add'
-            title='Add a document: a new chapter of this file, or another file copied in as one (everything stays inside this .ktex)'
+            title={t('Add a document: a new chapter of this file, or another file copied in as one (everything stays inside this .ktex)')}
             onMouseDown={e => e.stopPropagation()}
             onClick={e => {
               const rc = e.currentTarget.getBoundingClientRect()
@@ -389,17 +390,17 @@ export function ProjectSidebar() {
                 x: rc.left, y: rc.bottom, entries: [
                   // A single document: a chapter of this same file (the
                   // .ktex holds them all); a project: a document of its own.
-                  { text: 'New document…', run: () => proj ? sb.signals.addChapterRequested?.()
-                    : void promptText('Add document', 'Name of the new document (a chapter of this file):', `Chapter ${chaptersApi.list().length + 1}`)
+                  { text: t('New document…'), run: () => proj ? sb.signals.addChapterRequested?.()
+                    : void promptText(t('Add document'), t('Name of the new document (a chapter of this file):'), `Chapter ${chaptersApi.list().length + 1}`)
                       .then(n => { if (n && n.trim()) chaptersApi.add(n.trim()) }) },
-                  { text: 'Existing file…', run: () => proj ? pickExisting(sb) : void chaptersApi.addFile() },
+                  { text: t('Existing file…'), run: () => proj ? pickExisting(sb) : void chaptersApi.addFile() },
                 ],
               })
             }}>
-            {'+ Add'} <span className='ps-caret'>{'▾'}</span>
+            {'+ ' + t('Add')} <span className='ps-caret'>{'▾'}</span>
           </button>
           {proj && (
-            <button type='button' onClick={() => void sb.signals.compileRequested?.()}>{'▶ Compile'}</button>
+            <button type='button' onClick={() => void sb.signals.compileRequested?.()}>{'▶ ' + t('Compile')}</button>
           )}
         </div>
       </div>

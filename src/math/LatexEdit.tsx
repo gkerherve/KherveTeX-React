@@ -8,6 +8,7 @@
 // (see chemistry.PLACEHOLDER).
 import { useImperativeHandle, useRef, useState, type CSSProperties, type Ref } from 'react'
 import { autoCloseBegin, placeholderJump, placeholderSpans } from './fieldLogic.ts'
+import { t } from '../i18n'
 
 export interface LatexEditHandle {
   text(): string
@@ -135,7 +136,7 @@ export function LatexEdit({ placeholder = '\\square', hint = '', className, styl
         ref={ta}
         className="latexedit-text"
         spellCheck={false}
-        placeholder={hint}
+        placeholder={t(hint)}
         onInput={e => changed((e.target as HTMLTextAreaElement).value)}
         onKeyDown={onKeyDown}
         onMouseUp={onMouseUp}

@@ -19,6 +19,7 @@ import { appStore } from '../store'
 import { userName } from './editor'
 import { getExtraBibliography, refreshKherverefBib } from './refs'
 import { defaultTarget, fileAccess, finishImport, offerSaveBefore, registerSaveAsExport } from './file'
+import { t } from '../../i18n/index.ts'
 
 let statusTimer: ReturnType<typeof setTimeout> | null = null
 function showMessage(msg: string, ms: number): void {
@@ -88,11 +89,11 @@ function dateOff(doc: KDocument): KDocument {
 }
 
 async function importDocxAction(): Promise<void> {
-  const picked = await platform().openFileDialog({ title: 'Import Word document',
+  const picked = await platform().openFileDialog({ title: t('Import Word document'),
     filters: [{ name: 'Word', extensions: ['docx'] }, { name: 'All files', extensions: [] }] })
   if (!picked?.length) return
   const path = picked[0]
-  if (!(await offerSaveBefore(`importing ${basename(path)}`))) return
+  if (!(await offerSaveBefore(t('importing {0}', basename(path))))) return
   appStore().set({ status: 'Importing…' })
   let doc: KDocument
   let imageDir: string
@@ -104,16 +105,16 @@ async function importDocxAction(): Promise<void> {
     return
   }
   await showImported(doc, path,
-    `Imported ${basename(path)} (${await countImages(imageDir)} image(s) extracted to ${imageDir})`)
+    t('Imported {0} ({1} image(s) extracted to {2})', basename(path), await countImages(imageDir), imageDir))
 }
 
 async function importOfficeAction(): Promise<void> {
-  const picked = await platform().openFileDialog({ title: 'Import RTF or OpenDocument',
+  const picked = await platform().openFileDialog({ title: t('Import RTF or OpenDocument'),
     filters: [{ name: 'RTF / OpenDocument (.rtf, .odt)', extensions: ['rtf', 'odt'] },
       { name: 'All files', extensions: [] }] })
   if (!picked?.length) return
   const path = picked[0]
-  if (!(await offerSaveBefore(`importing ${basename(path)}`))) return
+  if (!(await offerSaveBefore(t('importing {0}', basename(path))))) return
   appStore().set({ status: 'Importing…' })
   let doc: KDocument
   let imageDir: string
@@ -124,7 +125,7 @@ async function importOfficeAction(): Promise<void> {
     await critical('Import failed', exc instanceof Error ? exc.message : String(exc))
     return
   }
-  await showImported(doc, path, `Imported ${basename(path)} (${await countImages(imageDir)} image(s) extracted)`)
+  await showImported(doc, path, t('Imported {0} ({1} image(s) extracted)', basename(path), await countImages(imageDir)))
 }
 
 // The id of a Google Doc from its link (or a .gdoc file's text).
@@ -137,30 +138,28 @@ export function googleDocId(s: string): string | null {
 // your browser has. The browser downloads the document as Word (.docx),
 // then that file is imported. *source* is a link or a .gdoc file's text.
 export async function importGoogleDoc(source?: string): Promise<void> {
-  const link = source ?? await promptText('Import a Google Doc',
-    'Paste the link of the Google Doc (Share ▸ Copy link, or the address in your browser):', '')
+  const link = source ?? await promptText(t('Import a Google Doc'),
+    t('Paste the link of the Google Doc (Share ▸ Copy link, or the address in your browser):'), '')
   if (!link) return
   const id = googleDocId(link)
   if (!id) {
-    await critical('Import a Google Doc', 'That is not a Google Docs link. It looks like '
-      + 'https://docs.google.com/document/d/…/edit')
+    await critical('Import a Google Doc', 'That is not a Google Docs link. It looks like https://docs.google.com/document/d/…/edit')
     return
   }
   await platform().openUrl(`https://docs.google.com/document/d/${id}/export?format=docx`).catch(() => {})
   const go = await messageBox({ title: 'Import a Google Doc', icon: 'information',
-    text: 'Your browser is downloading the Google Doc as a Word file (.docx), with its pictures, '
-      + 'tables and headings (usually into Downloads).\n\nWhen it has finished, choose that file.',
+    text: 'Your browser is downloading the Google Doc as a Word file (.docx), with its pictures, tables and headings (usually into Downloads).\n\nWhen it has finished, choose that file.',
     buttons: [{ label: 'Choose the downloaded file…', default: true }, { label: 'Cancel' }] })
   if (go !== 'Choose the downloaded file…') return
   await importDocxAction()
 }
 
 async function importPdfAction(): Promise<void> {
-  const picked = await platform().openFileDialog({ title: 'Import PDF',
+  const picked = await platform().openFileDialog({ title: t('Import PDF'),
     filters: [{ name: 'PDF', extensions: ['pdf'] }, { name: 'All files', extensions: [] }] })
   if (!picked?.length) return
   const path = picked[0]
-  if (!(await offerSaveBefore(`importing ${basename(path)}`))) return
+  if (!(await offerSaveBefore(t('importing {0}', basename(path))))) return
   // The QProgressDialog's "Importing…" with the page count, in the status bar.
   appStore().set({ status: 'Importing…' })
   let doc: KDocument
@@ -173,11 +172,11 @@ async function importPdfAction(): Promise<void> {
     await critical('Import failed', exc instanceof Error ? exc.message : String(exc))
     return
   }
-  await showImported(doc, path, `Imported ${basename(path)} (${await countImages(imageDir)} image(s) extracted)`)
+  await showImported(doc, path, t('Imported {0} ({1} image(s) extracted)', basename(path), await countImages(imageDir)))
 }
 
 async function exportDocxAction(): Promise<void> {
-  const path = await platform().saveFileDialog({ title: 'Export Word', defaultName: defaultTarget('.docx'),
+  const path = await platform().saveFileDialog({ title: t('Export Word'), defaultName: defaultTarget('.docx'),
     filters: [{ name: 'Word', extensions: ['docx'] }] })
   if (path) await writeDocxTo(path)
 }

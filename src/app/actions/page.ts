@@ -12,6 +12,7 @@ import { registerActions, type Handler } from '../actions.ts'
 import { appStore, editDoc } from '../store.ts'
 import type { PageFurniture, PdfTypography } from '../pageAnchors.ts'
 import type { RawPictures } from '../../editor/rawLook.ts'
+import { t } from '../../i18n/index.ts'
 
 // What projects and the compile loop tell the visual editor beyond
 // EditorApi (DocumentEditor.set_first_page_number, set_heading_offset,
@@ -180,7 +181,7 @@ async function manageStyles(): Promise<void> {
     importFile: async () => {
       if (!user) return
       const picked = await p.openFileDialog({
-        title: 'Import LaTeX style file',
+        title: t('Import LaTeX style file'),
         filters: [{ name: 'LaTeX styles', extensions: ['cls', 'sty', 'bst'] }],
         multiple: true,
       })

@@ -22,6 +22,8 @@ import { docStem } from '../compile'
 import { appStore } from '../store'
 import { onAfterSave, openPath, save, setBranchSuffix } from './file'
 
+import { N_, t } from '../../i18n/index.ts'
+
 // datetime.now().isoformat(timespec='seconds')
 export function nowIso(d = new Date()): string {
   const p = (n: number) => String(n).padStart(2, '0')
@@ -46,8 +48,7 @@ function clearMessage(): void {
   appStore().set({ status: '' })
 }
 
-const NO_GIT_CLOUD = 'Git is not available in the browser version, so cloud '
-  + 'features are unavailable.\n\nUse the kTeX desktop app.'
+const NO_GIT_CLOUD = N_('Git is not available in the browser version, so cloud features are unavailable.\n\nUse the kTeX desktop app.')
 
 // ---- the snapshot every save takes ----
 
@@ -90,8 +91,7 @@ export async function gitSnapshot(folder: string, name: string, fileStem: string
       if (uploader) void uploader(folder, fileStem)
       else startGitWorker('push', folder, 'origin')
     } else {
-      showMessage('✔ Saved and snapshot created '
-        + '(use Git → Connect to GitHub to enable cloud backup)', 6000)
+      showMessage('✔ Saved and snapshot created (use Git → Connect to GitHub to enable cloud backup)', 6000)
     }
   } else {
     showMessage('✔ Saved (nothing new to snapshot)', 4000)
@@ -103,12 +103,11 @@ async function commitAndMaybePush(): Promise<void> {
   const path = appStore().get().path
   if (path === null) {
     await information('Save snapshot',
-      'You need to save your document first before a snapshot can be created.\n\n'
-      + 'Use File → Save (Ctrl+S) to save it, then try again.')
+      'You need to save your document first before a snapshot can be created.\n\nUse File → Save (Ctrl+S) to save it, then try again.')
     return
   }
   const defaultMsg = `Save ${basename(path)} at ${nowIso()}`
-  const msg = await promptText('Commit message', 'Describe what you changed:', defaultMsg)
+  const msg = await promptText(t('Commit message'), t('Describe what you changed:'), defaultMsg)
   if (msg === null) return
   pendingCommitMsg = msg.trim() || defaultMsg
   await save()
@@ -151,12 +150,8 @@ async function onGitDone(op: GitOp, ok: boolean, msg: string): Promise<void> {
       }
     } else {
       clearMessage()
-      await warning('Download failed',
-        `${msg}\n\n`
-        + 'What you can try:\n'
-        + '  • Check your internet connection\n'
-        + '  • Make sure the cloud URL is correct (Git → Connect to GitHub)\n'
-        + '  • If the problem says "diverged", ask a colleague for help or use the git command line')
+      await warning('Download failed', `${msg}\n\n`
+        + t('What you can try:\n  • Check your internet connection\n  • Make sure the cloud URL is correct (Git → Connect to GitHub)\n  • If the problem says "diverged", ask a colleague for help or use the git command line'))
     }
   } else if (ok) {
     showMessage('✔ Saved, snapshot created, and uploaded to cloud', 5000)
@@ -172,32 +167,22 @@ async function onGitDone(op: GitOp, ok: boolean, msg: string): Promise<void> {
 export function pushFailureHtml(errorMsg: string, systemGit: boolean): string {
   const hints: string[] = []
   if (errorMsg.includes('Authentication') || errorMsg.includes('authentication')) {
-    hints.push(
-      'GitHub no longer accepts your account password over HTTPS — you need a '
-      + '<b>Personal Access Token</b>.<br>'
-      + "&nbsp;&nbsp;1. Go to <a href='https://github.com/settings/tokens'>"
-      + 'github.com/settings/tokens</a> → Generate new token (classic)<br>'
-      + '&nbsp;&nbsp;2. Tick the <code>repo</code> scope, generate, copy the token<br>'
-      + '&nbsp;&nbsp;3. Next time the editor asks for a password, paste the token instead of your password.')
+    hints.push(t(
+      'GitHub no longer accepts your account password over HTTPS — you need a <b>Personal Access Token</b>.<br>&nbsp;&nbsp;1. Go to <a href=\'https://github.com/settings/tokens\'>github.com/settings/tokens</a> → Generate new token (classic)<br>&nbsp;&nbsp;2. Tick the <code>repo</code> scope, generate, copy the token<br>&nbsp;&nbsp;3. Next time the editor asks for a password, paste the token instead of your password.'))
   } else if (errorMsg.toLowerCase().includes('not found') || errorMsg.includes('404')) {
-    hints.push(
-      'GitHub says the repository does not exist. Check that the URL in '
-      + '<b>Git → Connect to GitHub</b> matches the one shown on the '
-      + "repo's GitHub page (Code → HTTPS).")
+    hints.push(t(
+      'GitHub says the repository does not exist. Check that the URL in <b>Git → Connect to GitHub</b> matches the one shown on the repo\'s GitHub page (Code → HTTPS).'))
   } else if (errorMsg.toLowerCase().includes('rejected') || errorMsg.includes('non-fast-forward')) {
-    hints.push(
-      'Someone else (or another machine) pushed to this branch since you last pulled. Use '
-      + '<b>Git → Download latest from cloud</b> first, then save again.')
+    hints.push(t(
+      'Someone else (or another machine) pushed to this branch since you last pulled. Use <b>Git → Download latest from cloud</b> first, then save again.'))
   }
   if (!systemGit) {
-    hints.push(
-      '<i>Tip: install Git for Windows so the editor can use your Windows Credential '
-      + 'Manager for HTTPS pushes — '
-      + "<a href='https://git-scm.com/download/win'>git-scm.com/download/win</a></i>")
+    hints.push(t(
+      '<i>Tip: install Git for Windows so the editor can use your Windows Credential Manager for HTTPS pushes — <a href=\'https://git-scm.com/download/win\'>git-scm.com/download/win</a></i>'))
   }
   // QLabel rich text: the error is inserted as it is in Python; escaped
   // here so a "<" in a git message cannot inject markup into the page.
-  let body = `<b>Could not upload to cloud.</b><br><br><code>${escapeHtml(errorMsg)}</code>`
+  let body = `<b>${t('Could not upload to cloud.')}</b><br><br><code>${escapeHtml(errorMsg)}</code>`
   if (hints.length) body += '<br><br>' + hints.join('<br><br>')
   return body
 }
@@ -243,10 +228,7 @@ async function pullFromRemote(): Promise<void> {
   const remotes = await g.getRemotes(folder)
   if (!remotes.length) {
     const ask = await question('Download latest',
-      'This document is not connected to a cloud service yet.\n\n'
-      + 'To download changes from a collaborator you first need to connect to '
-      + 'GitHub, GitLab or another git server.\n\n'
-      + 'Would you like to set that up now?')
+      'This document is not connected to a cloud service yet.\n\nTo download changes from a collaborator you first need to connect to GitHub, GitLab or another git server.\n\nWould you like to set that up now?')
     if (ask) await configureRemotes()
     return
   }
@@ -254,7 +236,7 @@ async function pullFromRemote(): Promise<void> {
   if (remotes.length === 1) {
     remoteName = remotes[0][0]
   } else {
-    const chosen = await promptItem('Download from…', 'Which cloud service?', remotes.map(([n]) => n), 0)
+    const chosen = await promptItem(t('Download from…'), t('Which cloud service?'), remotes.map(([n]) => n), 0)
     if (chosen === null) return
     remoteName = chosen
   }
@@ -276,8 +258,7 @@ async function configureRemotes(): Promise<void> {
   const path = appStore().get().path
   if (path === null) {
     await information('Connect to cloud',
-      'You need to save your document first so kTeX knows where to create the connection.\n\n'
-      + 'Use File → Save (Ctrl+S), then try again.')
+      'You need to save your document first so kTeX knows where to create the connection.\n\nUse File → Save (Ctrl+S), then try again.')
     return
   }
   if (!git().isAvailable()) {
@@ -305,22 +286,19 @@ async function showHistory(): Promise<void> {
   const path = appStore().get().path
   if (path === null) {
     await information('Version history',
-      'You need to save your document at least once before there is any history to show.\n\n'
-      + 'Use File → Save (Ctrl+S), then try again.')
+      'You need to save your document at least once before there is any history to show.\n\nUse File → Save (Ctrl+S), then try again.')
     return
   }
   const g = git()
   if (!g.isAvailable()) {
     await warning('Version history',
-      'Git is not available in the browser version, so version history is unavailable.\n\n'
-      + 'Use the kTeX desktop app.')
+      'Git is not available in the browser version, so version history is unavailable.\n\nUse the kTeX desktop app.')
     return
   }
   const folder = dirname(path)
   if (!(await g.historyDetailed(folder, 1)).length) {
     await information('Version history',
-      'No snapshots yet. Every time you save, kTeX automatically creates a snapshot.\n\n'
-      + 'Save your document and come back here to see its history.')
+      'No snapshots yet. Every time you save, kTeX automatically creates a snapshot.\n\nSave your document and come back here to see its history.')
     return
   }
   await openHistoryDialog(folder, docStem(path), reloadCurrent)

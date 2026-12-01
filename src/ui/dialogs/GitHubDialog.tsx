@@ -7,6 +7,7 @@ import * as gh from '../../core/github'
 import type { GitHubRepo } from '../../core/github'
 import type { GitHubSession } from '../../app/github'
 import { openDialog, type Close } from './dialogHost'
+import { t } from '../../i18n'
 import './gitDialogs.css'
 
 export interface GitHubEnv {
@@ -62,7 +63,7 @@ function GitHubDialog({ env, close }: { env: GitHubEnv; close: Close<void> }) {
   }
 
   useEffect(() => {
-    void work('Checking your GitHub sign-in…', async () => {
+    void work(t('Checking your GitHub sign-in…'), async () => {
       if (!s.user) await s.restore()
       if (s.user) await s.loadRepos()
       await refreshDoc()
@@ -71,23 +72,23 @@ function GitHubDialog({ env, close }: { env: GitHubEnv; close: Close<void> }) {
   }, [])
   useEffect(() => { setName(gh.repoName(stem)) }, [stem])
 
-  const signIn = () => work('Signing in…', async () => {
+  const signIn = () => work(t('Signing in…'), async () => {
     const u = await s.signIn(token)
     setToken('')
     await s.loadRepos()
-    setMessage({ ok: true, text: `Signed in as ${u.login}.` })
+    setMessage({ ok: true, text: t('Signed in as {0}.', u.login) })
   })
-  const signOut = () => work('', async () => { await s.signOut(); setMessage({ ok: true, text: 'Signed out.' }) })
+  const signOut = () => work('', async () => { await s.signOut(); setMessage({ ok: true, text: t('Signed out.') }) })
 
-  const saveFirst = () => work('Saving…', async () => { await env.save(); await refreshDoc() })
+  const saveFirst = () => work(t('Saving…'), async () => { await env.save(); await refreshDoc() })
 
-  const publish = () => work('Publishing to GitHub…', async () => {
+  const publish = () => work(t('Publishing to GitHub…'), async () => {
     const [ok, msg] = await s.publish(docPath!, name, priv)
     setMessage({ ok, text: msg })
     await s.loadRepos()
     await refreshDoc()
   })
-  const connect = (repo: GitHubRepo) => work('Connecting…', async () => {
+  const connect = (repo: GitHubRepo) => work(t('Connecting…'), async () => {
     const [ok, msg] = await s.connect(docPath!, repo)
     setMessage({ ok, text: msg })
     await refreshDoc()
@@ -95,15 +96,15 @@ function GitHubDialog({ env, close }: { env: GitHubEnv; close: Close<void> }) {
   const disconnect = () => work('', async () => {
     await s.disconnect(docPath!)
     await refreshDoc()
-    setMessage({ ok: true, text: 'The document is no longer connected to GitHub. Nothing was deleted there.' })
+    setMessage({ ok: true, text: t('The document is no longer connected to GitHub. Nothing was deleted there.') })
   })
-  const openFromGitHub = (repo: GitHubRepo) => work(`Downloading ${repo.full_name}…`, async () => {
+  const openFromGitHub = (repo: GitHubRepo) => work(t('Downloading {0}…', repo.full_name), async () => {
     const parent = await env.chooseFolder()
     if (!parent) return
     const [ok, msg, dest, docs] = await s.download(repo, parent)
     if (!ok) { setMessage({ ok: false, text: msg }); return }
     if (!docs.length) {
-      setMessage({ ok: true, text: `Downloaded to ${dest}. It holds no kTeX or LaTeX document.` })
+      setMessage({ ok: true, text: t('Downloaded to {0}. It holds no kTeX or LaTeX document.', dest) })
       return
     }
     close()
@@ -119,26 +120,25 @@ function GitHubDialog({ env, close }: { env: GitHubEnv; close: Close<void> }) {
       <div className='dlg-title'>GitHub</div>
       <div className='dlg-body'>
         <section className='gh-section'>
-          <h3>Your GitHub account</h3>
+          <h3>{t('Your GitHub account')}</h3>
           {s.user ? (
             <div className='gh-row'>
-              <span>Signed in as <b>{s.user.login}</b>{s.user.name ? ` (${s.user.name})` : ''}.</span>
-              <button type='button' onClick={() => void signOut()}>Sign out</button>
+              <span>{t('Signed in as {0}.', s.user.login + (s.user.name ? ` (${s.user.name})` : ''))}</span>
+              <button type='button' onClick={() => void signOut()}>{t('Sign out')}</button>
             </div>
           ) : (
             <>
-              <p>Sign in once: kTeX keeps the sign-in on this computer and uses it for every upload and
-                download, so GitHub never asks for a password.</p>
+              <p>{t('Sign in once: kTeX keeps the sign-in on this computer and uses it for every upload and download, so GitHub never asks for a password.')}</p>
               <div className='gh-row'>
                 <span>1.</span>
-                <button type='button' onClick={() => env.openUrl(gh.NEW_TOKEN_URL)}>Make a sign-in token on GitHub…</button>
-                <span className='gh-muted'>GitHub opens with the right box (“repo”) ticked: press Generate token and copy it.</span>
+                <button type='button' onClick={() => env.openUrl(gh.NEW_TOKEN_URL)}>{t('Make a sign-in token on GitHub…')}</button>
+                <span className='gh-muted'>{t('GitHub opens with the right box (“repo”) ticked: press Generate token and copy it.')}</span>
               </div>
               <form className='gh-row' onSubmit={e => { e.preventDefault(); void signIn() }}>
                 <span>2.</span>
-                <input type='password' autoFocus value={token} placeholder='Paste the token here (ghp_…)'
-                  aria-label='GitHub token' onChange={e => setToken(e.target.value)} />
-                <button type='submit' disabled={!token.trim() || !!busy}>Sign in</button>
+                <input type='password' autoFocus value={token} placeholder={t('Paste the token here (ghp_…)')}
+                  aria-label={t('GitHub token')} onChange={e => setToken(e.target.value)} />
+                <button type='submit' disabled={!token.trim() || !!busy}>{t('Sign in')}</button>
               </form>
             </>
           )}
@@ -146,62 +146,61 @@ function GitHubDialog({ env, close }: { env: GitHubEnv; close: Close<void> }) {
 
         {s.user && (
           <section className='gh-section'>
-            <h3>This document</h3>
+            <h3>{t('This document')}</h3>
             {!docPath ? (
               <div className='gh-row'>
-                <span>Save the document first; then it can go to GitHub.</span>
-                <button type='button' onClick={() => void saveFirst()}>Save…</button>
+                <span>{t('Save the document first; then it can go to GitHub.')}</span>
+                <button type='button' onClick={() => void saveFirst()}>{t('Save…')}</button>
               </div>
             ) : connected ? (
               <>
                 <div className='gh-row'>
-                  <span>On GitHub: <a href={gh.webUrl(connected)} onClick={e => { e.preventDefault(); env.openUrl(gh.webUrl(connected)) }}>{connected}</a>.
-                    Every save uploads to it.</span>
+                  <span>{t('On GitHub:')} <a href={gh.webUrl(connected)} onClick={e => { e.preventDefault(); env.openUrl(gh.webUrl(connected)) }}>{connected}</a>. {t('Every save uploads to it.')}</span>
                 </div>
                 <div className='gh-row'>
-                  <button type='button' onClick={() => env.openUrl(gh.webUrl(connected))}>Open on GitHub</button>
-                  <button type='button' onClick={() => void work('Uploading…', env.upload)}>Upload now</button>
-                  <button type='button' onClick={() => void work('Downloading…', async () => { await env.download(); await refreshDoc() })}>
-                    Download latest</button>
-                  <button type='button' onClick={() => void disconnect()}>Disconnect</button>
+                  <button type='button' onClick={() => env.openUrl(gh.webUrl(connected))}>{t('Open on GitHub')}</button>
+                  <button type='button' onClick={() => void work(t('Uploading…'), env.upload)}>{t('Upload now')}</button>
+                  <button type='button' onClick={() => void work(t('Downloading…'), async () => { await env.download(); await refreshDoc() })}>
+                    {t('Download latest')}</button>
+                  <button type='button' onClick={() => void disconnect()}>{t('Disconnect')}</button>
                 </div>
               </>
             ) : (
               <form className='gh-row' onSubmit={e => { e.preventDefault(); void publish() }}>
-                <span>Publish to a new repository</span>
-                <input value={name} aria-label='Repository name' onChange={e => setName(e.target.value)} />
-                <label><input type='checkbox' checked={priv} onChange={e => setPriv(e.target.checked)} /> Private</label>
-                <button type='submit' disabled={!name.trim() || !!busy}>Publish</button>
+                <span>{t('Publish to a new repository')}</span>
+                <input value={name} aria-label={t('Repository name')} onChange={e => setName(e.target.value)} />
+                <label><input type='checkbox' checked={priv} onChange={e => setPriv(e.target.checked)} /> {t('Private')}</label>
+                <button type='submit' disabled={!name.trim() || !!busy}>{t('Publish')}</button>
               </form>
             )}
-            {folder && !connected && <div className='gh-muted'>Or connect it to one of your repositories below.</div>}
+            {folder && !connected && <div className='gh-muted'>{t('Or connect it to one of your repositories below.')}</div>}
           </section>
         )}
 
         {s.user && (
           <section className='gh-section gh-repos'>
-            <h3>Your repositories</h3>
-            <input type='search' value={query} placeholder='Search your repositories' aria-label='Search repositories'
+            <h3>{t('Your repositories')}</h3>
+            <input type='search' value={query} placeholder={t('Search your repositories')} aria-label={t('Search repositories')}
               onChange={e => setQuery(e.target.value)} />
-            <div className='gh-list' role='listbox' aria-label='Repositories'>
+            <div className='gh-list' role='listbox' aria-label={t('Repositories')}>
               {repos.map(r => (
                 <div key={r.full_name} role='option' aria-selected={picked === r.full_name}
                   className={'gh-repo' + (picked === r.full_name ? ' selected' : '')}
                   onClick={() => setPicked(r.full_name)}
                   onDoubleClick={() => env.openUrl(r.html_url)}>
-                  <b>{r.full_name}</b>{r.private && <span className='gh-tag'>private</span>}
+                  <b>{r.full_name}</b>{r.private && <span className='gh-tag'>{t('private')}</span>}
                   {r.description && <span className='gh-desc'>{r.description}</span>}
                 </div>
               ))}
-              {!repos.length && <div className='gh-muted'>{s.repos.length ? 'No repository matches.' : 'No repositories yet.'}</div>}
+              {!repos.length && <div className='gh-muted'>{s.repos.length ? t('No repository matches.') : t('No repositories yet.')}</div>}
             </div>
             <div className='gh-row'>
               <button type='button' disabled={!pickedRepo || !docPath || !!connected || !!busy}
-                title='Upload this document to the selected repository on every save'
-                onClick={() => pickedRepo && void connect(pickedRepo)}>Connect this document to it</button>
+                title={t('Upload this document to the selected repository on every save')}
+                onClick={() => pickedRepo && void connect(pickedRepo)}>{t('Connect this document to it')}</button>
               <button type='button' disabled={!pickedRepo || !!busy}
-                title='Download the repository into a folder and open the document in it'
-                onClick={() => pickedRepo && void openFromGitHub(pickedRepo)}>Open from GitHub…</button>
+                title={t('Download the repository into a folder and open the document in it')}
+                onClick={() => pickedRepo && void openFromGitHub(pickedRepo)}>{t('Open from GitHub…')}</button>
             </div>
           </section>
         )}
@@ -213,7 +212,7 @@ function GitHubDialog({ env, close }: { env: GitHubEnv; close: Close<void> }) {
         )}
       </div>
       <div className='dlg-buttons'>
-        <button type='button' onClick={() => close()}>Close</button>
+        <button type='button' onClick={() => close()}>{t('Close')}</button>
       </div>
     </div>
   )

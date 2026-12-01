@@ -9,6 +9,7 @@ export const reviewHooks = { decided: (_accept: boolean, _s: CommentSpan) => {} 
 import { TextSelection } from 'prosemirror-state'
 import type { EditorView } from 'prosemirror-view'
 import { schema } from './schema.ts'
+import { t } from '../i18n/index.ts'
 
 export interface CommentSpan {
   gid: number
@@ -137,7 +138,7 @@ export class ReviewMargin {
       if (shown) {
         const none = document.createElement('div')
         none.className = 'kt-review-none'
-        none.textContent = 'No comments left. Review ▸ Decisions lists the ones accepted or rejected.'
+        none.textContent = t('No comments left. Review ▸ Decisions lists the ones accepted or rejected.')
         this.el.appendChild(none)
       }
       return
@@ -155,7 +156,7 @@ export class ReviewMargin {
       const head = document.createElement('div')
       head.className = 'kt-review-head'
       const who = document.createElement('b')
-      who.textContent = s.author || 'Comment'
+      who.textContent = s.author || t('Comment')
       const when = document.createElement('span')
       when.textContent = s.timestamp ? shortDate(s.timestamp) : ''
       head.append(who, when)
@@ -164,16 +165,16 @@ export class ReviewMargin {
       quote.textContent = s.text.length > 80 ? s.text.slice(0, 80) + '…' : s.text
       const note = document.createElement('div')
       note.className = 'kt-review-note'
-      note.textContent = s.note || '(no note)'
+      note.textContent = s.note || t('(no note)')
       const btns = document.createElement('div')
       btns.className = 'kt-review-btns'
       const ok = document.createElement('button')
-      ok.textContent = '✓ Accept'
-      ok.title = 'Accept the comment: it is cleared, the text stays as it is, and Review ▸ Decisions lists it as accepted'
+      ok.textContent = t('✓ Accept')
+      ok.title = t('Accept the comment: it is cleared, the text stays as it is, and Review ▸ Decisions lists it as accepted')
       ok.onclick = e => { e.stopPropagation(); this.settle(s, true) }
       const no = document.createElement('button')
-      no.textContent = '✕ Reject'
-      no.title = 'Reject the comment: it is cleared, the text stays as it is, and Review ▸ Decisions lists it as rejected'
+      no.textContent = t('✕ Reject')
+      no.title = t('Reject the comment: it is cleared, the text stays as it is, and Review ▸ Decisions lists it as rejected')
       no.onclick = e => { e.stopPropagation(); this.settle(s, false) }
       btns.append(ok, no)
       card.append(head, quote, note, btns)

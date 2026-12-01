@@ -31,6 +31,7 @@ import { hasAction, registerActions, type Handler } from '../actions.ts'
 import { appStore } from '../store.ts'
 import { setSetting, setting } from '../../platform/settings'
 import { pickColor, SHADES } from './table.ts'
+import { N_, t } from '../../i18n/index.ts'
 const PARA_SHADES = SHADES.map(([c]) => c)
 
 const ed = () => editor()
@@ -108,7 +109,7 @@ async function paste(): Promise<void> {
     const text = await navigator.clipboard.readText()
     if (text) e.view.pasteText(text)
   } catch {
-    if (!document.execCommand('paste')) status('Use Ctrl+V to paste here.')
+    if (!document.execCommand('paste')) status(t('Use Ctrl+V to paste here.'))
   }
 }
 
@@ -120,10 +121,10 @@ async function pasteSpecial(): Promise<void> {
   try { text = await navigator.clipboard.readText() } catch { /* no permission */ }
   const { clipboardPicture, insertPictures } = await import('../pictures.ts')
   const pic = text.trim() ? null : await clipboardPicture()
-  const opts = text ? ['Keep Source Formatting', 'Keep Text Only', 'LaTeX (as document content)'] : []
-  if (pic) opts.push('Picture')
-  if (!opts.length) { status('The clipboard holds nothing to paste.'); return }
-  const how = await promptItem('Paste Special', 'Paste as:', opts)
+  const opts: string[] = text ? [N_('Keep Source Formatting'), N_('Keep Text Only'), N_('LaTeX (as document content)')] : []
+  if (pic) opts.push(N_('Picture'))
+  if (!opts.length) { status(t('The clipboard holds nothing to paste.')); return }
+  const how = await promptItem(t('Paste Special'), t('Paste as:'), opts)
   if (how === null) return
   if (how === 'Picture' && pic) {
     await insertPictures([pic])
@@ -143,11 +144,11 @@ async function pasteSpecial(): Promise<void> {
 async function insertLink(): Promise<void> {
   const e = ed()
   if (!e) return
-  const url = await promptText('Insert link', 'URL:')
+  const url = await promptText(t('Insert link'), t('URL:'))
   if (!url) return
   const s = e.view.state
   const selected = s.doc.textBetween(s.selection.from, s.selection.to)
-  const text = await promptText('Link text', 'Display text:', selected || url)
+  const text = await promptText(t('Link text'), t('Display text:'), selected || url)
   if (text === null) return
   const meta = appStore().get().doc.meta
   if (!meta.packages.includes('hyperref')) {
@@ -157,7 +158,7 @@ async function insertLink(): Promise<void> {
 }
 
 async function insertFootnote(): Promise<void> {
-  const note = await promptText('Insert footnote', 'Note text:', '', { multiline: true })
+  const note = await promptText(t('Insert footnote'), t('Note text:'), '', { multiline: true })
   if (note && note.trim()) run(C.insertInlines([M.footnote([M.text(note)])]))
 }
 
@@ -167,7 +168,7 @@ async function editFootnote(): Promise<void> {
   const sel = e?.view.state.selection
   if (!e || !(sel instanceof NodeSelection) || sel.node.type.name !== 'footnote') return
   const plain = (n: M.Inline[]): string => n.map(x => x.type === 'Text' ? x.text : 'children' in x ? plain(x.children) : '').join('')
-  const note = await promptText('Edit footnote', 'Note text:', plain(sel.node.attrs.children), { multiline: true })
+  const note = await promptText(t('Edit footnote'), t('Note text:'), plain(sel.node.attrs.children), { multiline: true })
   if (note === null) return
   const pos = sel.from
   run((s, d) => {
@@ -205,13 +206,13 @@ async function insertCrossref(edit?: { label: string, kind: M.CrossRef['kind'] }
 }
 
 async function insertRawLatex(): Promise<void> {
-  const text = await promptText('Insert raw LaTeX', 'LaTeX (verbatim):', '', { multiline: true })
+  const text = await promptText(t('Insert raw LaTeX'), t('LaTeX (verbatim):'), '', { multiline: true })
   if (text && text.trim()) run(C.insertRawBlock(text))
 }
 
 // insert_code_block: the code wrapped in lstlisting.
 async function insertCodeBlock(): Promise<void> {
-  const text = await promptText('Insert code block', 'Code:', '', { multiline: true })
+  const text = await promptText(t('Insert code block'), t('Code:'), '', { multiline: true })
   if (!text || !text.trim()) return
   const body = text.replace(/\n+$/, '')
   run(C.insertRawBlock(`\\begin{lstlisting}\n${body}\n\\end{lstlisting}`))
@@ -231,7 +232,7 @@ let lastHighlight = 'yellow'
 async function highlight(): Promise<void> {
   const e = ed()
   if (!e) return
-  if (e.view.state.selection.empty) { status('Select the text to highlight first.'); return }
+  if (e.view.state.selection.empty) { status(t('Select the text to highlight first.')); return }
   run(C.addHighlight(lastHighlight))
 }
 
@@ -265,7 +266,7 @@ async function comment(): Promise<void> {
       return
     }
   }
-  const note = await promptText('New comment', 'Comment:', '', { multiline: true })
+  const note = await promptText(t('New comment'), t('Comment:'), '', { multiline: true })
   if (!note || !note.trim()) return
   const now = new Date()
   const pad = (n: number) => String(n).padStart(2, '0')
@@ -284,12 +285,12 @@ export function userName(): string {
 
 async function askYourName(first: boolean): Promise<string | null> {
   const current = userName() || await gitAuthor()
-  const r = await promptText('Your name',
-    first ? 'Your name, shown on your comments and reviews (you can change it later in Settings, the gear beside Help):'
-      : 'Your name, shown on your comments and reviews:', current)
+  const r = await promptText(t('Your name'),
+    first ? t('Your name, shown on your comments and reviews (you can change it later in Settings, the gear beside Help):')
+      : t('Your name, shown on your comments and reviews:'), current)
   if (r === null) return null
   setSetting(USER_NAME_KEY, r.trim())
-  status(r.trim() ? `Comments are now signed “${r.trim()}”.` : 'Comments are now unsigned.')
+  status(r.trim() ? t('Comments are now signed “{0}”.', r.trim()) : t('Comments are now unsigned.'))
   return r.trim()
 }
 
@@ -325,7 +326,7 @@ export async function gitAuthor(): Promise<string> {
 // Insert > Box > Custom: the name, then the colour, both your own.
 async function insertCustomBox(): Promise<void> {
   if (!ed()) return
-  const r = await boxStyleDialog('Custom box', '#455A64', '')
+  const r = await boxStyleDialog(t('Custom box'), '#455A64', '')
   if (!r) return
   run(C.insertCustomBox(r.name, r.color)); sync()
 }
@@ -333,15 +334,15 @@ async function insertCustomBox(): Promise<void> {
 async function boxTitle(): Promise<void> {
   const e = ed()
   if (!e) return
-  const t = await promptText('Box title', 'Text in the title bar (empty: the box\'s own, e.g. "Note"):', C.currentTheoremTitle(e.view.state))
-  if (t !== null) run(C.setTheoremTitle(t.trim()))
+  const v = await promptText(t('Box title'), t('Text in the title bar (empty: the box\'s own, e.g. "Note"):'), C.currentTheoremTitle(e.view.state))
+  if (v !== null) run(C.setTheoremTitle(v.trim()))
 }
 
 async function theoremTitle(): Promise<void> {
   const e = ed()
   if (!e) return
-  const t = await promptText('Theorem name', 'Name shown in brackets (optional):', C.currentTheoremTitle(e.view.state))
-  if (t !== null) run(C.setTheoremTitle(t.trim()))
+  const v = await promptText(t('Theorem name'), t('Name shown in brackets (optional):'), C.currentTheoremTitle(e.view.state))
+  if (v !== null) run(C.setTheoremTitle(v.trim()))
 }
 
 let showMarks = false
@@ -397,8 +398,8 @@ const actions: Record<string, Handler> = {
   'uline:single': () => { run(C.setValueMark('ulinestyle', null)); run(C.addMarkCmd('underline')); sync() },
   indent_dec: () => { run(C.changeIndent(-1)); sync() },
   indent_inc: () => { run(C.changeIndent(1)); sync() },
-  sort_paras: () => { if (!run(C.sortParagraphs(false))) status('Put the caret in a list, or select two or more paragraphs, to sort them.') },
-  'sort_paras:desc': () => { if (!run(C.sortParagraphs(true))) status('Put the caret in a list, or select two or more paragraphs, to sort them.') },
+  sort_paras: () => { if (!run(C.sortParagraphs(false))) status(t('Put the caret in a list, or select two or more paragraphs, to sort them.')) },
+  'sort_paras:desc': () => { if (!run(C.sortParagraphs(true))) status(t('Put the caret in a list, or select two or more paragraphs, to sort them.')) },
   line_spacing: () => {},
   para_shading: () => { run(C.setParagraphAttrs({ shade: lastParaShade })); sync() },
   'pshade:none': () => { run(C.setParagraphAttrs({ shade: null })); sync() },
@@ -456,15 +457,15 @@ const actions: Record<string, Handler> = {
     const kind = C.currentTheoremKind(st)
     if (!M.isCallout(kind)) return
     const own = C.currentTheoremTitle(st)
-    const r = await boxStyleDialog('Box name and colour', C.currentCalloutColor(st) || '#455A64', own || M.CALLOUT_KINDS[kind].name)
+    const r = await boxStyleDialog(t('Box name and colour'), C.currentCalloutColor(st) || '#455A64', own || M.CALLOUT_KINDS[kind].name)
     if (!r) return
     // The type's own name and colour stay "its own" (they follow the type).
     const name = r.name === M.CALLOUT_KINDS[kind].name ? '' : r.name
     const color = r.color.replace('#', '').toUpperCase() === M.CALLOUT_KINDS[kind].color && !C.currentCalloutOwnColor(st) ? null : r.color
     run(C.setCalloutStyle(name, color)); sync()
   },
-  block_up: () => { if (!run(C.moveBlock(-1))) status('Put the cursor in a box, theorem, table or element to move it.') },
-  block_down: () => { if (!run(C.moveBlock(1))) status('Put the cursor in a box, theorem, table or element to move it.') },
+  block_up: () => { if (!run(C.moveBlock(-1))) status(t('Put the cursor in a box, theorem, table or element to move it.')) },
+  block_down: () => { if (!run(C.moveBlock(1))) status(t('Put the cursor in a box, theorem, table or element to move it.')) },
   box_remove: () => { run(C.removeCallout); sync() },
   box_delete: () => { run(C.deleteCallout); sync() },
   box_para_after: () => { run(C.paragraphAfterCallout); sync() },
@@ -476,7 +477,7 @@ const actions: Record<string, Handler> = {
   box_color: async () => {
     const e = ed()
     if (!e) return
-    const r = await boxStyleDialog('Box colour', C.currentCalloutColor(e.view.state) || '#455A64', null)
+    const r = await boxStyleDialog(t('Box colour'), C.currentCalloutColor(e.view.state) || '#455A64', null)
     if (r) { run(C.setCalloutColor(r.color)); sync() }
   },
 
@@ -528,10 +529,10 @@ const actions: Record<string, Handler> = {
       },
     })
   },
-  accept_all: () => { if (!decide(true, true)) status('No tracked changes.') },
-  reject_all: () => { if (!decide(false, true)) status('No tracked changes.') },
-  next_change: () => { if (!run(T.gotoChange(true))) status('No tracked changes.') },
-  prev_change: () => { if (!run(T.gotoChange(false))) status('No tracked changes.') },
+  accept_all: () => { if (!decide(true, true)) status(t('No tracked changes.')) },
+  reject_all: () => { if (!decide(false, true)) status(t('No tracked changes.')) },
+  next_change: () => { if (!run(T.gotoChange(true))) status(t('No tracked changes.')) },
+  prev_change: () => { if (!run(T.gotoChange(false))) status(t('No tracked changes.')) },
   track_changes: async on => {
     const e = ed()
     if (!e) return
@@ -539,7 +540,7 @@ const actions: Record<string, Handler> = {
     if (want) T.setTrackAuthor(userName() || await gitAuthor())
     e.setMeta({ ...e.meta, track_changes: want || undefined })
     setCommandChecked('track_changes', want)
-    status(want ? 'Track Changes is on: what you type and delete is marked.' : 'Track Changes is off.')
+    status(want ? t('Track Changes is on: what you type and delete is marked.') : t('Track Changes is off.'))
   },
   markup_view: () => {},
   markup_comments: on => {
@@ -554,8 +555,8 @@ const actions: Record<string, Handler> = {
     e.setMeta({ ...e.meta, markup: show ? undefined : 'simple' })
     setCommandChecked('markup_insdel', show)
   },
-  next_comment: () => { if (!run(C.findComment(true))) status('No more comments.') },
-  prev_comment: () => { if (!run(C.findComment(false))) status('No more comments.') },
+  next_comment: () => { if (!run(C.findComment(true))) status(t('No more comments.')) },
+  prev_comment: () => { if (!run(C.findComment(false))) status(t('No more comments.')) },
 
   // Raw LaTeX in the text as its source, not as the PDF shows it.
   show_latex_source: on => { setShowLatexSource(typeof on === 'boolean' ? on : !showLatexSource()) },
@@ -590,16 +591,16 @@ for (const [k, mode] of [['all', undefined], ['simple', 'simple'], ['none', 'non
   }
 }
 let lastFontColor = 'C00000'
-export const FONT_COLORS: [string, string][] = [['000000', 'Black'], ['C00000', 'Dark red'], ['FF0000', 'Red'], ['FFC000', 'Orange'],
-  ['FFFF00', 'Yellow'], ['92D050', 'Light green'], ['00B050', 'Green'], ['00B0F0', 'Light blue'], ['0070C0', 'Blue'],
-  ['002060', 'Dark blue'], ['7030A0', 'Purple'], ['7F7F7F', 'Grey']]
+export const FONT_COLORS: [string, string][] = [['000000', N_('Black')], ['C00000', N_('Dark red')], ['FF0000', N_('Red')], ['FFC000', N_('Orange')],
+  ['FFFF00', N_('Yellow')], ['92D050', N_('Light green')], ['00B050', N_('Green')], ['00B0F0', N_('Light blue')], ['0070C0', N_('Blue')],
+  ['002060', N_('Dark blue')], ['7030A0', N_('Purple')], ['7F7F7F', N_('Grey')]]
 for (const [c] of FONT_COLORS) actions[`fcolor:${c}`] = () => { lastFontColor = c; run(C.setValueMark('textcolor', { color: c })); sync() }
 for (const st of ['double', 'wave', 'dotted', 'dashed']) actions[`uline:${st}`] = () => { run(C.setValueMark('ulinestyle', { style: st })); sync() }
 for (const k of ['sentence', 'lower', 'upper', 'capitalize', 'toggle'] as const) {
-  actions[`case:${k}`] = () => { if (!run(C.changeCase(k))) status('Select the text to change first.') }
+  actions[`case:${k}`] = () => { if (!run(C.changeCase(k))) status(t('Select the text to change first.')) }
 }
 for (const name of Object.keys(M.HIGHLIGHT_COLORS)) {
-  actions[`hl:${name}`] = () => { lastHighlight = name; if (!run(C.addHighlight(name))) status('Select the text to highlight first.') }
+  actions[`hl:${name}`] = () => { lastHighlight = name; if (!run(C.addHighlight(name))) status(t('Select the text to highlight first.')) }
 }
 let lastParaShade = '#FFEB3B'
 let lastBorder = 'bottom'
@@ -635,15 +636,15 @@ setTimeout(() => {
       const e = ed()
       const latex = e ? editorLatex() : null
       if (!e || latex === null) return
-      const fresh = await promptText('Edit equation', 'LaTeX:', latex, { multiline: true })
+      const fresh = await promptText(t('Edit equation'), t('LaTeX:'), latex, { multiline: true })
       if (fresh !== null) run(C.replaceMath(fresh))
     },
     math_inline: async () => {
-      const latex = await promptText('Insert inline math', 'LaTeX:')
+      const latex = await promptText(t('Insert inline math'), t('LaTeX:'))
       if (latex) run(C.insertInlines([M.mathInline(latex)]))
     },
     math_block: async () => {
-      const latex = await promptText('Insert math block', 'LaTeX:', '', { multiline: true })
+      const latex = await promptText(t('Insert math block'), t('LaTeX:'), '', { multiline: true })
       if (latex && latex.trim()) run(C.insertMathBlock(latex, true))
     },
   }

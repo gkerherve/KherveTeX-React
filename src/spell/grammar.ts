@@ -1,3 +1,4 @@
+import { N_, t } from '../i18n/index.ts'
 // Grammar checking: Harper (Automattic's open-source grammar checker,
 // WebAssembly run in a background worker) over each paragraph of the
 // document's prose. It runs on this computer: the text never leaves it,
@@ -15,8 +16,8 @@
 
 export type GrammarDialect = 'british' | 'american' | 'canadian' | 'australian' | 'indian'
 export const DIALECTS: [GrammarDialect, string][] = [
-  ['british', 'British English'], ['american', 'American English'], ['canadian', 'Canadian English'],
-  ['australian', 'Australian English'], ['indian', 'Indian English'],
+  ['british', N_('British English')], ['american', N_('American English')], ['canadian', N_('Canadian English')],
+  ['australian', N_('Australian English')], ['indian', N_('Indian English')],
 ]
 
 // A fix: the text that takes the place of the problem text, and how the
@@ -70,9 +71,9 @@ export function issuesFrom(lints: readonly LintLike[], text: string): GrammarIss
       const rep = s.get_replacement_text()
       // 0 Replace, 1 Remove, 2 InsertAfter.
       const k = s.kind()
-      const sug = k === 1 ? { label: problem.trim() ? `Delete “${problem.trim()}”` : 'Delete the space', text: '' }
-        : k === 2 ? { label: `Add “${rep}”`, text: problem + rep }
-          : { label: rep || '(delete)', text: rep }
+      const sug = k === 1 ? { label: problem.trim() ? t('Delete “{0}”', problem.trim()) : t('Delete the space'), text: '' }
+        : k === 2 ? { label: t('Add “{0}”', rep), text: problem + rep }
+          : { label: rep || t('(delete)'), text: rep }
       if (seen.has(sug.text) || sug.text === problem) continue
       seen.add(sug.text)
       suggestions.push(sug)

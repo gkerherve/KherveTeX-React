@@ -7,6 +7,7 @@
 import { useEffect, useState, type ReactElement } from 'react'
 import { SHORT_NAME, VERSION } from '../version'
 import { AppIcon } from './icons'
+import { N_, t, useLanguage } from '../i18n'
 
 export const SPLASH_HASH = '#splash'
 export const SPLASH_STEP_EVENT = 'splash-step'
@@ -16,7 +17,8 @@ const MIN_SHOW_MS = 1800
 const WIDTH = 640
 const HEIGHT = 380
 // The steps main() reports, in order; the bar advances through them.
-export const STEPS = ['Loading the editor', 'Building the window', 'Opening the document', 'Ready'] as const
+// English: the steps are ids too (splashStep, the Ready check); t() where drawn.
+export const STEPS = [N_('Loading the editor'), N_('Building the window'), N_('Opening the document'), N_('Ready')] as const
 
 // Two stacked sheets of paper: text lines, a heading and a formula — the
 // document the app produces (_pages).
@@ -58,6 +60,7 @@ function Pages({ x, y, w, h }: { x: number; y: number; w: number; h: number }) {
 }
 
 export function Splash() {
+  useLanguage()
   const [step, setStep] = useState<string>(STEPS[0])
   useEffect(() => {
     let off: (() => void) | undefined
@@ -65,13 +68,13 @@ export function Splash() {
       listen<string>(SPLASH_STEP_EVENT, e => setStep(e.payload))).then(f => { off = f })
     // Should the main window never say it is ready, show it anyway: a
     // hidden window would look like an app that did not start.
-    const t = window.setTimeout(() => {
+    const timer = window.setTimeout(() => {
       void import('@tauri-apps/api/webviewWindow').then(async ({ WebviewWindow, getCurrentWebviewWindow }) => {
         await (await WebviewWindow.getByLabel('main'))?.show()
         await getCurrentWebviewWindow().close()
       })
     }, 20000)
-    return () => { off?.(); clearTimeout(t) }
+    return () => { off?.(); clearTimeout(timer) }
   }, [])
   const i = STEPS.indexOf(step as typeof STEPS[number])
   const fraction = i >= 0 ? i / (STEPS.length - 1) : 0
@@ -82,7 +85,7 @@ export function Splash() {
   const font = "-apple-system, 'Segoe UI', system-ui, sans-serif"
   return (
     <svg width={WIDTH} height={HEIGHT} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} style={{ display: 'block' }}
-      role='img' aria-label={`${SHORT_NAME} ${VERSION} is starting`}>
+      role='img' aria-label={t('{0} {1} is starting', SHORT_NAME, VERSION)}>
       <defs>
         <linearGradient id='splash-bg' x1='0' y1='0' x2='1' y2='1'>
           <stop offset='0' stopColor='#1f63c6' />
@@ -98,9 +101,9 @@ export function Splash() {
         <text x={40} y={197} dominantBaseline='central' fontFamily={font} fontWeight={700} fontSize='34pt'
           fill='#ffffff'>{SHORT_NAME}</text>
         <text x={42} y={238} fontFamily={font} fontSize='12.5pt' fill='rgba(255,255,255,0.84)'>
-          Write like in Word, publish in LaTeX</text>
+          {t('Write like in Word, publish in LaTeX')}</text>
         <text x={42} y={HEIGHT - 76} dominantBaseline='central' fontFamily={font} fontSize='10.5pt'
-          fill='rgba(255,255,255,0.78)'>{step}{step === STEPS[STEPS.length - 1] ? '' : '…'}</text>
+          fill='rgba(255,255,255,0.78)'>{t(step)}{step === STEPS[STEPS.length - 1] ? '' : '…'}</text>
         <rect x={42} y={HEIGHT - 62} width={290} height={5} rx={2.5} fill='rgba(255,255,255,0.14)' />
         {fraction > 0 && <rect x={42} y={HEIGHT - 62} width={290 * fraction} height={5} rx={2.5} fill='#9cc4ff' />}
         <text x={42} y={HEIGHT - 24} dominantBaseline='central' fontFamily={font} fontSize='9.5pt'

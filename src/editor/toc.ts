@@ -7,6 +7,7 @@ import { rawFloats } from '../core/references.ts'
 import type { Node as PMNode } from 'prosemirror-model'
 import { captionText } from './convert.ts'
 import { hasChapterClass } from './chapters.ts'
+import { t } from '../i18n/index.ts'
 
 export type TocKind = 'tableofcontents' | 'listoffigures' | 'listoftables'
 
@@ -119,13 +120,14 @@ export function tocWidget(kind: TocKind, entries: TocEntry[], pages: (number | s
   box.appendChild(h)
   // A click on the title selects the table, as in Word; its × removes it.
   if (remove) {
-    h.title = 'Click to select; × removes the table'
+    h.title = t('Click to select; × removes the table')
     h.style.cursor = 'pointer'
     const x = document.createElement('button')
     x.type = 'button'
     x.className = 'kt-toc-close'
     x.textContent = '×'
-    x.title = `Remove ${TOC_TITLES[kind] === 'Contents' ? 'Table of Contents' : TOC_TITLES[kind]}`
+    x.title = kind === 'tableofcontents' ? t('Remove Table of Contents')
+      : kind === 'listoffigures' ? t('Remove List of Figures') : t('Remove List of Tables')
     x.addEventListener('mousedown', ev => { ev.preventDefault(); ev.stopPropagation(); remove() })
     box.appendChild(x)
     h.addEventListener('mousedown', ev => {
@@ -170,7 +172,7 @@ export function tocWidget(kind: TocKind, entries: TocEntry[], pages: (number | s
     pg.textContent = pages[i] !== null ? String(pages[i]) : ''
     if (e.number) row.appendChild(num)
     row.append(txt, dots, pg)
-    row.title = 'Go to this heading'
+    row.title = t('Go to this heading')
     row.addEventListener('mousedown', ev => { ev.preventDefault(); go(e.pos) })
     box.appendChild(row)
   })

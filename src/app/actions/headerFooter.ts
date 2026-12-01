@@ -6,6 +6,7 @@ import { editor } from '../../editor/controller.ts'
 import { HF_DEFAULT, type Band } from '../../editor/headerFooter.ts'
 import { platform } from '../../platform/index.ts'
 import { registerActions, type Handler } from '../actions.ts'
+import { t } from '../../i18n/index.ts'
 
 const hfe = () => editor()?.hf
 type Key = 'header' | 'footer' | 'first_header' | 'first_footer' | 'even_header' | 'even_footer'
@@ -55,7 +56,7 @@ function stripPageNumbers(s: string): string {
 async function pickPicture(): Promise<string | null> {
   try {
     const r = await platform().openFileDialog({
-      title: 'Picture for the header or footer',
+      title: t('Picture for the header or footer'),
       filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'pdf'] }, { name: 'All', extensions: ['*'] }],
     })
     return r?.[0] ?? null

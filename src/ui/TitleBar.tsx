@@ -14,6 +14,7 @@ import { isTauri } from '../platform'
 import { Icon } from './icons'
 import { lookupTip, useTipProps } from './Tooltip'
 import { WordControls } from './WordControls'
+import { t, useLanguage } from '../i18n'
 import './titlebar.css'
 
 export function titleBarShown(): boolean {
@@ -26,6 +27,7 @@ export function titleBarShown(): boolean {
 const AUTOSAVE_MINUTES = 1
 
 export function TitleBar() {
+  useLanguage()
   const [title, setTitle] = useState(document.title)
   const [, tick] = useState(0)
   useEffect(() => {
@@ -57,54 +59,54 @@ export function TitleBar() {
     <div className='titlebar' data-tauri-drag-region>
       <div className='tb-left'>
         <button type='button' className={'tb-autosave' + (autosave ? ' on' : '')} role='switch' aria-checked={autosave}
-          title={autosave ? 'AutoSave is on: your document is saved every minute. Click to turn it off.'
-            : 'AutoSave is off. Turn it on to save your document every minute (a new document is saved first).'}
+          title={autosave ? t('AutoSave is on: your document is saved every minute. Click to turn it off.')
+            : t('AutoSave is off. Turn it on to save your document every minute (a new document is saved first).')}
           onClick={() => { void toggleAutosave() }}>
-          <span className='tb-autosave-label'>AutoSave</span>
+          <span className='tb-autosave-label'>{t('AutoSave')}</span>
           <span className='tb-switch'><i /></span>
-          <span className='tb-state'>{autosave ? 'On' : 'Off'}</span>
+          <span className='tb-state'>{autosave ? t('On') : t('Off')}</span>
         </button>
-        <BarMenu label='AutoSave settings' rows={[
-          { head: autosave ? `Saved every ${Number(pref('save/autosave_minutes'))} min` : 'AutoSave is off' },
-          ...[1, 2, 5, 10].map(m => ({ text: `Every ${m} minute${m > 1 ? 's' : ''}`, on: autosave && Number(pref('save/autosave_minutes')) === m,
+        <BarMenu label={t('AutoSave settings')} rows={[
+          { head: autosave ? t('Saved every {0} min', Number(pref('save/autosave_minutes'))) : t('AutoSave is off') },
+          ...[1, 2, 5, 10].map(m => ({ text: m > 1 ? t('Every {0} minutes', m) : t('Every {0} minute', m), on: autosave && Number(pref('save/autosave_minutes')) === m,
             run: async () => { if (!autosave) await toggleAutosave(); if (appStore().get().path) setPref('save/autosave_minutes', m) } })),
           '-',
-          { text: 'Save settings…', run: () => runAction('preferences', 'save') },
+          { text: t('Save settings…'), run: () => runAction('preferences', 'save') },
         ]} />
-        <button type='button' className='tb-btn' aria-label='Save' {...saveTip} onClick={() => { void runAction('save') }}>
+        <button type='button' className='tb-btn' aria-label={t('Save')} {...saveTip} onClick={() => { void runAction('save') }}>
           <Icon name='tb_save' size={16} />
         </button>
-        <button type='button' className='tb-export' aria-label='Export the PDF' {...pdfTip} onClick={() => { void runAction('export_pdf') }}>
+        <button type='button' className='tb-export' aria-label={t('Export the PDF')} {...pdfTip} onClick={() => { void runAction('export_pdf') }}>
           <Icon name='tb_pdf' size={16} /><span>.pdf</span>
         </button>
         <span className='tb-sep' />
         <button type='button' className={'tb-autosave' + (autosync ? ' on' : '')} role='switch' aria-checked={autosync}
-          title={autosync ? 'Overleaf AutoSync is on for this document: every minute, co-authors\' changes on Overleaf come in and yours (once saved) go out. Your other documents are not touched. Click to turn it off.'
-            : 'Overleaf AutoSync is off for this document. Turn it on to keep this document (only this one) and its Overleaf project the same, every minute (the first time, it asks for the project).'}
+          title={autosync ? t('Overleaf AutoSync is on for this document: every minute, co-authors\' changes on Overleaf come in and yours (once saved) go out. Your other documents are not touched. Click to turn it off.')
+            : t('Overleaf AutoSync is off for this document. Turn it on to keep this document (only this one) and its Overleaf project the same, every minute (the first time, it asks for the project).')}
           onClick={() => { void runAction('overleaf_auto_sync') }}>
           <span className='tb-autosave-label'>Overleaf</span>
           <span className='tb-switch'><i /></span>
-          <span className='tb-state'>{autosync ? 'On' : 'Off'}</span>
+          <span className='tb-state'>{autosync ? t('On') : t('Off')}</span>
         </button>
-        <BarMenu label='Overleaf settings' rows={() => {
+        <BarMenu label={t('Overleaf settings')} rows={() => {
           const linked = overleafLinked()
           const every = Number(pref('overleaf/sync_minutes')) || 1
           return [
-            { head: linked ? `Linked to Overleaf ${linked.label}` : 'Not linked to an Overleaf project yet' },
-            ...[1, 2, 5, 10].map(m => ({ text: `Sync every ${m} minute${m > 1 ? 's' : ''}`, on: autosync && every === m,
+            { head: linked ? t('Linked to Overleaf {0}', linked.label) : t('Not linked to an Overleaf project yet') },
+            ...[1, 2, 5, 10].map(m => ({ text: m > 1 ? t('Sync every {0} minutes', m) : t('Sync every {0} minute', m), on: autosync && every === m,
               run: async () => { setPref('overleaf/sync_minutes', m); if (!autosync) await runAction('overleaf_auto_sync') } })),
             '-',
-            { text: 'Sync now', run: () => runAction('overleaf_sync') },
-            ...(linked ? [{ text: 'Open in Overleaf', run: () => runAction('overleaf_open') }] : []),
-            { text: linked ? 'Link to another Overleaf project…' : 'Link to an Overleaf project…', run: () => runAction('overleaf_link') },
+            { text: t('Sync now'), run: () => runAction('overleaf_sync') },
+            ...(linked ? [{ text: t('Open in Overleaf'), run: () => runAction('overleaf_open') }] : []),
+            { text: linked ? t('Link to another Overleaf project…') : t('Link to an Overleaf project…'), run: () => runAction('overleaf_link') },
             '-',
-            { text: 'Overleaf settings…', run: () => runAction('preferences', 'save') },
+            { text: t('Overleaf settings…'), run: () => runAction('preferences', 'save') },
           ]
         }} />
-        <button type='button' className='tb-export' aria-label='Sync with Overleaf'
-          title='Sync with Overleaf now: saves, brings in what co-authors changed there, sends what you changed, and says which in the status bar.'
+        <button type='button' className='tb-export' aria-label={t('Sync with Overleaf')}
+          title={t('Sync with Overleaf now: saves, brings in what co-authors changed there, sends what you changed, and says which in the status bar.')}
           onClick={() => { void runAction('overleaf_sync') }}>
-          <Icon name='tb_sync' size={16} /><span>Sync</span>
+          <Icon name='tb_sync' size={16} /><span>{t('Sync')}</span>
         </button>
       </div>
       <div className='tb-title' data-tauri-drag-region>{title}</div>

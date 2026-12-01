@@ -9,6 +9,7 @@ import { boxStyleDialog, captionDialog, insertTableDialog } from '../../ui/dialo
 import { FANCY_COLORS, FANCY_DEFAULT, FANCY_KINDS, fancyStyle, parseFancy, type FancyKind } from '../../core/fancyTable.ts'
 import { registerActions, type Handler } from '../actions.ts'
 import { appStore } from '../store.ts'
+import { N_, t } from '../../i18n/index.ts'
 
 const run = (cmd: C.Command): boolean => editor()?.run(cmd) ?? false
 const sync = () => editor()?.syncToolbar()
@@ -17,8 +18,8 @@ const act = (cmd: C.Command): Handler => () => { run(cmd); sync() }
 // The colour the Shading button applies (MainWindow._last_shading).
 let lastShading = '#ffeb3b'
 
-export const SHADES: [string, string][] = [['#ffeb3b', 'Yellow'], ['#fde2e1', 'Light red'], ['#dff0d8', 'Light green'],
-  ['#dce8f7', 'Light blue'], ['#eeeeee', 'Grey'], ['#fff2cc', 'Cream']]
+export const SHADES: [string, string][] = [['#ffeb3b', N_('Yellow')], ['#fde2e1', N_('Light red')], ['#dff0d8', N_('Light green')],
+  ['#dce8f7', N_('Light blue')], ['#eeeeee', N_('Grey')], ['#fff2cc', N_('Cream')]]
 
 function shade(color: string | null): void {
   if (color) lastShading = color
@@ -89,7 +90,7 @@ const actions: Record<string, Handler> = {
   tbl_fancy_color: () => {},
   tbl_fancy_custom: async () => {
     const cur = currentFancy()
-    const r = await boxStyleDialog('Table colour', '#' + (cur?.color ?? FANCY_DEFAULT), null)
+    const r = await boxStyleDialog(t('Table colour'), '#' + (cur?.color ?? FANCY_DEFAULT), null)
     if (r) setFancy(null, r.color)
   },
   tbl_header: on => { run(C.setTableHeader(on !== false)); sync() },

@@ -18,6 +18,7 @@
 // platform's files, tests an in-memory pair of copies.
 import { describeMerge, mergeKtex, type MergeReport } from '../core/docMerge.ts'
 import type { SyncState } from '../core/syncState.ts'
+import { t } from '../i18n/index.ts'
 
 type GitResult = [boolean, string]
 
@@ -71,10 +72,12 @@ const isDoc = (p: string) => /\.(ktex|ktex\.zip|ktexz|kdocz)$/i.test(p)
 // Made again at each compile: never worth a clash.
 const isGenerated = (p: string) => p.split('/').includes('.kherve')
 
-export function names(authors: string[]): string {
-  if (!authors.length) return 'your co-author'
+// `translated` false: in English (a commit message).
+export function names(authors: string[], translated = true): string {
+  const tr = translated ? t : (s: string, ...a: unknown[]) => s.replace(/\{(\d)\}/g, (_, i) => String(a[Number(i)]))
+  if (!authors.length) return tr('your co-author')
   if (authors.length === 1) return authors[0]
-  return `${authors.slice(0, -1).join(', ')} and ${authors[authors.length - 1]}`
+  return tr('{0} and {1}', authors.slice(0, -1).join(', '), authors[authors.length - 1])
 }
 
 export class CollabSession {
@@ -91,15 +94,15 @@ export class CollabSession {
     await g.ensureIdentity?.(folder, this.host.me(), '').catch(() => false)
     await g.commitAll(folder, `Save ${label}`, stem)
     const [fetched, why] = await g.fetch(folder, remote)
-    if (!fetched) return { ...result, message: `Could not reach GitHub: ${why}` }
+    if (!fetched) return { ...result, message: t('Could not reach GitHub: {0}', why) }
     const st = await g.syncState(folder, remote)
-    if (!st) return { ...result, message: 'This folder has no version history to sync.' }
+    if (!st) return { ...result, message: t('This folder has no version history to sync.') }
     result.authors = st.authors
     const abs = (p: string) => `${st.root.replace(/\/+$/, '')}/${p}`
     // Nothing of theirs yet: yours goes up.
     if (!st.theirs || st.behind === 0) {
-      if (st.ahead === 0 && st.theirs) return { ...result, ok: true, message: 'Up to date: nothing new on either side.' }
-      return this.send(folder, remote, result, 'Your changes were sent.')
+      if (st.ahead === 0 && st.theirs) return { ...result, ok: true, message: t('Up to date: nothing new on either side.') }
+      return this.send(folder, remote, result, t('Your changes were sent.'))
     }
     // Only theirs is new, and taken as it is.
     if (st.ahead === 0 && !this.host.asChanges()) {
@@ -108,7 +111,7 @@ export class CollabSession {
       result.received = true
       result.changed = st.changed.filter(p => !isGenerated(p)).map(abs)
       result.report.fromThem = result.changed.length
-      return { ...result, ok: true, message: `Brought in the changes of ${names(st.authors)}.` }
+      return { ...result, ok: true, message: t('Brought in the changes of {0}.', names(st.authors)) }
     }
     // Both changed (or theirs to review): each changed file merged.
     const who = names(st.authors)
@@ -141,8 +144,8 @@ export class CollabSession {
       }
       if (!isGenerated(p)) result.keptYours.push(abs(p))
     }
-    const oid = await g.commitMerge(folder, st.theirs, `Merge the changes of ${who}`, st.changed)
-    if (!oid) return { ...result, message: 'The merge could not be recorded.' }
+    const oid = await g.commitMerge(folder, st.theirs, `Merge the changes of ${names(st.authors, false)}`, st.changed)
+    if (!oid) return { ...result, message: t('The merge could not be recorded.') }
     result.received = true
     const [pushed, pmsg] = await g.push(folder, remote)
     if (!pushed) {
@@ -152,15 +155,15 @@ export class CollabSession {
         next.changed = [...new Set([...result.changed, ...next.changed])]
         return next
       }
-      return { ...result, ok: false, message: `Merged here, but the upload failed: ${pmsg}` }
+      return { ...result, ok: false, message: t('Merged here, but the upload failed: {0}', pmsg) }
     }
     result.sent = true
     const what = describeMerge(result.report, who)
-    return { ...result, ok: true, message: what ? `Synced: ${what}.` : `Synced with ${who}.` }
+    return { ...result, ok: true, message: what ? t('Synced: {0}.', what) : t('Synced with {0}.', who) }
   }
 
   private async send(folder: string, remote: string, result: SyncResult, done: string): Promise<SyncResult> {
     const [ok, msg] = await this.host.git.push(folder, remote)
-    return ok ? { ...result, ok: true, sent: true, message: done } : { ...result, message: `Upload failed: ${msg}` }
+    return ok ? { ...result, ok: true, sent: true, message: done } : { ...result, message: t('Upload failed: {0}', msg) }
   }
 }

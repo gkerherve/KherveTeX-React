@@ -30,6 +30,7 @@ import { buildFormat, formatPlan, markFormatBad } from '../core/fastFormat'
 import { imageProxyIn } from './imageProxy'
 import { pdfPictures, type PictureHost } from '../core/pictureCache'
 import { appStore, type AppState } from './store'
+import { N_, t } from '../i18n/index.ts'
 
 export type Engine = 'latex' | 'typst'
 
@@ -185,9 +186,9 @@ async function refreshStatusText(): Promise<void> {
   const ok = await engineAvailable(ui.engine)
   setUi({
     statusText: ui.engine === 'typst'
-      ? (ok ? 'Typst: OK' : 'Typst: NOT FOUND')
-      : platform().kind === 'browser' ? 'LaTeX online (SwiftLaTeX)'
-      : (ok ? 'LaTeX (tectonic): OK' : 'tectonic: NOT FOUND'),
+      ? (ok ? t('Typst: OK') : t('Typst: NOT FOUND'))
+      : platform().kind === 'browser' ? t('LaTeX online (SwiftLaTeX)')
+      : (ok ? t('LaTeX (tectonic): OK') : t('tectonic: NOT FOUND')),
   })
 }
 
@@ -380,7 +381,7 @@ async function onCompileDone(result: CompileResult, engine: Engine): Promise<voi
     try {
       pdf = await platform().readFile(result.pdfPath)
     } catch (e) {
-      result = { ...result, ok: false, error: `could not read the PDF: ${e instanceof Error ? e.message : e}` }
+      result = { ...result, ok: false, error: t('could not read the PDF: {0}', e instanceof Error ? e.message : e) }
     }
   }
   const log = consoleText(result, engine)
@@ -468,7 +469,7 @@ export async function compileProjectMaster(source: string, sourceDir: string): P
     try {
       pdf = await platform().readFile(result.pdfPath)
     } catch (e) {
-      result = { ...result, ok: false, error: `could not read the PDF: ${e instanceof Error ? e.message : e}` }
+      result = { ...result, ok: false, error: t('could not read the PDF: {0}', e instanceof Error ? e.message : e) }
     }
   }
   if (pdf !== null) {
@@ -626,21 +627,21 @@ export async function showCompilerStatus(): Promise<void> {
   }
   let rows: [string, string][]
   if (st.path === null) {
-    rows = [['Engine', "<b style='color:#b91c1c'>tectonic not found</b> — reinstall kTeX, or install "
-      + 'tectonic and put it on the PATH.']]
+    rows = [[N_('Engine'), `<b style='color:#b91c1c'>${escapeHtml(t('tectonic not found'))}</b> — `
+      + escapeHtml(t('reinstall kTeX, or install tectonic and put it on the PATH.'))]]
   } else {
     const ok = st.offline
-      ? "<b style='color:#15803d'>Yes</b> — documents compile without internet"
-      : "<b style='color:#b45309'>Not yet</b> — click Download offline bundle (needs internet once)"
+      ? `<b style='color:#15803d'>${escapeHtml(t('Yes'))}</b> — ${escapeHtml(t('documents compile without internet'))}`
+      : `<b style='color:#b45309'>${escapeHtml(t('Not yet'))}</b> — ${escapeHtml(t('click Download offline bundle (needs internet once)'))}`
     rows = [
-      ['Engine', escapeHtml(st.version || 'tectonic')],
-      ['Location', st.bundled ? 'bundled with kTeX' : escapeHtml(st.path)],
-      ['Package cache', escapeHtml(st.cache ?? '—')],
-      ['Cache size', `${st.cacheMb.toFixed(0)} MB`],
-      ['Offline ready', ok],
+      [N_('Engine'), escapeHtml(st.version || 'tectonic')],
+      [N_('Location'), st.bundled ? escapeHtml(t('bundled with kTeX')) : escapeHtml(st.path)],
+      [N_('Package cache'), escapeHtml(st.cache ?? '—')],
+      [N_('Cache size'), `${st.cacheMb.toFixed(0)} MB`],
+      [N_('Offline ready'), ok],
     ]
   }
-  const html = '<table cellspacing=6>' + rows.map(([k, v]) => `<tr><td><b>${k}</b></td><td>${v}</td></tr>`).join('')
+  const html = '<table cellspacing=6>' + rows.map(([k, v]) => `<tr><td><b>${escapeHtml(t(k))}</b></td><td>${v}</td></tr>`).join('')
     + '</table>'
   const clicked = await messageBox({
     title: 'Compiler status', html,
@@ -661,24 +662,21 @@ export async function openCache(): Promise<void> {
 // Download the TeX packages for offline compilation.
 export async function downloadBundle(): Promise<void> {
   if (!(await engineAvailable('latex'))) {
-    await warning('tectonic not found', 'tectonic is not installed. Install it first from\n'
-      + 'https://tectonic-typesetting.github.io/')
+    await warning('tectonic not found', 'tectonic is not installed. Install it first from\nhttps://tectonic-typesetting.github.io/')
     return
   }
   const yes = await question('Download offline bundle',
-    'This will pre-download the TeX packages commonly used by kherveDOC so that compilation works '
-    + 'without an internet connection.\n\nProceed?')
+    'This will pre-download the TeX packages commonly used by kherveDOC so that compilation works without an internet connection.\n\nProceed?')
   if (!yes) return
-  const head = 'Downloading TeX Live bundle…\n'
-  const dlg = progressBox('Download offline bundle', head + 'This may take several minutes.')
+  const head = t('Downloading TeX Live bundle…') + '\n'
+  const dlg = progressBox('Download offline bundle', head + t('This may take several minutes.'))
   const host = compilerHost()
   void dlg.cancelled.then(() => cancelRunning(host))
   const workdir = await platform().makeTempDir('khervedoc-bundle-')
   const [ok, log] = await downloadTectonicBundle(host, workdir, TEMPLATE_CHOICES, line => dlg.setLabel(head + line))
   dlg.close()
   if (ok) {
-    await information('Bundle downloaded', 'The full TeX Live bundle has been downloaded.\n'
-      + 'Compilation will now work fully offline.')
+    await information('Bundle downloaded', 'The full TeX Live bundle has been downloaded.\nCompilation will now work fully offline.')
   } else {
     await warning('Download failed', `The bundle download failed.\n\n${log.slice(-500)}`)
   }

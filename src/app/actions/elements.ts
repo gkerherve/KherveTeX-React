@@ -18,6 +18,7 @@ import { editScience } from './science.ts'
 import { editGeometry, editScience2 } from './science2.ts'
 import { editOffice } from './office.ts'
 import { appStore, editDoc } from '../store.ts'
+import { t } from '../../i18n/index.ts'
 
 const run = (cmd: C.Command): boolean => editor()?.run(cmd) ?? false
 const sync = () => editor()?.syncToolbar()
@@ -47,14 +48,14 @@ async function editWidget(): Promise<void> {
   if (!s) return
   const sp = W.currentInlineSpecial(s)
   if (sp?.kind === 'marginnote') {
-    const r = await formDialog('Margin note', [{ key: 'text', label: 'Text of the note:', value: sp.note.text, type: 'textarea', rows: 5 }])
+    const r = await formDialog(t('Margin note'), [{ key: 'text', label: t('Text of the note:'), value: sp.note.text, type: 'textarea', rows: 5 }])
     if (r) { run(W.updateMarginNote(n => { n.text = r.text.trim() })); sync() }
     return
   }
   if (sp?.kind === 'dropcap') {
-    const r = await formDialog('Drop cap', [
-      { key: 'letter', label: 'Big letter:', value: sp.cap.letter },
-      { key: 'rest', label: 'Rest of the word (beside it, in small capitals):', value: sp.cap.rest },
+    const r = await formDialog(t('Drop cap'), [
+      { key: 'letter', label: t('Big letter:'), value: sp.cap.letter },
+      { key: 'rest', label: t('Rest of the word (beside it, in small capitals):'), value: sp.cap.rest },
     ])
     if (r && r.letter.trim()) { run(W.updateDropCap(d => { d.letter = [...r.letter.trim()][0]; d.rest = r.rest.trim() })); sync() }
     return
@@ -64,9 +65,9 @@ async function editWidget(): Promise<void> {
   switch (w.widget.kind) {
     case 'checklist': {
       const d = w.widget.data as ChecklistData
-      const r = await formDialog('Edit checklist', [
-        { key: 'title', label: 'Title (optional):', value: d.title },
-        { key: 'items', label: 'Items, one per line:', type: 'textarea', help: 'Start a line with [x] to tick it.',
+      const r = await formDialog(t('Edit checklist'), [
+        { key: 'title', label: t('Title (optional):'), value: d.title },
+        { key: 'items', label: t('Items, one per line:'), type: 'textarea', help: t('Start a line with [x] to tick it.'),
           value: d.items.map(i => (i.done ? '[x] ' : '') + i.text).join('\n') },
       ])
       if (r) run(W.updateWidget<'checklist'>(x => {
@@ -77,8 +78,8 @@ async function editWidget(): Promise<void> {
     }
     case 'progress': {
       const d = w.widget.data as ProgressData
-      const r = await officeDialog('Edit progress bars', [], [{ label: 'Bars', help: 'A label and its percentage (0 to 100) on each row.',
-        cols: [{ name: 'Label', width: 30 }, { name: '%', width: 6, number: true }],
+      const r = await officeDialog(t('Edit progress bars'), [], [{ label: t('Bars'), help: t('A label and its percentage (0 to 100) on each row.'),
+        cols: [{ name: t('Label'), width: 30 }, { name: '%', width: 6, number: true }],
         rows: d.items.map(i => [i.label, String(i.value)]) }])
       if (r) run(W.updateWidget<'progress'>(x => {
         x.items = r.grids[0].filter(row => row[0].trim() || row[1].trim()).map(([label, v]) => ({ label: label.trim(), value: Math.max(0, Math.min(100, Number(v) || 0)) }))
@@ -87,8 +88,8 @@ async function editWidget(): Promise<void> {
     }
     case 'timeline': {
       const d = w.widget.data as TimelineData
-      const r = await officeDialog('Edit timeline', [], [{ label: 'Events', help: 'One row per event, in order; ↑ ↓ move a row.',
-        cols: [{ name: 'Date', width: 10 }, { name: 'Title', width: 22 }, { name: 'Text', width: 34 }],
+      const r = await officeDialog(t('Edit timeline'), [], [{ label: t('Events'), help: t('One row per event, in order; ↑ ↓ move a row.'),
+        cols: [{ name: t('Date'), width: 10 }, { name: t('Title'), width: 22 }, { name: t('Text'), width: 34 }],
         rows: d.events.map(e => [e.date, e.title, e.text]) }])
       if (r) run(W.updateWidget<'timeline'>(x => {
         x.events = r.grids[0].filter(row => row.some(c => c.trim())).map(([date, title, text]) => ({ date: date.trim(), title: title.trim(), text: text.trim() }))
@@ -97,20 +98,20 @@ async function editWidget(): Promise<void> {
     }
     case 'qrcode': {
       const d = w.widget.data as QrData
-      const r = await formDialog('Edit QR code', [
-        { key: 'url', label: 'Link or text the code holds:', value: d.url },
-        { key: 'caption', label: 'Caption under it (optional):', value: d.caption },
-        { key: 'size', label: 'Size (cm):', value: String(d.size), type: 'number' },
+      const r = await formDialog(t('Edit QR code'), [
+        { key: 'url', label: t('Link or text the code holds:'), value: d.url },
+        { key: 'caption', label: t('Caption under it (optional):'), value: d.caption },
+        { key: 'size', label: t('Size (cm):'), value: String(d.size), type: 'number' },
       ])
       if (r) run(W.updateWidget<'qrcode'>(x => { x.url = r.url.trim(); x.caption = r.caption.trim(); x.size = Math.max(1, Math.min(12, Number(r.size) || 3)) }))
       break
     }
     case 'code': {
       const d = w.widget.data as CodeData
-      const r = await formDialog('Edit code listing', [
-        { key: 'title', label: 'Title (optional):', value: d.title },
-        { key: 'language', label: 'Language:', value: d.language, type: 'select', options: CODE_LANGUAGES.map(([n]) => n) },
-        { key: 'code', label: 'Code:', value: d.code, type: 'code', rows: 14 },
+      const r = await formDialog(t('Edit code listing'), [
+        { key: 'title', label: t('Title (optional):'), value: d.title },
+        { key: 'language', label: t('Language:'), value: d.language, type: 'select', options: CODE_LANGUAGES.map(([n]) => n) },
+        { key: 'code', label: t('Code:'), value: d.code, type: 'code', rows: 14 },
       ])
       if (r) run(W.updateWidget<'code'>(x => { x.title = r.title.trim(); x.language = r.language; x.code = r.code.replace(/\s+$/, '') }))
       break
@@ -156,10 +157,10 @@ const actions: Record<string, Handler> = {
   ins_progress: insert('progress'),
   ins_timeline: insert('timeline'),
   ins_qrcode: async () => {
-    const r = await formDialog('Insert QR code', [
-      { key: 'url', label: 'Link or text the code holds:', value: 'https://' },
-      { key: 'caption', label: 'Caption under it (optional):', value: '' },
-    ], 'Insert')
+    const r = await formDialog(t('Insert QR code'), [
+      { key: 'url', label: t('Link or text the code holds:'), value: 'https://' },
+      { key: 'caption', label: t('Caption under it (optional):'), value: '' },
+    ], t('Insert'))
     if (!r) return
     run(W.insertWidget('qrcode'))
     run(W.updateWidget<'qrcode'>(x => { x.url = r.url.trim(); x.caption = r.caption.trim() }))
@@ -167,13 +168,13 @@ const actions: Record<string, Handler> = {
   },
   ins_code: insert('code'),
   ins_dropcap: () => {
-    if (!run(W.insertDropCap())) status('Put the caret in a paragraph that starts with a word, then Insert > Drop Cap.')
+    if (!run(W.insertDropCap())) status(t('Put the caret in a paragraph that starts with a word, then Insert > Drop Cap.'))
     sync()
   },
   ins_marginnote: async () => {
-    const r = await formDialog('Margin note', [{ key: 'text', label: 'Text of the note (shown in the right margin):', value: '', type: 'textarea', rows: 5 }], 'Insert')
+    const r = await formDialog(t('Margin note'), [{ key: 'text', label: t('Text of the note (shown in the right margin):'), value: '', type: 'textarea', rows: 5 }], t('Insert'))
     if (!r || !r.text.trim()) return
-    if (!run(W.insertMarginNote({ color: '1F6FB5', style: 'box', text: r.text.trim() }))) status('Put the caret in the text where the note belongs.')
+    if (!run(W.insertMarginNote({ color: '1F6FB5', style: 'box', text: r.text.trim() }))) status(t('Put the caret in the text where the note belongs.'))
     sync()
   },
 
@@ -183,7 +184,7 @@ const actions: Record<string, Handler> = {
   w_color: () => {},
   ...Object.fromEntries(WIDGET_COLORS.map(([c]) => [`w_color_${c}`, () => setColor(c)])),
   w_color_custom: async () => {
-    const r = await boxStyleDialog('Colour', currentColor(), null)
+    const r = await boxStyleDialog(t('Colour'), currentColor(), null)
     if (r) setColor(r.color)
   },
 
@@ -243,7 +244,7 @@ const actions: Record<string, Handler> = {
     const e = editor()
     if (e) e.setMeta(next)
     else editDoc({ ...appStore().get().doc, meta: next })
-    status(wide ? 'Right margin 4.5 cm: room for the margin notes.' : 'Right margin back to 2.5 cm.')
+    status(wide ? t('Right margin 4.5 cm: room for the margin notes.') : t('Right margin back to 2.5 cm.'))
     sync()
   },
 

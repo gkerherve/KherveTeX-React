@@ -28,6 +28,7 @@ import { appStore } from '../store'
 import { offerSaveBefore } from './file'
 
 import { SHORT_NAME as APP_NAME, shortVersion, VERSION as CURRENT } from '../../version'
+import { t } from '../../i18n/index.ts'
 export { shortVersion }
 export const KEY_AUTO = 'update/auto'              // default on
 export const STARTUP_DELAY_MS = 5000
@@ -96,7 +97,7 @@ export function checkNow(): Promise<void> {
 
 async function start(manual: boolean): Promise<void> {
   if (busy) {
-    if (manual) status('Already checking for updates…')
+    if (manual) status(t('Already checking for updates…'))
     return
   }
   if (!manual && !autoEnabled()) return
@@ -106,7 +107,7 @@ async function start(manual: boolean): Promise<void> {
   }
   busy = true
   try {
-    if (manual) status('Checking for updates…', 0)
+    if (manual) status(t('Checking for updates…'), 0)
     let update: Update | null
     try {
       update = await check()
@@ -136,8 +137,8 @@ async function bringUpToDate(update: Update, onProgress?: (text: string) => void
     if (ev.event === 'Started') total = ev.data.contentLength ?? 0
     else if (ev.event === 'Progress') {
       done += ev.data.chunkLength
-      onProgress?.(total ? `Downloading… ${Math.round((done / total) * 100)} %` : 'Downloading…')
-    } else onProgress?.('Installing…')
+      onProgress?.(total ? t('Downloading… {0} %', Math.round((done / total) * 100)) : t('Downloading…'))
+    } else onProgress?.(t('Installing…'))
   })
   if (!installsOnQuit()) await update.install()
 }
@@ -154,39 +155,37 @@ async function offer(update: Update, manual: boolean): Promise<void> {
       ready = update
     } catch (e) {
       if (manual) await warning('Update failed', message(e))
-      else status(`An update is available (${APP_NAME} ${latest}), but it could not be installed: ${message(e)}`, 15000)
+      else status(t('An update is available ({0} {1}), but it could not be installed: {2}', APP_NAME, latest, message(e)), 15000)
       return
     }
   }
   if (ready === update) {
     const onQuit = installsOnQuit()
-    status(onQuit
-      ? `${APP_NAME} ${latest} downloaded — restart to install it.`
-      : `${APP_NAME} updated to ${latest} — restart to use it.`, 0)
+    status(onQuit ? t('{0} {1} downloaded — restart to install it.', APP_NAME, latest) : t('{0} updated to {1} — restart to use it.', APP_NAME, latest), 0)
     // The half-hourly check reminds in the status bar, not with the dialog again.
     if (already && !manual) return
     const accepted = await updateDialog({
-      title: `${APP_NAME} updated`,
+      title: t('{0} updated', APP_NAME),
       intro: onQuit
-        ? `${APP_NAME} ${latest} was downloaded (you have ${CURRENT}). Restart to install and use the new version.`
-        : `${APP_NAME} was brought up to date (${CURRENT} → ${latest}). Restart to use the new version.`,
+        ? t('{0} {1} was downloaded (you have {2}). Restart to install and use the new version.', APP_NAME, latest, CURRENT)
+        : t('{0} was brought up to date ({1} → {2}). Restart to use the new version.', APP_NAME, CURRENT, latest),
       notesMd: notes,
-      acceptText: 'Restart now',
+      acceptText: t('Restart now'),
     })
     if (accepted) await restart(update)
     return
   }
   const accepted = await updateDialog({
-    title: 'Update available',
-    intro: `${APP_NAME} ${latest} is available (you have ${CURRENT}). Update now?`,
+    title: t('Update available'),
+    intro: t('{0} {1} is available (you have {2}). Update now?', APP_NAME, latest, CURRENT),
     notesMd: notes,
-    acceptText: 'Update and restart',
+    acceptText: t('Update and restart'),
   })
   if (!accepted) return
   const box = progressBox('Update', 'Downloading…')
   try {
     await Promise.race([
-      bringUpToDate(update, t => box.setLabel(t)).then(() => { ready = update }),
+      bringUpToDate(update, s => box.setLabel(s)).then(() => { ready = update }),
       box.cancelled.then(() => { throw new Error('Cancelled.') }),
     ])
   } catch (e) {
@@ -195,14 +194,14 @@ async function offer(update: Update, manual: boolean): Promise<void> {
     return
   }
   box.close()
-  status(`Updated to ${latest}.`, 0)
+  status(t('Updated to {0}.', latest), 0)
   await restart(update)
 }
 
 // Offer to save the open document, then start the new version: on Windows
 // the installer does it as the app quits, elsewhere the app relaunches.
 export async function restart(update: Update | null = null): Promise<void> {
-  if (!(await offerSaveBefore('restarting'))) return
+  if (!(await offerSaveBefore(t('restarting')))) return
   await shutdownCompiles()
   try {
     if (update && installsOnQuit()) await update.install()

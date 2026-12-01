@@ -6,6 +6,7 @@ import { isTauri, platform } from '../../platform'
 import { aboutHtml, showAboutDialog, showCoffeeDialog, showHelpGuide, showShortcuts, type Library } from '../../ui/dialogs/HelpDialogs'
 import { registerActions } from '../actions'
 import { FEEDBACK_EMAIL, VERSION } from '../../version'
+import { t } from '../../i18n/index.ts'
 
 // The version a dependency was built against, as package.json pins it.
 function declared(name: string): string {
@@ -29,32 +30,30 @@ async function tauriVersion(): Promise<string | null> {
 }
 
 export async function aboutLibraries(): Promise<[Library[], string]> {
-  const tec = await platform().findTectonic().then(e => (e ? 'installed' : 'not found'), () => 'not found')
+  const tec = await platform().findTectonic().then(e => (e ? t('installed') : t('not found')), () => t('not found'))
   const tauri = await tauriVersion()
-  const pdfjsVersion = await import('pdfjs-dist').then(m => m.version, () => '(unknown)')
+  const pdfjsVersion = await import('pdfjs-dist').then(m => m.version, () => t('(unknown)'))
   const libraries: Library[] = [
     { name: 'React', version: reactVersion,
-      role: 'The entire GUI (ribbon, menus, the formatted-text page, dialogs).',
+      role: t('The entire GUI (ribbon, menus, the formatted-text page, dialogs).'),
       url: 'https://react.dev/' },
-    { name: 'Tauri', version: tauri ?? 'not running (browser preview)',
-      role: 'The desktop shell: the window, file access, running the engines and git.',
+    { name: 'Tauri', version: tauri ?? t('not running (browser preview)'),
+      role: t('The desktop shell: the window, file access, running the engines and git.'),
       url: 'https://tauri.app/' },
     { name: 'ProseMirror', version: declared('prosemirror-view'),
-      role: 'The editing core of the Visual tab: the document, selections and undo.',
+      role: t('The editing core of the Visual tab: the document, selections and undo.'),
       url: 'https://prosemirror.net/' },
     { name: 'PDF.js', version: pdfjsVersion,
-      role: 'Renders the live PDF preview pane and reads PDFs for the PDF importer.',
+      role: t('Renders the live PDF preview pane and reads PDFs for the PDF importer.'),
       url: 'https://mozilla.github.io/pdf.js/' },
-    { name: 'git2-rs (libgit2)', version: 'built in',
-      role: 'Drives the auto-commit on Save, the history viewer and the push to GitHub.',
+    { name: 'git2-rs (libgit2)', version: t('built in'),
+      role: t('Drives the auto-commit on Save, the history viewer and the push to GitHub.'),
       url: 'https://github.com/rust-lang/git2-rs' },
     { name: 'fflate', version: declared('fflate'),
-      role: 'Reads and writes the .ktex, .docx and Overleaf .zip archives.',
+      role: t('Reads and writes the .ktex, .docx and Overleaf .zip archives.'),
       url: 'https://github.com/101arrowz/fflate' },
     { name: 'tectonic', version: tec,
-      role: 'External LaTeX engine. Auto-downloads packages on first '
-        + 'compile; produces the PDF shown in the preview pane and '
-        + 'exported by File → Export → PDF.',
+      role: t('External LaTeX engine. Auto-downloads packages on first compile; produces the PDF shown in the preview pane and exported by File → Export → PDF.'),
       url: 'https://tectonic-typesetting.github.io/' },
   ]
   const runtime = `React ${reactVersion}` + (tauri ? ` · Tauri ${tauri}` : '')

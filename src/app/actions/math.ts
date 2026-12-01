@@ -10,6 +10,7 @@ import { appStore } from '../store'
 import { inlineRaw, mathBlock, mathInline, rawLatex } from '../../core/model'
 import { isTextModeSymbol } from '../../math/symbols'
 import { takeLabel } from '../../math/label'
+import { t } from '../../i18n/index.ts'
 
 // What the contextual Equation tab needs beyond EditorApi. The visual
 // editor implements these; until it does the buttons only report it.
@@ -158,7 +159,7 @@ registerActions({
     if (!e?.setEquationLabel) return
     const { promptText } = await import('../../ui/dialogs/EditorDialogs.tsx')
     const cur = e.equationLabel?.() ?? ''
-    const r = await promptText('Equation label', 'Label (e.g. eq:energy); empty removes it:', cur)
+    const r = await promptText(t('Equation label'), t('Label (e.g. eq:energy); empty removes it:'), cur)
     if (r === null) return
     e.setEquationLabel(r.trim().replace(/[\s{}]/g, '') || null)
   },

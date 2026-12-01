@@ -4,6 +4,7 @@
 // follows the document. The work is done by app/actions/chapters.ts.
 import { useEffect, useState } from 'react'
 import { openDialog, type Close } from './dialogHost'
+import { N_, t, useLanguage } from '../../i18n'
 import './editorDialogs.css'
 
 export interface ChapterRow {
@@ -40,18 +41,20 @@ export function chaptersDialog(api: ChaptersApi): Promise<null> {
 }
 
 const VIEWS: [ChapterView, string, string][] = [
-  ['all', 'All', 'Every chapter shown in the editor'],
-  ['one', 'One at a time', 'Only the chapter you go to is shown; the others are folded away'],
-  ['outline', 'Outline', 'Every chapter with its sections'],
+  ['all', N_('All'), N_('Every chapter shown in the editor')],
+  ['one', N_('One at a time'), N_('Only the chapter you go to is shown; the others are folded away')],
+  ['outline', N_('Outline'), N_('Every chapter with its sections')],
 ]
 
-const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
+// "1 chapter", "3 chapters": one sentence each, for the translations.
+const plural = (n: number, one: string, many: string) => (n === 1 ? t(one) : t(many, n))
 
 function Chapters({ api, close }: { api: ChaptersApi; close: Close<null> }) {
   const [rows, setRows] = useState(api.list)
   const [view, setView] = useState(api.view)
   const [drag, setDrag] = useState<number | null>(null)
   const [over, setOver] = useState<number | null>(null)
+  useLanguage()
   useEffect(() => api.subscribe(() => { setRows(api.list()); setView(api.view()) }), [api])
   const inPdf = rows.filter(r => r.compiled).length
   const shown = rows.filter(r => r.shown).length
@@ -61,25 +64,25 @@ function Chapters({ api, close }: { api: ChaptersApi; close: Close<null> }) {
   }, { figures: 0, tables: 0, equations: 0 })
   const title = api.documentTitle()
   return (
-    <div className='dlg dlg-ed dlg-chapters' role='dialog' aria-label='Chapters'
+    <div className='dlg dlg-ed dlg-chapters' role='dialog' aria-label={t('Chapters')}
       onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); close(null) } }}>
-      <div className='dlg-title'>Chapters</div>
+      <div className='dlg-title'>{t('Chapters')}</div>
       <div className='chx-head'>
         <div className='chx-doc'>
-          <div className='chx-doc-title'>{title || 'This document'}</div>
+          <div className='chx-doc-title'>{title || t('This document')}</div>
           <div className='chx-doc-sub'>
             {rows.length ? <>
-              <b>{plural(rows.length, 'chapter')}</b> · {inPdf === rows.length ? 'all in the PDF' : `${inPdf} in the PDF`}
-              {' · '}{shown === rows.length ? 'all shown' : `${shown} shown`}
-              {total.figures + total.tables + total.equations > 0 && <> · {plural(total.figures, 'figure')}, {plural(total.tables, 'table')}, {plural(total.equations, 'equation')}</>}
-            </> : 'One file holds every chapter: each Heading 1 starts one.'}
+              <b>{plural(rows.length, '1 chapter', '{0} chapters')}</b> · {inPdf === rows.length ? t('all in the PDF') : t('{0} in the PDF', inPdf)}
+              {' · '}{shown === rows.length ? t('all shown') : t('{0} shown', shown)}
+              {total.figures + total.tables + total.equations > 0 && <> · {plural(total.figures, '1 figure', '{0} figures')}, {plural(total.tables, '1 table', '{0} tables')}, {plural(total.equations, '1 equation', '{0} equations')}</>}
+            </> : t('One file holds every chapter: each Heading 1 starts one.')}
           </div>
         </div>
         {rows.length > 0 && (
-          <div className='chx-views' role='radiogroup' aria-label='Show the chapters'>
+          <div className='chx-views' role='radiogroup' aria-label={t('Show the chapters')}>
             {VIEWS.map(([v, label, tip]) => (
-              <button key={v} type='button' role='radio' aria-checked={view === v} className={view === v ? 'on' : ''} title={tip}
-                onClick={() => api.setView(v)}>{label}</button>
+              <button key={v} type='button' role='radio' aria-checked={view === v} className={view === v ? 'on' : ''} title={t(tip)}
+                onClick={() => api.setView(v)}>{t(label)}</button>
             ))}
           </div>
         )}
@@ -89,21 +92,19 @@ function Chapters({ api, close }: { api: ChaptersApi; close: Close<null> }) {
           <div className='chx-empty'>
             <div className='chx-empty-icon'>📚</div>
             {api.chapterClass() ? <>
-              <div className='chx-empty-title'>No chapters yet</div>
-              <div>Click <b>New chapter</b>, bring in a chapter you wrote elsewhere with <b>Add a file…</b>, or turn a line into Heading 1.
-                Every chapter stays inside this one .ktex file.</div>
+              <div className='chx-empty-title'>{t('No chapters yet')}</div>
+              <div>{t('Click New chapter, bring in a chapter you wrote elsewhere with Add a file…, or turn a line into Heading 1. Every chapter stays inside this one .ktex file.')}</div>
             </> : <>
-              <div className='chx-empty-title'>This document is an article</div>
-              <div>In an article a Heading 1 is a section. A thesis or a book is written in chapters: switch to the report class
-                (or a thesis class in Design ▸ Document type) and each Heading 1 becomes a chapter.</div>
-              <button type='button' className='chx-primary' onClick={() => api.useReportClass()}>Use the report class</button>
+              <div className='chx-empty-title'>{t('This document is an article')}</div>
+              <div>{t('In an article a Heading 1 is a section. A thesis or a book is written in chapters: switch to the report class (or a thesis class in Design ▸ Document type) and each Heading 1 becomes a chapter.')}</div>
+              <button type='button' className='chx-primary' onClick={() => api.useReportClass()}>{t('Use the report class')}</button>
             </>}
           </div>
         ) : (<>
           <div className='chx-bulk'>
-            <span>All chapters:</span>
-            <button type='button' onClick={() => api.setAll('compile', inPdf !== rows.length)}>{inPdf === rows.length ? 'Leave all out of the PDF' : 'Put all in the PDF'}</button>
-            <button type='button' onClick={() => api.setAll('show', shown !== rows.length)}>{shown === rows.length ? 'Fold all away' : 'Show all'}</button>
+            <span>{t('All chapters:')}</span>
+            <button type='button' onClick={() => api.setAll('compile', inPdf !== rows.length)}>{inPdf === rows.length ? t('Leave all out of the PDF') : t('Put all in the PDF')}</button>
+            <button type='button' onClick={() => api.setAll('show', shown !== rows.length)}>{shown === rows.length ? t('Fold all away') : t('Show all')}</button>
           </div>
           <div className='chx-list'>
             {rows.map((r, i) => {
@@ -116,20 +117,20 @@ function Chapters({ api, close }: { api: ChaptersApi; close: Close<null> }) {
                   onDragOver={e => { e.preventDefault(); setOver(i) }} onDragLeave={() => setOver(o => (o === i ? null : o))}
                   onDrop={e => { e.preventDefault(); const from = Number(e.dataTransfer.getData('text/plain') || drag); if (from !== i) api.move(from, i); setDrag(null); setOver(null) }}
                   onDragEnd={() => { setDrag(null); setOver(null) }}>
-                  <span className='chx-grip' title='Drag to move this chapter'>⠿</span>
+                  <span className='chx-grip' title={t('Drag to move this chapter')}>⠿</span>
                   <span className='chx-num'>{i + 1}</span>
                   <div className='chx-main'>
-                    <button type='button' className='chx-title' title='Go to this chapter' onClick={() => api.goTo(i)}>{r.title}</button>
+                    <button type='button' className='chx-title' title={t('Go to this chapter')} onClick={() => api.goTo(i)}>{r.title}</button>
                     <div className='chx-meta'>
                       {c && <>
-                        <span title='Paragraphs'>¶ {c.paragraphs}</span>
-                        {c.figures > 0 && <span title='Figures'>🖼 {c.figures}</span>}
-                        {c.tables > 0 && <span title='Tables'>▦ {c.tables}</span>}
-                        {c.equations > 0 && <span title='Equations'>∑ {c.equations}</span>}
+                        <span title={t('Paragraphs')}>¶ {c.paragraphs}</span>
+                        {c.figures > 0 && <span title={t('Figures')}>🖼 {c.figures}</span>}
+                        {c.tables > 0 && <span title={t('Tables')}>▦ {c.tables}</span>}
+                        {c.equations > 0 && <span title={t('Equations')}>∑ {c.equations}</span>}
                       </>}
-                      {r.current && <span className='chx-here'>you are here</span>}
-                      {!r.compiled && <span className='chx-tag out'>left out of the PDF</span>}
-                      {!r.shown && <span className='chx-tag'>folded away</span>}
+                      {r.current && <span className='chx-here'>{t('you are here')}</span>}
+                      {!r.compiled && <span className='chx-tag out'>{t('left out of the PDF')}</span>}
+                      {!r.shown && <span className='chx-tag'>{t('folded away')}</span>}
                     </div>
                     {secs.length > 0 && (view === 'outline'
                       ? <div className='chx-secs'>{secs.map((x, k) => (
@@ -138,25 +139,25 @@ function Chapters({ api, close }: { api: ChaptersApi; close: Close<null> }) {
                       : <div className='chx-secline' title={secs.map(x => x.title).join('\n')}>{secs.filter(x => x.level === 1).slice(0, 4).map(x => x.title).join(' · ')}{secs.filter(x => x.level === 1).length > 4 ? ' …' : ''}</div>)}
                   </div>
                   <div className='chx-toggles'>
-                    <label className={`chx-switch${r.compiled ? ' on' : ''}`} title={r.compiled ? 'In the PDF preview - click to leave it out (Export always keeps it)' : 'Left out of the PDF preview - click to put it back'}>
+                    <label className={`chx-switch${r.compiled ? ' on' : ''}`} title={r.compiled ? t('In the PDF preview - click to leave it out (Export always keeps it)') : t('Left out of the PDF preview - click to put it back')}>
                       <input type='checkbox' checked={r.compiled} onChange={e => api.setCompiled(i, e.target.checked)} />
-                      <span className='chx-knob' />In PDF
+                      <span className='chx-knob' />{t('In PDF')}
                     </label>
-                    <button type='button' className={`chx-eye${r.shown ? ' on' : ''}`} title={r.shown ? 'Shown in the editor - click to fold it away while you write' : 'Folded away - click to show it'}
-                      onClick={() => api.setShown(r.key, !r.shown)}>{r.shown ? '👁 Shown' : '◡ Folded'}</button>
+                    <button type='button' className={`chx-eye${r.shown ? ' on' : ''}`} title={r.shown ? t('Shown in the editor - click to fold it away while you write') : t('Folded away - click to show it')}
+                      onClick={() => api.setShown(r.key, !r.shown)}>{r.shown ? `👁 ${t('Shown')}` : `◡ ${t('Folded')}`}</button>
                   </div>
                 </div>
               )
             })}
           </div>
-          <div className='chx-tip'>Numbers stay as they are with every chapter in, even for the ones left out of the PDF. Drag ⠿ to reorder.</div>
+          <div className='chx-tip'>{t('Numbers stay as they are with every chapter in, even for the ones left out of the PDF. Drag ⠿ to reorder.')}</div>
         </>)}
       </div>
       <div className='dlg-buttons'>
-        <button type='button' className='chx-primary' onClick={() => api.add()}>＋ New chapter</button>
-        <button type='button' onClick={() => api.addFile()} title='Add another document (.ktex, Word, LaTeX, Markdown) at the end as a chapter: it is copied into this file'>Add a file as a chapter…</button>
+        <button type='button' className='chx-primary' onClick={() => api.add()}>＋ {t('New chapter')}</button>
+        <button type='button' onClick={() => api.addFile()} title={t('Add another document (.ktex, Word, LaTeX, Markdown) at the end as a chapter: it is copied into this file')}>{t('Add a file as a chapter…')}</button>
         <span style={{ flex: 1 }} />
-        <button type='button' onClick={() => close(null)}>Close</button>
+        <button type='button' onClick={() => close(null)}>{t('Close')}</button>
       </div>
     </div>
   )

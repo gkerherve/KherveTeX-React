@@ -3,6 +3,7 @@
 // the menu closes; a picked entry's action runs first.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { t } from '../i18n'
 import './drawing.css'
 
 export type MenuEntry =
@@ -26,7 +27,7 @@ function MenuList({ entries, x, y, onDone }: { entries: MenuEntry[]; x: number; 
       onMouseDown={e => e.stopPropagation()}>
       {entries.map((e, i) => {
         if (e === '-') return <div key={i} className='kd-menu-sep' />
-        if ('section' in e) return <div key={i} className='kd-menu-section'>{e.section}</div>
+        if ('section' in e) return <div key={i} className='kd-menu-section'>{t(e.section)}</div>
         return (
           <div key={i} className='kd-menu-item' style={e.disabled ? { color: '#a0a0a0' } : undefined}
             onMouseEnter={ev => {
@@ -44,7 +45,7 @@ function MenuList({ entries, x, y, onDone }: { entries: MenuEntry[]; x: number; 
             }}>
             {e.checked !== undefined && <span className='kd-check'>{e.checked ? '✓' : ''}</span>}
             {e.icon !== undefined && <span className='kd-icon'>{e.icon}</span>}
-            <span>{e.label}</span>
+            <span>{t(e.label)}</span>
             {e.sub && <span className='kd-sub'>▸</span>}
             {e.sub && open?.i === i && <MenuList entries={e.sub} x={open.x} y={open.y} onDone={onDone} />}
           </div>

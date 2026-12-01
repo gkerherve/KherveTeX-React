@@ -12,6 +12,7 @@ import { parseWidget } from '../core/widgets.ts'
 import { renderMath } from '../math/render.ts'
 import { tocBlock } from './toc.ts'
 import { isExamCover, isQuestionsBlock, parseQuestions, type ExamQuestion } from '../core/exam.ts'
+import { N_, t } from '../i18n/index.ts'
 
 // ---------------------------------------------------------- small parser
 
@@ -316,7 +317,7 @@ function solution(parent: HTMLElement, s: string, fontPx: number): void {
   const pop = div('kt-rl-solution', tag)
   const head = document.createElement('span')
   head.className = 'kt-rl-solhead'
-  head.textContent = 'Solution - not printed (the exam class prints it with \\printanswers)'
+  head.textContent = t('Solution - not printed (the exam class prints it with \\printanswers)')
   pop.appendChild(head)
   inlineInto(pop, s, fontPx)
   parent.append(' ', tag)
@@ -441,6 +442,12 @@ export function pictureWanted(text: string, cls: string): boolean {
 interface LookState { decos: DecorationSet; editing: boolean; pictures: RawPictures | null }
 const rawLookKey = new PluginKey<LookState>('kt-raw-look')
 
+// The pictures the page shows now (the Word export puts them in place of
+// the LaTeX it cannot write itself).
+export function rawPicturesOf(state: EditorState): RawPictures | null {
+  return rawLookKey.getState(state)?.pictures ?? null
+}
+
 // The compiled PDF's pictures of the document's LaTeX blocks (null: none).
 export function setRawPictures(view: EditorView, pictures: RawPictures | null): void {
   view.dispatch(view.state.tr.setMeta(rawLookKey, { pictures }).setMeta('addToHistory', false))
@@ -517,20 +524,21 @@ export function rawLookPlugin(meta: (state: EditorState) => DocMeta | null, font
           el.contentEditable = 'false'
           const isLetter = el.classList.contains('kt-rl-letter')
           if (exam) {
-            const name = isQuestionsBlock(text) ? 'Exam questions' : 'Exam cover'
-            el.title = `${name}: click to select, double-click to edit${rawLookHooks.exam ? '' : ' its LaTeX'}`
+            const name = isQuestionsBlock(text) ? N_('Exam questions') : N_('Exam cover')
+            el.title = rawLookHooks.exam ? t('{0}: click to select, double-click to edit', t(name))
+              : t('{0}: click to select, double-click to edit its LaTeX', t(name))
             const at = () => {
               const p = view.posAtDOM(el, 0)
               const before = view.state.doc.resolve(p).nodeBefore
               return before ? p - before.nodeSize : -1
             }
             const tag = div('kt-widget-tag')
-            tag.textContent = name
+            tag.textContent = t(name)
             const x = document.createElement('button')
             x.type = 'button'
             x.className = 'kt-widget-close'
             x.textContent = '\u00d7'
-            x.title = `Remove the ${name.toLowerCase()}`
+            x.title = name === 'Exam questions' ? t('Remove the exam questions') : t('Remove the exam cover')
             x.addEventListener('mousedown', e => {
               e.preventDefault()
               e.stopPropagation()
@@ -583,7 +591,7 @@ export function rawLookPlugin(meta: (state: EditorState) => DocMeta | null, font
           const mark = document.createElement('span')
           mark.className = 'kt-rl-mark'
           mark.textContent = 'TeX'
-          mark.title = `${text.trim()}\n\nPrints nothing. Click to edit its LaTeX.`
+          mark.title = `${text.trim()}\n\n${t('Prints nothing. Click to edit its LaTeX.')}`
           mark.addEventListener('mousedown', e => { e.preventDefault(); toCode(view, pos) })
           el.appendChild(mark)
           return el
@@ -604,7 +612,7 @@ export function rawLookPlugin(meta: (state: EditorState) => DocMeta | null, font
       decos.push(Decoration.widget(pos + node.nodeSize, (view: EditorView) => {
         const el = div('kt-rl kt-rl-pdf kt-widget')
         el.contentEditable = 'false'
-        el.title = 'Shown as in the PDF. Click to edit its LaTeX.'
+        el.title = t('Shown as in the PDF. Click to edit its LaTeX.')
         if (above !== null) el.style.marginTop = `${Math.max(0, above - 2)}px`
         if (below !== null) { el.style.marginBottom = `${Math.max(0, below - 0.3 * px)}px`; el.dataset.below = '1' }
         for (const p of pieces) {

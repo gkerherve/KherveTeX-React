@@ -7,17 +7,18 @@ import {
   formatReference, suggestKey, type BibItem, type RefFields, type TheBibliography,
 } from '../../core/bibliography'
 import { openDialog, type Close } from './dialogHost'
+import { N_, t } from '../../i18n'
 
 const EMPTY: RefFields = { authors: '', title: '', source: '', volume: '', pages: '', year: '', doi: '' }
 
 const FIELDS: [keyof RefFields, string, string][] = [
-  ['authors', 'Authors', 'A. Smith and B. Jones'],
-  ['title', 'Title', 'Thin oxide films on titanium'],
-  ['source', 'Journal / book', 'Surf. Sci.'],
-  ['volume', 'Volume', '12'],
-  ['pages', 'Pages', '101-109'],
-  ['year', 'Year', '2024'],
-  ['doi', 'DOI', '10.1016/j.susc.2024.01.001'],
+  ['authors', N_('Authors'), 'A. Smith and B. Jones'],
+  ['title', N_('Title'), 'Thin oxide films on titanium'],
+  ['source', N_('Journal / book'), 'Surf. Sci.'],
+  ['volume', N_('Volume'), '12'],
+  ['pages', N_('Pages'), '101-109'],
+  ['year', N_('Year'), '2024'],
+  ['doi', N_('DOI'), '10.1016/j.susc.2024.01.001'],
 ]
 
 function BibliographyDialog({ initial, close }: { initial: TheBibliography; close: Close<TheBibliography> }) {
@@ -61,37 +62,37 @@ function BibliographyDialog({ initial, close }: { initial: TheBibliography; clos
   const preview = formatReference(form)
 
   return (
-    <form className="dlg dlg-bib" role="dialog" aria-label="Bibliography"
+    <form className="dlg dlg-bib" role="dialog" aria-label={t('Bibliography')}
       onSubmit={e => { e.preventDefault(); close({ ...initial, items: items.filter(i => i.key.trim()) }) }}>
-      <div className="dlg-title">Bibliography</div>
+      <div className="dlg-title">{t('Bibliography')}</div>
       <div className="dlg-body dlg-bib-body">
-        <div className="dlg-bib-list" role="listbox" aria-label="References">
-          {items.length === 0 && <div className="dlg-muted">No references yet.</div>}
+        <div className="dlg-bib-list" role="listbox" aria-label={t('References')}>
+          {items.length === 0 && <div className="dlg-muted">{t('No references yet.')}</div>}
           {items.map((it, i) => (
             <div key={i} role="option" aria-selected={i === sel && !adding}
               className={'dlg-bib-row' + (i === sel && !adding ? ' on' : '')}
               onClick={() => { setSel(i); setAdding(false) }}>
               <span className="dlg-bib-num">{it.label || `[${i + 1}]`}</span>
-              <span className="dlg-bib-key">{it.key || '(no key)'}</span>
+              <span className="dlg-bib-key">{it.key || t('(no key)')}</span>
               <span className="dlg-bib-text">{it.text}</span>
             </div>
           ))}
         </div>
         <div className="dlg-bib-side">
           <div className="dlg-bib-tools">
-            <button type="button" onClick={() => setAdding(true)}>Add reference…</button>
-            <button type="button" onClick={addBlank}>Add blank</button>
-            <button type="button" disabled={sel < 0 || adding} onClick={() => move(-1)} aria-label="Move up">▲</button>
+            <button type="button" onClick={() => setAdding(true)}>{t('Add reference…')}</button>
+            <button type="button" onClick={addBlank}>{t('Add blank')}</button>
+            <button type="button" disabled={sel < 0 || adding} onClick={() => move(-1)} aria-label={t('Move up')}>▲</button>
             <button type="button" disabled={sel < 0 || adding || sel >= items.length - 1} onClick={() => move(1)}
-              aria-label="Move down">▼</button>
-            <button type="button" disabled={sel < 0 || adding} onClick={remove}>Remove</button>
+              aria-label={t('Move down')}>▼</button>
+            <button type="button" disabled={sel < 0 || adding} onClick={remove}>{t('Remove')}</button>
           </div>
           {adding ? (
             <div className="dlg-bib-edit">
               <div className="dlg-form">
                 {FIELDS.map(([k, label, hint]) => (
                   <label key={k} style={{ display: 'contents' }}>
-                    <span>{label}:</span>
+                    <span>{t(label)}:</span>
                     <input value={form[k]} placeholder={hint} autoFocus={k === 'authors'}
                       onChange={e => setForm({ ...form, [k]: e.target.value })} />
                   </label>
@@ -99,30 +100,30 @@ function BibliographyDialog({ initial, close }: { initial: TheBibliography; clos
               </div>
               <div className="dlg-muted">\bibitem{'{'}{suggestKey(form, keys)}{'}'} {preview || '…'}</div>
               <div className="dlg-bib-tools">
-                <button type="button" disabled={!preview} onClick={addFromForm}>Add to the list</button>
-                <button type="button" onClick={() => setAdding(false)}>Cancel</button>
+                <button type="button" disabled={!preview} onClick={addFromForm}>{t('Add to the list')}</button>
+                <button type="button" onClick={() => setAdding(false)}>{t('Cancel')}</button>
               </div>
             </div>
           ) : cur ? (
             <div className="dlg-bib-edit">
               <div className="dlg-form">
-                <label htmlFor="bib-key">Key:</label>
+                <label htmlFor="bib-key">{t('Key:')}</label>
                 <input id="bib-key" value={cur.key} onChange={e => edit({ key: e.target.value.replace(/[\s{},]/g, '') })} />
-                <label htmlFor="bib-label">Label:</label>
-                <input id="bib-label" value={cur.label} placeholder="(numbered)"
+                <label htmlFor="bib-label">{t('Label:')}</label>
+                <input id="bib-label" value={cur.label} placeholder={t('(numbered)')}
                   onChange={e => edit({ label: e.target.value })} />
               </div>
-              {dupes.has(cur.key) && <div className="dlg-warn">Another reference has this key.</div>}
-              <label htmlFor="bib-text">Reference (LaTeX):</label>
+              {dupes.has(cur.key) && <div className="dlg-warn">{t('Another reference has this key.')}</div>}
+              <label htmlFor="bib-text">{t('Reference (LaTeX):')}</label>
               <textarea id="bib-text" rows={6} value={cur.text} onChange={e => edit({ text: e.target.value })} />
-              <div className="dlg-muted">Cite it with Insert ▸ Citation, or \cite{'{'}{cur.key}{'}'}.</div>
+              <div className="dlg-muted">{t('Cite it with Insert ▸ Citation, or {0}.', `\\cite{${cur.key}}`)}</div>
             </div>
-          ) : <div className="dlg-muted">Add a reference to start the list.</div>}
+          ) : <div className="dlg-muted">{t('Add a reference to start the list.')}</div>}
         </div>
       </div>
       <div className="dlg-buttons">
-        <button type="submit">OK</button>
-        <button type="button" onClick={() => close(null)}>Cancel</button>
+        <button type="submit">{t('OK')}</button>
+        <button type="button" onClick={() => close(null)}>{t('Cancel')}</button>
       </div>
     </form>
   )
@@ -159,12 +160,12 @@ function InsertReferenceDialog({ initial, close }: { initial: BibItem[]; close: 
     setAdding(false)
   }
   return (
-    <form className="dlg dlg-bib" role="dialog" aria-label="Insert reference"
+    <form className="dlg dlg-bib" role="dialog" aria-label={t('Insert reference')}
       onSubmit={e => { e.preventDefault(); if (picked.length) close({ keys: picked, items }) }}>
-      <div className="dlg-title">Insert reference</div>
+      <div className="dlg-title">{t('Insert reference')}</div>
       <div className="dlg-body dlg-bib-body">
-        <div className="dlg-bib-list" role="listbox" aria-label="References" aria-multiselectable>
-          {items.length === 0 && <div className="dlg-muted">The document has no references yet — add one.</div>}
+        <div className="dlg-bib-list" role="listbox" aria-label={t('References')} aria-multiselectable>
+          {items.length === 0 && <div className="dlg-muted">{t('The document has no references yet — add one.')}</div>}
           {items.map((it, i) => (
             <div key={it.key + i} role="option" aria-selected={picked.includes(it.key)}
               className={'dlg-bib-row' + (picked.includes(it.key) ? ' on' : '')}
@@ -178,16 +179,16 @@ function InsertReferenceDialog({ initial, close }: { initial: BibItem[]; close: 
         </div>
         <div className="dlg-bib-side">
           <div className="dlg-bib-tools">
-            <button type="button" onClick={() => setAdding(true)}>New reference…</button>
+            <button type="button" onClick={() => setAdding(true)}>{t('New reference…')}</button>
             <button type="button" onClick={() => close({ keys: [], items: initial, library: true })}>
-              From a KherveRef library…</button>
+              {t('From a KherveRef library…')}</button>
           </div>
           {adding ? (
             <div className="dlg-bib-edit">
               <div className="dlg-form">
                 {FIELDS.map(([k, label, hint]) => (
                   <label key={k} style={{ display: 'contents' }}>
-                    <span>{label}:</span>
+                    <span>{t(label)}:</span>
                     <input value={form[k]} placeholder={hint} autoFocus={k === 'authors'}
                       onChange={e => setForm({ ...form, [k]: e.target.value })} />
                   </label>
@@ -195,21 +196,20 @@ function InsertReferenceDialog({ initial, close }: { initial: BibItem[]; close: 
               </div>
               <div className="dlg-muted">\bibitem{'{'}{suggestKey(form, keys)}{'}'} {preview || '…'}</div>
               <div className="dlg-bib-tools">
-                <button type="button" disabled={!preview} onClick={addFromForm}>Add and select</button>
-                <button type="button" onClick={() => setAdding(false)}>Cancel</button>
+                <button type="button" disabled={!preview} onClick={addFromForm}>{t('Add and select')}</button>
+                <button type="button" onClick={() => setAdding(false)}>{t('Cancel')}</button>
               </div>
             </div>
           ) : (
             <div className="dlg-muted">
-              Click the references to cite (several make one \cite{'{'}a,b{'}'}), then Insert.
-              A new reference is added to the document's reference list.
+              {t('Click the references to cite (several make one {0}), then Insert. A new reference is added to the document\'s reference list.', '\\cite{a,b}')}
             </div>
           )}
         </div>
       </div>
       <div className="dlg-buttons">
-        <button type="submit" disabled={!picked.length}>Insert</button>
-        <button type="button" onClick={() => close(null)}>Cancel</button>
+        <button type="submit" disabled={!picked.length}>{t('Insert')}</button>
+        <button type="button" onClick={() => close(null)}>{t('Cancel')}</button>
       </div>
     </form>
   )

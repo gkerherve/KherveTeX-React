@@ -15,6 +15,7 @@ import { importTex } from '../core/importers'
 import { ContextMenu, type ContextMenuState } from '../preview/ContextMenu'
 import { pdfApi } from '../preview/PdfView'
 import { setCommandChecked } from '../ui/commands'
+import { N_, t } from '../i18n'
 import { matchesOf, setCodeViewApi, type FindOpts } from './codeViewApi'
 import {
   completions, cursorSnippet, findSnippet, highlightLine, STATE_NORMAL, textUnderCursor, type Span,
@@ -132,14 +133,14 @@ export function CodeView() {
     try {
       parsed = importTex(src)
     } catch (exc) {
-      flashStatus(`LaTeX parse error: ${exc instanceof Error ? exc.message : exc}`)
+      flashStatus(t('LaTeX parse error: {0}', exc instanceof Error ? exc.message : exc))
       return
     }
     suppress.current = true
     try {
       replaceDoc(parsed, { dirty: true })
     } catch (exc) {
-      flashStatus(`Could not apply LaTeX changes: ${exc instanceof Error ? exc.message : exc}`)
+      flashStatus(t('Could not apply LaTeX changes: {0}', exc instanceof Error ? exc.message : exc))
     } finally {
       // The editor reports its reload on a debounce; release the flag
       // after that window so the round-trip doesn't overwrite the LaTeX.
@@ -327,10 +328,10 @@ export function CodeView() {
     const el = area.current
     if (!el || readOnly) return
     try {
-      const t = await navigator.clipboard.readText()
+      const clip = await navigator.clipboard.readText()
       el.focus()
-      if (!document.execCommand('insertText', false, t)) {
-        el.setRangeText(t, el.selectionStart, el.selectionEnd, 'end')
+      if (!document.execCommand('insertText', false, clip)) {
+        el.setRangeText(clip, el.selectionStart, el.selectionEnd, 'end')
         onChange(el.value)
       }
     } catch { /* clipboard access refused */ }
@@ -361,18 +362,18 @@ export function CodeView() {
             e.preventDefault()
             setMenu({
               x: e.clientX, y: e.clientY, items: [
-                { label: 'Undo', run: exec('undo'), disabled: readOnly },
-                { label: 'Redo', run: exec('redo'), disabled: readOnly },
+                { label: N_('Undo'), run: exec('undo'), disabled: readOnly },
+                { label: N_('Redo'), run: exec('redo'), disabled: readOnly },
                 '-',
-                { label: 'Cut', run: exec('cut'), disabled: readOnly },
-                { label: 'Copy', run: exec('copy') },
-                { label: 'Paste', run: () => void paste(), disabled: readOnly },
-                { label: 'Delete', run: exec('delete'), disabled: readOnly },
+                { label: N_('Cut'), run: exec('cut'), disabled: readOnly },
+                { label: N_('Copy'), run: exec('copy') },
+                { label: N_('Paste'), run: () => void paste(), disabled: readOnly },
+                { label: N_('Delete'), run: exec('delete'), disabled: readOnly },
                 '-',
-                { label: 'Select All', run: exec('selectAll') },
+                { label: N_('Select All'), run: exec('selectAll') },
                 '-',
-                { label: 'Show in Visual', run: showInVisual },
-                { label: 'Show in PDF', run: showInPdf },
+                { label: N_('Show in Visual'), run: showInVisual },
+                { label: N_('Show in PDF'), run: showInPdf },
               ],
             })
           }} />

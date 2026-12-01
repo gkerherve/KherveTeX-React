@@ -40,6 +40,7 @@ import { exists, readText, writeBytes, writeText } from './host'
 import { openModal, type Close } from './modal'
 import { PaintIcon, PenPreview, Swatch } from './paintIcons'
 import { showMenu, type MenuEntry } from './PopupMenu'
+import { N_, t } from '../i18n'
 import './drawing.css'
 
 // ------------------------------------------------------------ text metrics
@@ -67,59 +68,59 @@ function useBrowserMetrics(): void {
 export const PALETTE = ['#000000', '#ffffff', '#7a7a7a', '#1a6dd8', '#d8000c',
   '#0a8f3c', '#d96b00', '#8e44ad', '#f2c500', '#17a2b8']
 export const LINE_WIDTHS = [0.5, 1, 1.5, 2, 3, 4, 6, 8, 12]
-export const DASHES: [Dash, string][] = [['solid', 'Solid'], ['dash', 'Dashed'], ['dot', 'Dotted'], ['dashdot', 'Dash-dot']]
-export const HEADS: [string, string][] = [['filled', 'Filled'], ['open', 'Open'], ['stealth', 'Stealth'], ['double', 'Double-ended']]
-export const FILL_STYLES: [string, string][] = [['solid', 'Solid'], ['linear', 'Linear gradient'],
-  ['radial', 'Radial gradient'], ['sun', 'Sphere highlight']]
+export const DASHES: [Dash, string][] = [['solid', N_('Solid')], ['dash', N_('Dashed')], ['dot', N_('Dotted')], ['dashdot', N_('Dash-dot')]]
+export const HEADS: [string, string][] = [['filled', N_('Filled')], ['open', N_('Open')], ['stealth', N_('Stealth')], ['double', N_('Double-ended')]]
+export const FILL_STYLES: [string, string][] = [['solid', N_('Solid')], ['linear', N_('Linear gradient')],
+  ['radial', N_('Radial gradient')], ['sun', N_('Sphere highlight')]]
 
 // Single-button tools: [tool id, icon name, label, shortcut].
 export const DIRECT_TOOLS: [string, string, string, string | null][] = [
-  [POINTER, 'pointer', 'Select / move / resize (double-click: rotate)', 'V'],
-  [PENCIL, 'pencil', 'Pencil (freehand)', 'P'],
-  [ERASER, 'eraser', 'Eraser (removes shapes)', 'X'],
-  [BUCKET, 'bucket', 'Bucket fill', 'B'],
-  [PICKER, 'picker', 'Colour picker (Shift+click: fill colour)', 'K'],
-  [TEXT, 'text', 'Text', 'T'],
-  [LINE, 'line', 'Line', 'L'],
-  [ARROW, 'arrow', 'Arrow', 'A'],
-  [DIMENSION, 'dimension', 'Dimension line (length in mm)', 'M'],
-  [PROTRACTOR, 'protractor', 'Protractor (three clicks)', null],
-  [RECT, 'rect', 'Rectangle', 'R'],
-  [ROUNDRECT, 'roundrect', 'Rounded rectangle', null],
-  [CIRCLE, 'circle', 'Circle', 'C'],
-  [ELLIPSE, 'ellipse', 'Ellipse', 'E'],
-  [HALFCIRCLE, 'halfcircle', 'Half circle', null],
-  [QUARTERCIRCLE, 'quartercircle', 'Quarter circle', null],
+  [POINTER, 'pointer', N_('Select / move / resize (double-click: rotate)'), 'V'],
+  [PENCIL, 'pencil', N_('Pencil (freehand)'), 'P'],
+  [ERASER, 'eraser', N_('Eraser (removes shapes)'), 'X'],
+  [BUCKET, 'bucket', N_('Bucket fill'), 'B'],
+  [PICKER, 'picker', N_('Colour picker (Shift+click: fill colour)'), 'K'],
+  [TEXT, 'text', N_('Text'), 'T'],
+  [LINE, 'line', N_('Line'), 'L'],
+  [ARROW, 'arrow', N_('Arrow'), 'A'],
+  [DIMENSION, 'dimension', N_('Dimension line (length in mm)'), 'M'],
+  [PROTRACTOR, 'protractor', N_('Protractor (three clicks)'), null],
+  [RECT, 'rect', N_('Rectangle'), 'R'],
+  [ROUNDRECT, 'roundrect', N_('Rounded rectangle'), null],
+  [CIRCLE, 'circle', N_('Circle'), 'C'],
+  [ELLIPSE, 'ellipse', N_('Ellipse'), 'E'],
+  [HALFCIRCLE, 'halfcircle', N_('Half circle'), null],
+  [QUARTERCIRCLE, 'quartercircle', N_('Quarter circle'), null],
 ]
 
 // Dropdown shape groups: [title, [tool, label][]].
 export const SHAPE_GROUPS: [string, [string, string][]][] = [
-  ['Polygons', [[TRIANGLE, 'Triangle'], [RIGHT_TRIANGLE, 'Right triangle'], [DIAMOND, 'Diamond'],
-    [PARALLELOGRAM, 'Parallelogram'], [TRAPEZOID, 'Trapezoid'], [PENTAGON, 'Pentagon'], [HEXAGON, 'Hexagon'],
-    [HEPTAGON, 'Heptagon'], [OCTAGON, 'Octagon']]],
-  ['Stars & symbols', [[STAR, 'Star (5-point)'], [STAR6, 'Star (6-point)'], [PLUS, 'Cross / plus'],
-    [CHEVRON, 'Chevron'], [ARROW_RIGHT, 'Block arrow'], [LIGHTNING, 'Lightning bolt'], [HOUSE, 'House']]],
+  [N_('Polygons'), [[TRIANGLE, N_('Triangle')], [RIGHT_TRIANGLE, N_('Right triangle')], [DIAMOND, N_('Diamond')],
+    [PARALLELOGRAM, N_('Parallelogram')], [TRAPEZOID, N_('Trapezoid')], [PENTAGON, N_('Pentagon')], [HEXAGON, N_('Hexagon')],
+    [HEPTAGON, N_('Heptagon')], [OCTAGON, N_('Octagon')]]],
+  [N_('Stars & symbols'), [[STAR, N_('Star (5-point)')], [STAR6, N_('Star (6-point)')], [PLUS, N_('Cross / plus')],
+    [CHEVRON, N_('Chevron')], [ARROW_RIGHT, N_('Block arrow')], [LIGHTNING, N_('Lightning bolt')], [HOUSE, N_('House')]]],
 ]
 
 // Symbol libraries: [icon, tooltip, module key, placement tool].
 export const SYMBOL_LIBRARIES: [string, string, keyof typeof SYMBOL_MODULES, string][] = [
-  ['flowchart', 'Flowchart symbols', 'flowchart', FLOW_PLACE],
-  ['electrical', 'Electrical / circuit symbols', 'electrical', ELEC_PLACE],
-  ['optics', 'Optics (lasers, lenses, mirrors)', 'optics', OPTICS_PLACE],
-  ['maths', 'Maths (axes, graphs, vectors)', 'maths', MATH_PLACE],
-  ['labware', 'Lab glassware', 'labware', LABWARE_PLACE],
-  ['arrows', 'Annotation arrows & callouts', 'arrows', ARROW_PLACE],
+  ['flowchart', N_('Flowchart symbols'), 'flowchart', FLOW_PLACE],
+  ['electrical', N_('Electrical / circuit symbols'), 'electrical', ELEC_PLACE],
+  ['optics', N_('Optics (lasers, lenses, mirrors)'), 'optics', OPTICS_PLACE],
+  ['maths', N_('Maths (axes, graphs, vectors)'), 'maths', MATH_PLACE],
+  ['labware', N_('Lab glassware'), 'labware', LABWARE_PLACE],
+  ['arrows', N_('Annotation arrows & callouts'), 'arrows', ARROW_PLACE],
 ]
 
-export const CHEM_BONDS: [string, string][] = [[CHEM_SINGLE, 'Single bond'], [CHEM_CHAIN, 'Chain'],
-  [CHEM_DOUBLE, 'Double bond'], [CHEM_TRIPLE, 'Triple bond'], [CHEM_WEDGE, 'Wedge (up)'],
-  [CHEM_HASH, 'Hash (down)'], [CHEM_HBOND, 'Hydrogen bond']]
-export const CHEM_RINGS: [string, string][] = [[CHEM_BENZENE, 'Benzene'], [CHEM_CYCLOHEXANE, 'Cyclohexane'],
-  [CHEM_CYCLOPENTANE, 'Cyclopentane']]
+export const CHEM_BONDS: [string, string][] = [[CHEM_SINGLE, N_('Single bond')], [CHEM_CHAIN, N_('Chain')],
+  [CHEM_DOUBLE, N_('Double bond')], [CHEM_TRIPLE, N_('Triple bond')], [CHEM_WEDGE, N_('Wedge (up)')],
+  [CHEM_HASH, N_('Hash (down)')], [CHEM_HBOND, N_('Hydrogen bond')]]
+export const CHEM_RINGS: [string, string][] = [[CHEM_BENZENE, N_('Benzene')], [CHEM_CYCLOHEXANE, N_('Cyclohexane')],
+  [CHEM_CYCLOPENTANE, N_('Cyclopentane')]]
 
 const TYPE_NAMES: Record<string, string> = {
-  dimension: 'Dimension', arrow: 'Arrow', line: 'Line', roundrect: 'Rounded rectangle', rect: 'Rectangle',
-  ellipse: 'Ellipse', polygon: 'Polygon', arc: 'Arc', path: 'Path', image: 'Image', group: 'Group', text: 'Text',
+  dimension: N_('Dimension'), arrow: N_('Arrow'), line: N_('Line'), roundrect: N_('Rounded rectangle'), rect: N_('Rectangle'),
+  ellipse: N_('Ellipse'), polygon: N_('Polygon'), arc: N_('Arc'), path: N_('Path'), image: N_('Image'), group: N_('Group'), text: N_('Text'),
 }
 
 const FONT_FAMILIES = ['Helvetica', 'Arial', 'Times New Roman', 'Georgia', 'Courier New', 'Verdana',
@@ -284,7 +285,7 @@ function DrawingDialog({ imagesDir, existing, close, start }: Props) {
               sceneRef.current = s
             }
           } catch (e) {
-            setStatus(`Could not load drawing: ${e instanceof Error ? e.message : String(e)}`)
+            setStatus(t('Could not load drawing: {0}', e instanceof Error ? e.message : String(e)))
           }
         }
       } else {
@@ -1022,7 +1023,7 @@ function DrawingDialog({ imagesDir, existing, close, start }: Props) {
       const png = canvas ? await new Promise<Uint8Array | null>(res => canvas.toBlob(async b => res(b ? new Uint8Array(await b.arrayBuffer()) : null), 'image/png')) : null
       if (png) await writeBytes(target, png)
     } catch (e) {
-      setStatus(`Could not save: ${e instanceof Error ? e.message : String(e)}`)
+      setStatus(t('Could not save: {0}', e instanceof Error ? e.message : String(e)))
       return 'error'
     }
     return target
@@ -1035,7 +1036,7 @@ function DrawingDialog({ imagesDir, existing, close, start }: Props) {
   }
   const openInKhervePaint = async () => {
     if (!vectorItems(sceneRef.current).length && existing === null) {
-      setStatus('Draw something first: KhervePaint opens the saved drawing.')
+      setStatus(t('Draw something first: KhervePaint opens the saved drawing.'))
       return
     }
     const p = await save()
@@ -1090,19 +1091,19 @@ function DrawingDialog({ imagesDir, existing, close, start }: Props) {
     if (!sel.includes(it)) setSel([it])
     const ic = (n: string) => <PaintIcon name={n} size={18} />
     const entries: MenuEntry[] = []
-    if (it.type === 'text') entries.push({ label: 'Edit text', action: () => setEditing(it) })
-    entries.push({ label: 'Rotate', icon: ic('rotate'), action: () => { setSel([it]); setRotateTarget(it); centerOrigin(it) } },
-      { label: 'Duplicate', icon: ic('duplicate'), action: duplicate },
-      { label: 'Copy', icon: ic('copy'), action: copySelection },
-      { label: 'Delete', icon: ic('delete'), action: deleteSelection }, '-')
-    for (const [name, label] of [['front', 'Bring to front'], ['forward', 'Bring forward'], ['backward', 'Send backward'], ['back', 'Send to back']]) {
+    if (it.type === 'text') entries.push({ label: N_('Edit text'), action: () => setEditing(it) })
+    entries.push({ label: N_('Rotate'), icon: ic('rotate'), action: () => { setSel([it]); setRotateTarget(it); centerOrigin(it) } },
+      { label: N_('Duplicate'), icon: ic('duplicate'), action: duplicate },
+      { label: N_('Copy'), icon: ic('copy'), action: copySelection },
+      { label: N_('Delete'), icon: ic('delete'), action: deleteSelection }, '-')
+    for (const [name, label] of [['front', N_('Bring to front')], ['forward', N_('Bring forward')], ['backward', N_('Send backward')], ['back', N_('Send to back')]]) {
       entries.push({ label, icon: ic(name), action: () => doReorder(name) })
     }
-    entries.push('-', { label: 'Flip horizontal', icon: ic('flip_h'), action: () => mirror(true) },
-      { label: 'Flip vertical', icon: ic('flip_v'), action: () => mirror(false) })
-    if (it.type === 'group') entries.push({ label: 'Ungroup', icon: ic('ungroup'), action: ungroup })
-    else entries.push({ label: 'Group selection', icon: ic('group'), action: group },
-      { label: 'Break into edges', icon: ic('explode'), action: explode })
+    entries.push('-', { label: N_('Flip horizontal'), icon: ic('flip_h'), action: () => mirror(true) },
+      { label: N_('Flip vertical'), icon: ic('flip_v'), action: () => mirror(false) })
+    if (it.type === 'group') entries.push({ label: N_('Ungroup'), icon: ic('ungroup'), action: ungroup })
+    else entries.push({ label: N_('Group selection'), icon: ic('group'), action: group },
+      { label: N_('Break into edges'), icon: ic('explode'), action: explode })
     void showMenu(entries, ev.clientX, ev.clientY)
   }
 
@@ -1118,12 +1119,12 @@ function DrawingDialog({ imagesDir, existing, close, start }: Props) {
   }
   const chemMenu = (ev: React.MouseEvent) => {
     const r = (ev.currentTarget as HTMLElement).getBoundingClientRect()
-    void showMenu([{ section: 'Bonds' }, ...CHEM_BONDS.map(([t, label]) => ({ label, action: () => pickGrouped('chemistry', t) })),
-      { section: 'Rings' }, ...CHEM_RINGS.map(([t, label]) => ({ label, action: () => pickGrouped('chemistry', t) })),
-      { label: 'Atom / group label', sub: ATOMS.map(a => ({ label: a, action: () => { chemAtom.current = a; pickGrouped('chemistry', CHEM_ATOM) } })) }],
+    void showMenu([{ section: N_('Bonds') }, ...CHEM_BONDS.map(([t, label]) => ({ label, action: () => pickGrouped('chemistry', t) })),
+      { section: N_('Rings') }, ...CHEM_RINGS.map(([t, label]) => ({ label, action: () => pickGrouped('chemistry', t) })),
+      { label: N_('Atom / group label'), sub: ATOMS.map(a => ({ label: a, action: () => { chemAtom.current = a; pickGrouped('chemistry', CHEM_ATOM) } })) }],
     r.right, r.top)
   }
-  const libraryMenu = (ev: React.MouseEvent, key: keyof typeof SYMBOL_MODULES, t: string, icon: string) => {
+  const libraryMenu = (ev: React.MouseEvent, key: keyof typeof SYMBOL_MODULES, placeTool: string, icon: string) => {
     const r = (ev.currentTarget as HTMLElement).getBoundingClientRect()
     const mod = SYMBOL_MODULES[key] as SymbolModule
     const cats = mod.CATEGORIES ?? [['', Object.keys(mod.SIZES)]]
@@ -1133,8 +1134,8 @@ function DrawingDialog({ imagesDir, existing, close, start }: Props) {
       for (const name of names) {
         entries.push({ label: mod.LABELS[name] ?? name.replaceAll('_', ' '), action: () => {
           setSymbolPick(p => ({ ...p, [key]: name }))
-          pickGrouped(icon, t)
-          setStatus('Click on the canvas to place the symbol.')
+          pickGrouped(icon, placeTool)
+          setStatus(t('Click on the canvas to place the symbol.'))
         } })
       }
     }
@@ -1160,26 +1161,26 @@ function DrawingDialog({ imagesDir, existing, close, start }: Props) {
       {popup && <span style={{ position: 'absolute', right: 2, bottom: 0, fontSize: 8, color: '#555' }}>▼</span>}
     </button>
   )
-  const section = (title: string) => <div key={`s-${title}`} style={{ gridColumn: '1 / 3', textAlign: 'center', color: '#808080', fontSize: 10 }}>{title}</div>
+  const section = (title: string) => <div key={`s-${title}`} style={{ gridColumn: '1 / 3', textAlign: 'center', color: '#808080', fontSize: 10 }}>{t(title)}</div>
 
   const palette: ReactNode[] = []
-  DIRECT_TOOLS.forEach(([t, icon, label, sc], i) => {
-    if (i === 0) palette.push(section('Tools'))
-    if (t === LINE) palette.push(section('Lines'))
-    if (t === RECT) palette.push(section('Shapes'))
-    palette.push(btn(t, icon, sc ? `${label} (${sc})` : label, toolChecked(t), () => setTool(t)))
+  DIRECT_TOOLS.forEach(([id, icon, label, sc], i) => {
+    if (i === 0) palette.push(section(N_('Tools')))
+    if (id === LINE) palette.push(section(N_('Lines')))
+    if (id === RECT) palette.push(section(N_('Shapes')))
+    palette.push(btn(id, icon, sc ? `${t(label)} (${sc})` : t(label), toolChecked(id), () => setTool(id)))
   })
   for (const [title, members] of SHAPE_GROUPS) {
     const shown = groupPick[title] ?? members[0][0]
-    palette.push(btn(title, shown, title, groupChecked(title, members.map(m => m[0])), ev => groupMenu(ev, title, members), true))
+    palette.push(btn(title, shown, t(title), groupChecked(title, members.map(m => m[0])), ev => groupMenu(ev, title, members), true))
   }
-  palette.push(section('Symbols'))
-  palette.push(btn('chemistry', 'chemistry', 'Chemistry: bonds, rings, atoms', CHEM_TOOLS.includes(tool), chemMenu, true))
-  for (const [icon, tip, key, t] of SYMBOL_LIBRARIES) {
-    palette.push(btn(icon, icon, tip, tool === t, ev => libraryMenu(ev, key, t, icon), true))
+  palette.push(section(N_('Symbols')))
+  palette.push(btn('chemistry', 'chemistry', t('Chemistry: bonds, rings, atoms'), CHEM_TOOLS.includes(tool), chemMenu, true))
+  for (const [icon, tip, key, place] of SYMBOL_LIBRARIES) {
+    palette.push(btn(icon, icon, t(tip), tool === place, ev => libraryMenu(ev, key, place, icon), true))
   }
-  palette.push(section('Insert'))
-  palette.push(btn('image', 'image', 'Insert image…', false, insertImage))
+  palette.push(section(N_('Insert')))
+  palette.push(btn('image', 'image', t('Insert image…'), false, insertImage))
 
   const pr = single ? sceneBoundingRect(single) : null
   const mmK = 25.4 / Math.max(scene.dpi, 1)
@@ -1188,88 +1189,88 @@ function DrawingDialog({ imagesDir, existing, close, start }: Props) {
     const r = selBoxes.reduce((a, b) => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.max(a.x + a.w, b.x + b.w) - Math.min(a.x, b.x), h: Math.max(a.y + a.h, b.y + b.h) - Math.min(a.y, b.y) }))
     sizeText = `${(r.w * mmK).toFixed(1)} × ${(r.h * mmK).toFixed(1)} mm`
   } else if (single && pr) {
-    sizeText = isLine(single) ? `length ${(Math.hypot(single.x2 - single.x1, single.y2 - single.y1) * mmK).toFixed(1)} mm`
+    sizeText = isLine(single) ? t('length {0} mm', (Math.hypot(single.x2 - single.x1, single.y2 - single.y1) * mmK).toFixed(1))
       : `${(pr.w * mmK).toFixed(1)} × ${(pr.h * mmK).toFixed(1)} mm`
   }
   const labelled = single && ['rect', 'ellipse', 'roundrect', 'arc', 'polygon'].includes(single.type)
   const arrowRowOn = tool === ARROW || leaves(sel).some(it => it.type === 'arrow')
   const fillName = colorName(color(style.fillColor))
   const arrange: [string, string, () => void][] = [
-    ['front', 'Bring to front (Ctrl+Shift+])', () => doReorder('front')],
-    ['forward', 'Bring forward (Ctrl+])', () => doReorder('forward')],
-    ['backward', 'Send backward (Ctrl+[)', () => doReorder('backward')],
-    ['back', 'Send to back (Ctrl+Shift+[)', () => doReorder('back')],
-    ['group', 'Group (Ctrl+G)', group], ['ungroup', 'Ungroup (Ctrl+Shift+G)', ungroup],
-    ['flip_h', 'Flip horizontal', () => mirror(true)], ['flip_v', 'Flip vertical', () => mirror(false)],
-    ['rotate', 'Rotate (drag the round handle)', rotateMode], ['explode', 'Break shape into its edges', explode],
-    ['duplicate', 'Duplicate (Ctrl+D)', duplicate], ['delete', 'Delete (Del)', deleteSelection],
+    ['front', N_('Bring to front (Ctrl+Shift+])'), () => doReorder('front')],
+    ['forward', N_('Bring forward (Ctrl+])'), () => doReorder('forward')],
+    ['backward', N_('Send backward (Ctrl+[)'), () => doReorder('backward')],
+    ['back', N_('Send to back (Ctrl+Shift+[)'), () => doReorder('back')],
+    ['group', N_('Group (Ctrl+G)'), group], ['ungroup', N_('Ungroup (Ctrl+Shift+G)'), ungroup],
+    ['flip_h', N_('Flip horizontal'), () => mirror(true)], ['flip_v', N_('Flip vertical'), () => mirror(false)],
+    ['rotate', N_('Rotate (drag the round handle)'), rotateMode], ['explode', N_('Break shape into its edges'), explode],
+    ['duplicate', N_('Duplicate (Ctrl+D)'), duplicate], ['delete', N_('Delete (Del)'), deleteSelection],
   ]
   const fillMenu = (ev: React.MouseEvent) => {
     const r = (ev.currentTarget as HTMLElement).getBoundingClientRect()
     void showMenu([
-      { label: 'No Fill', icon: <Swatch color='#ffffff' none />, action: () => setFillEnabled(false) },
+      { label: N_('No Fill'), icon: <Swatch color='#ffffff' none />, action: () => setFillEnabled(false) },
       ...PALETTE.map(c => ({ label: c, icon: <Swatch color={c} />, action: () => setFillColor(c) })),
-      '-', { label: 'More Colours…', action: () => pickColor2(style.fillColor, setFillColor) },
+      '-', { label: N_('More Colours…'), action: () => pickColor2(style.fillColor, setFillColor) },
     ], r.left, r.bottom)
   }
 
   return (
     <div className='kd-dialog' style={{ width: 1280, height: 820 }} onKeyDown={onKeyDown}>
-      <div className='kd-titlebar'>{existing ? 'Edit Drawing' : 'Drawing'}</div>
+      <div className='kd-titlebar'>{existing ? t('Edit Drawing') : t('Drawing')}</div>
       <div className='kd-body' style={{ padding: '6px 8px 8px' }}>
         {/* options bar */}
         <div className='kd-row' style={{ background: '#fff', border: '1px solid #b4b4b4', borderRadius: 6, padding: '3px 6px', gap: 4, flexWrap: 'nowrap', overflow: 'hidden' }}>
-          <button type='button' className='kd-tb' title='Undo (Ctrl+Z)' disabled={histI.current <= 0} onClick={undo}>↶</button>
-          <button type='button' className='kd-tb' title='Redo (Ctrl+Shift+Z)' disabled={histI.current >= history.current.length - 1} onClick={redo}>↷</button>
+          <button type='button' className='kd-tb' title={t('Undo (Ctrl+Z)')} disabled={histI.current <= 0} onClick={undo}>↶</button>
+          <button type='button' className='kd-tb' title={t('Redo (Ctrl+Shift+Z)')} disabled={histI.current >= history.current.length - 1} onClick={redo}>↷</button>
           <span className='kd-vsep' style={{ width: 1, height: 22, background: '#c8c8c8' }} />
-          <span>Stroke</span>
-          <button type='button' className='kd-tb' title='Stroke colour' onClick={() => pickColor2(style.pen.color, setStrokeColor)}>
+          <span>{t('Stroke')}</span>
+          <button type='button' className='kd-tb' title={t('Stroke colour')} onClick={() => pickColor2(style.pen.color, setStrokeColor)}>
             <Swatch color={colorName(color(style.pen.color))} size={20} /></button>
-          <select title='Line width (px)' value={style.pen.width} onChange={e => setWidth(Number(e.target.value))}>
+          <select title={t('Line width (px)')} value={style.pen.width} onChange={e => setWidth(Number(e.target.value))}>
             {LINE_WIDTHS.map(w => <option key={w} value={w}>{w}</option>)}
           </select>
-          <span title='Line style' className='kd-row' style={{ gap: 0 }}>
+          <span title={t('Line style')} className='kd-row' style={{ gap: 0 }}>
             <PenPreview dash={style.pen.dash ?? 'solid'} />
             <select value={style.pen.dash ?? 'solid'} onChange={e => setDash(e.target.value as Dash)} style={{ minWidth: 30, width: 30 }}>
-              {DASHES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+              {DASHES.map(([k, l]) => <option key={k} value={k}>{t(l)}</option>)}
             </select>
           </span>
-          <span title='Arrowhead' className='kd-row' style={{ gap: 0, opacity: arrowRowOn ? 1 : 0.4 }}>
+          <span title={t('Arrowhead')} className='kd-row' style={{ gap: 0, opacity: arrowRowOn ? 1 : 0.4 }}>
             <PenPreview head={style.arrowHead} />
             <select disabled={!arrowRowOn} value={style.arrowHead} onChange={e => setHead(e.target.value)} style={{ minWidth: 30, width: 30 }}>
-              {HEADS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+              {HEADS.map(([k, l]) => <option key={k} value={k}>{t(l)}</option>)}
             </select>
           </span>
           <span style={{ width: 1, height: 22, background: '#c8c8c8' }} />
-          <label className='kd-row' title='Fill new shapes' style={{ gap: 3 }}>
-            <input type='checkbox' checked={style.fillEnabled} onChange={e => setFillEnabled(e.target.checked)} />Fill</label>
-          <button type='button' className='kd-tb' title='Fill colour' onClick={() => pickColor2(style.fillColor, setFillColor)}>
+          <label className='kd-row' title={t('Fill new shapes')} style={{ gap: 3 }}>
+            <input type='checkbox' checked={style.fillEnabled} onChange={e => setFillEnabled(e.target.checked)} />{t('Fill')}</label>
+          <button type='button' className='kd-tb' title={t('Fill colour')} onClick={() => pickColor2(style.fillColor, setFillColor)}>
             <Swatch color={fillName} size={20} /></button>
-          <select title='Fill style' value={style.fillStyle} onChange={e => setFillStyle(e.target.value)}>
-            {FILL_STYLES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          <select title={t('Fill style')} value={style.fillStyle} onChange={e => setFillStyle(e.target.value)}>
+            {FILL_STYLES.map(([k, l]) => <option key={k} value={k}>{t(l)}</option>)}
           </select>
-          <button type='button' className='kd-tb' title='Gradient end colour' disabled={style.fillStyle === 'solid'}
+          <button type='button' className='kd-tb' title={t('Gradient end colour')} disabled={style.fillStyle === 'solid'}
             onClick={() => pickColor2(style.fillColor2, setFillColor2)}><Swatch color={style.fillColor2} size={20} /></button>
           <span style={{ width: 1, height: 22, background: '#c8c8c8' }} />
-          <select title='Text font' style={{ maxWidth: 150 }} value={style.family} onChange={e => setFont({ family: e.target.value })}>
+          <select title={t('Text font')} style={{ maxWidth: 150 }} value={style.family} onChange={e => setFont({ family: e.target.value })}>
             {(FONT_FAMILIES.includes(style.family) ? FONT_FAMILIES : [style.family, ...FONT_FAMILIES]).map(f => <option key={f} value={f}>{f}</option>)}
           </select>
-          <span className='kd-row' style={{ gap: 2 }} title='Text size'>
+          <span className='kd-row' style={{ gap: 2 }} title={t('Text size')}>
             <input type='number' min={4} max={144} style={{ width: 52 }} value={style.size}
               onChange={e => setFont({ size: Math.max(4, Math.min(144, Math.round(Number(e.target.value) || 4))) })} />pt</span>
-          <button type='button' className={'kd-tb' + (style.bold ? ' checked' : '')} title='Bold text' onClick={() => setFont({ bold: !style.bold })}><b>B</b></button>
-          <button type='button' className={'kd-tb' + (style.italic ? ' checked' : '')} title='Italic text' onClick={() => setFont({ italic: !style.italic })}><i>I</i></button>
+          <button type='button' className={'kd-tb' + (style.bold ? ' checked' : '')} title={t('Bold text')} onClick={() => setFont({ bold: !style.bold })}><b>B</b></button>
+          <button type='button' className={'kd-tb' + (style.italic ? ' checked' : '')} title={t('Italic text')} onClick={() => setFont({ italic: !style.italic })}><i>I</i></button>
           <span style={{ width: 1, height: 22, background: '#c8c8c8' }} />
           {PALETTE.map(c => (
-            <button key={c} type='button' className='kd-tb' title={`${c} — click: stroke, right-click: fill`}
+            <button key={c} type='button' className='kd-tb' title={t('{0} — click: stroke, right-click: fill', c)}
               onClick={() => setStrokeColor(c)} onContextMenu={e => { e.preventDefault(); setFillColor(c) }}>
               <Swatch color={c} size={16} /></button>
           ))}
           <span className='kd-stretch' />
-          <button type='button' className='kd-tb' title='Zoom out' onClick={() => zoomBy(1 / 1.25)}>−</button>
-          <button type='button' className='kd-tb' title='Reset zoom to 100%' style={{ minWidth: 48 }} onClick={zoomReset}>{Math.round(zoom * 100)}%</button>
-          <button type='button' className='kd-tb' title='Zoom in' onClick={() => zoomBy(1.25)}>+</button>
-          <button type='button' className='kd-tb' title='Zoom to drawing' onClick={zoomToContent}><PaintIcon name='fit' size={20} /></button>
+          <button type='button' className='kd-tb' title={t('Zoom out')} onClick={() => zoomBy(1 / 1.25)}>−</button>
+          <button type='button' className='kd-tb' title={t('Reset zoom to 100%')} style={{ minWidth: 48 }} onClick={zoomReset}>{Math.round(zoom * 100)}%</button>
+          <button type='button' className='kd-tb' title={t('Zoom in')} onClick={() => zoomBy(1.25)}>+</button>
+          <button type='button' className='kd-tb' title={t('Zoom to drawing')} onClick={zoomToContent}><PaintIcon name='fit' size={20} /></button>
         </div>
 
         <div className='kd-row' style={{ flex: 1, minHeight: 0, alignItems: 'stretch', gap: 6 }}>
@@ -1327,82 +1328,82 @@ function DrawingDialog({ imagesDir, existing, close, start }: Props) {
           {/* properties */}
           <div style={{ width: 236, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
             <fieldset style={{ border: '1px solid #c8c8c8', borderRadius: 4, padding: '6px 8px 8px' }}>
-              <legend>Selection</legend>
+              <legend>{t('Selection')}</legend>
               <div className='kd-form'>
-                <label>Type</label><span>{!sel.length ? '—' : single ? TYPE_NAMES[single.type] : `${sel.length} items`}</span>
+                <label>{t('Type')}</label><span>{!sel.length ? '—' : single ? t(TYPE_NAMES[single.type]) : t('{0} items', sel.length)}</span>
                 <label>X</label>
                 <input type='number' step={1} disabled={!single} value={pr ? pr.x.toFixed(1) : '0.0'}
                   onChange={e => applyPosition(Number(e.target.value), null)} />
                 <label>Y</label>
                 <input type='number' step={1} disabled={!single} value={pr ? pr.y.toFixed(1) : '0.0'}
                   onChange={e => applyPosition(null, Number(e.target.value))} />
-                <label>Size</label><span>{sizeText}</span>
-                <label>Rotation</label>
+                <label>{t('Size')}</label><span>{sizeText}</span>
+                <label>{t('Rotation')}</label>
                 <input type='number' step={5} min={-360} max={360} disabled={!single} value={single ? single.rotation.toFixed(1) : '0.0'}
                   onChange={e => applyRotation(Number(e.target.value))} />
-                <label>Opacity</label>
+                <label>{t('Opacity')}</label>
                 <input type='number' min={0} max={100} disabled={!single} value={single ? Math.round(single.opacity * 100) : 100}
                   onChange={e => applyOpacity(Number(e.target.value))} />
-                <label>Label</label>
-                <input type='text' placeholder='Text inside the shape' disabled={!labelled}
+                <label>{t('Label')}</label>
+                <input type='text' placeholder={t('Text inside the shape')} disabled={!labelled}
                   key={single ? items.indexOf(single) : -1} defaultValue={labelled ? ((single as { label?: string }).label ?? '') : ''}
                   onBlur={e => applyLabel(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') applyLabel((e.target as HTMLInputElement).value) }} />
               </div>
             </fieldset>
             <fieldset style={{ border: '1px solid #c8c8c8', borderRadius: 4, padding: '6px 8px 8px' }}>
-              <legend>Shape Fill</legend>
+              <legend>{t('Shape Fill')}</legend>
               <button type='button' className='kd-btn' style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 6 }}
-                title='Fill the selected shapes and new ones with a colour, or leave them unfilled (No Fill)' onClick={fillMenu}>
+                title={t('Fill the selected shapes and new ones with a colour, or leave them unfilled (No Fill)')} onClick={fillMenu}>
                 {style.fillEnabled ? <Swatch color={fillName} /> : <Swatch color='#ffffff' none />}
-                <span className='kd-stretch' style={{ textAlign: 'left' }}>{style.fillEnabled ? `Fill: ${fillName}` : 'No Fill'}</span>▾
+                <span className='kd-stretch' style={{ textAlign: 'left' }}>{style.fillEnabled ? t('Fill: {0}', fillName) : t('No Fill')}</span>▾
               </button>
             </fieldset>
             <fieldset style={{ border: '1px solid #c8c8c8', borderRadius: 4, padding: 6 }}>
-              <legend>Arrange</legend>
+              <legend>{t('Arrange')}</legend>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 2 }}>
                 {arrange.map(([name, tip, fn]) => (
-                  <button key={name} type='button' className='kd-tb' title={tip} disabled={!sel.length} onClick={fn}>
+                  <button key={name} type='button' className='kd-tb' title={t(tip)} disabled={!sel.length} onClick={fn}>
                     <PaintIcon name={name} size={22} /></button>
                 ))}
               </div>
             </fieldset>
             <fieldset style={{ border: '1px solid #c8c8c8', borderRadius: 4, padding: '6px 8px 8px' }}>
-              <legend>Canvas</legend>
+              <legend>{t('Canvas')}</legend>
               <div className='kd-form'>
                 <span /><label className='kd-row'><input type='checkbox' checked={ui.showGrid}
-                  onChange={e => { setUi({ ...ui, showGrid: e.target.checked }); scene.showGrid = e.target.checked }} />Show grid</label>
+                  onChange={e => { setUi({ ...ui, showGrid: e.target.checked }); scene.showGrid = e.target.checked }} />{t('Show grid')}</label>
                 <span /><label className='kd-row'><input type='checkbox' checked={ui.snap}
-                  onChange={e => { setUi({ ...ui, snap: e.target.checked }); scene.snap = e.target.checked }} />Snap to grid</label>
-                <label>Grid</label>
+                  onChange={e => { setUi({ ...ui, snap: e.target.checked }); scene.snap = e.target.checked }} />{t('Snap to grid')}</label>
+                <label>{t('Grid')}</label>
                 <span className='kd-row' style={{ gap: 2 }}><input type='number' min={0.5} max={50} step={0.5} style={{ width: 70 }} value={ui.gridMm}
                   onChange={e => { const v = Math.max(0.5, Math.min(50, Number(e.target.value) || 0.5)); setUi({ ...ui, gridMm: v }); scene.gridMm = v }} />mm</span>
                 <span /><label className='kd-row'><input type='checkbox' checked={ui.rulers}
-                  onChange={e => setUi({ ...ui, rulers: e.target.checked })} />Rulers</label>
-                <label>Width</label>
+                  onChange={e => setUi({ ...ui, rulers: e.target.checked })} />{t('Rulers')}</label>
+                <label>{t('Width')}</label>
                 <span className='kd-row' style={{ gap: 2 }}><input type='number' min={50} max={20000} style={{ width: 80 }} value={Math.trunc(scene.width)}
                   onChange={e => { scene.width = Math.max(50, Math.min(20000, Math.trunc(Number(e.target.value) || 50))); capture() }} />px</span>
-                <label>Height</label>
+                <label>{t('Height')}</label>
                 <span className='kd-row' style={{ gap: 2 }}><input type='number' min={50} max={20000} style={{ width: 80 }} value={Math.trunc(scene.height)}
                   onChange={e => { scene.height = Math.max(50, Math.min(20000, Math.trunc(Number(e.target.value) || 50))); capture() }} />px</span>
                 <span />
                 <button type='button' className='kd-tb' style={{ flexDirection: 'row', justifyContent: 'flex-start' }}
-                  title="Shrink the page to the drawing's bounding box. The exported figure is always cropped to the content."
+                  title={t("Shrink the page to the drawing's bounding box. The exported figure is always cropped to the content.")}
                   onClick={() => { fitToContent(scene, null, 10); capture() }}>
-                  <PaintIcon name='fit' size={18} /> Crop page to drawing</button>
+                  <PaintIcon name='fit' size={18} /> {t('Crop page to drawing')}</button>
               </div>
             </fieldset>
             <div style={{ color: '#808080', fontSize: 11 }}>
-              Double-click a shape to rotate it, a text to edit it. Right-click for more. Shift/Ctrl+click adds to the selection.
+              {t('Double-click a shape to rotate it, a text to edit it. Right-click for more. Shift/Ctrl+click adds to the selection.')}
             </div>
           </div>
         </div>
 
         <div className='kd-row'>
           <span className='kd-stretch kd-muted'>{status}</span>
-          <button type='button' className='kd-btn default' onClick={() => void accept()}>OK</button>
-          <button type='button' className='kd-btn' title='Save this drawing and continue editing it in the full KhervePaint app. Its saves update the figure.'
-            onClick={() => void openInKhervePaint()}>Open in KhervePaint…</button>
-          <button type='button' className='kd-btn' onClick={() => close(null)}>Cancel</button>
+          <button type='button' className='kd-btn default' onClick={() => void accept()}>{t('OK')}</button>
+          <button type='button' className='kd-btn' title={t('Save this drawing and continue editing it in the full KhervePaint app. Its saves update the figure.')}
+            onClick={() => void openInKhervePaint()}>{t('Open in KhervePaint…')}</button>
+          <button type='button' className='kd-btn' onClick={() => close(null)}>{t('Cancel')}</button>
         </div>
       </div>
       <input ref={fileInput} type='file' accept='.png,.jpg,.jpeg,.bmp,.gif,.tif,.tiff,.webp,image/*' style={{ display: 'none' }}

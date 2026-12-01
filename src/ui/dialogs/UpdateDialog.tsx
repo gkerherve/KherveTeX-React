@@ -4,6 +4,7 @@
 // when there is nothing to accept. 480 x 320 at least, as setMinimumSize.
 import { escapeHtml } from '../../platform/MessageBox'
 import { openDialog } from './dialogHost'
+import { t } from '../../i18n'
 import './dialogs.css'
 
 export interface UpdateDialogOptions {
@@ -36,11 +37,11 @@ export function notesHtml(md: string): string {
 // exec() == QDialog.Accepted.
 export async function updateDialog(opts: UpdateDialogOptions): Promise<boolean> {
   const r = await openDialog<boolean>(close => (
-    <div className='dlg dlg-update' role='dialog' aria-modal='true' aria-label={opts.title}
+    <div className='dlg dlg-update' role='dialog' aria-modal='true' aria-label={t(opts.title)}
       style={{ minWidth: 480, minHeight: 320 }}>
-      <div className='dlg-title'>{opts.title}</div>
+      <div className='dlg-title'>{t(opts.title)}</div>
       <div className='dlg-body' style={{ flex: 1 }}>
-        <div style={{ whiteSpace: 'pre-wrap' }}>{opts.intro}</div>
+        <div style={{ whiteSpace: 'pre-wrap' }}>{t(opts.intro)}</div>
         {opts.notesMd && (
           <div className='dlg-update-notes' style={{
             flex: 1, minHeight: 160, overflow: 'auto', background: '#fff',
@@ -50,10 +51,10 @@ export async function updateDialog(opts: UpdateDialogOptions): Promise<boolean> 
       </div>
       <div className='dlg-buttons'>
         {opts.acceptText && (
-          <button type='button' autoFocus onClick={() => close(true)}>{opts.acceptText}</button>
+          <button type='button' autoFocus onClick={() => close(true)}>{t(opts.acceptText)}</button>
         )}
         <button type='button' autoFocus={!opts.acceptText} onClick={() => close(false)}>
-          {opts.acceptText ? 'Later' : 'Close'}
+          {opts.acceptText ? t('Later') : t('Close')}
         </button>
       </div>
     </div>

@@ -3,16 +3,17 @@
 // the top of a page...), as the letters after \begin{figure}.
 import type { Node as PMNode } from 'prosemirror-model'
 import type { EditorView } from 'prosemirror-view'
+import { N_, t } from '../i18n/index.ts'
 
 export const PLACEMENTS: { value: string; label: string; tip: string }[] = [
-  { value: '', label: 'Document default', tip: 'Exactly here when the document loads the float package (kTeX documents do), else the best place' },
-  { value: 'H', label: 'Exactly here [H]', tip: 'Never moves: stays where it is in the text (a page may end early to make room)' },
-  { value: 'h', label: 'Here if it fits [h]', tip: 'Here when there is room, else LaTeX moves it' },
-  { value: 'htbp', label: 'Best place [htbp]', tip: 'Here, at the top or bottom of a page, or on a page of floats: LaTeX chooses' },
-  { value: 'ht', label: 'Here or top [ht]', tip: 'Here, or at the top of the next page' },
-  { value: 't', label: 'Top of a page [t]', tip: 'At the top of this page or the next' },
-  { value: 'b', label: 'Bottom of a page [b]', tip: 'At the bottom of this page or the next' },
-  { value: 'p', label: 'Page of floats [p]', tip: 'On a page holding only figures and tables' },
+  { value: '', label: N_('Document default'), tip: N_('Exactly here when the document loads the float package (kTeX documents do), else the best place') },
+  { value: 'H', label: N_('Exactly here [H]'), tip: N_('Never moves: stays where it is in the text (a page may end early to make room)') },
+  { value: 'h', label: N_('Here if it fits [h]'), tip: N_('Here when there is room, else LaTeX moves it') },
+  { value: 'htbp', label: N_('Best place [htbp]'), tip: N_('Here, at the top or bottom of a page, or on a page of floats: LaTeX chooses') },
+  { value: 'ht', label: N_('Here or top [ht]'), tip: N_('Here, or at the top of the next page') },
+  { value: 't', label: N_('Top of a page [t]'), tip: N_('At the top of this page or the next') },
+  { value: 'b', label: N_('Bottom of a page [b]'), tip: N_('At the bottom of this page or the next') },
+  { value: 'p', label: N_('Page of floats [p]'), tip: N_('On a page holding only figures and tables') },
 ]
 
 // The short text the button shows.
@@ -69,7 +70,7 @@ function showMenu(button: HTMLElement, apply: (v: string) => void, current: stri
   menu.setAttribute('role', 'menu')
   const head = document.createElement('div')
   head.className = 'kt-place-head'
-  head.textContent = `Where LaTeX puts this ${what}`
+  head.textContent = what === 'table' ? t('Where LaTeX puts this table') : t('Where LaTeX puts this figure')
   menu.appendChild(head)
   const bang = current.startsWith('!')
   const base = current.replace(/^!/, '')
@@ -77,8 +78,8 @@ function showMenu(button: HTMLElement, apply: (v: string) => void, current: stri
     const item = document.createElement('button')
     item.type = 'button'
     item.className = 'kt-place-item' + (p.value === base ? ' on' : '')
-    item.textContent = (p.value === base ? '✓ ' : '') + p.label
-    item.title = p.tip
+    item.textContent = (p.value === base ? '✓ ' : '') + t(p.label)
+    item.title = t(p.tip)
     item.addEventListener('mousedown', e => {
       e.preventDefault()
       closeMenu()
@@ -92,8 +93,8 @@ function showMenu(button: HTMLElement, apply: (v: string) => void, current: stri
   const force = document.createElement('button')
   force.type = 'button'
   force.className = 'kt-place-item' + (bang ? ' on' : '')
-  force.textContent = (bang ? '✓ ' : '') + 'Ignore LaTeX\'s limits [!]'
-  force.title = 'Let LaTeX place it even where its rules on how many floats a page holds would stop it'
+  force.textContent = (bang ? '✓ ' : '') + t('Ignore LaTeX\'s limits [!]')
+  force.title = t('Let LaTeX place it even where its rules on how many floats a page holds would stop it')
   force.disabled = !base || base === 'H'
   force.addEventListener('mousedown', e => {
     e.preventDefault()
@@ -104,7 +105,7 @@ function showMenu(button: HTMLElement, apply: (v: string) => void, current: stri
   // Any letters: h, t, b, p, H and !, typed in (Enter applies them).
   const custom = document.createElement('label')
   custom.className = 'kt-place-custom'
-  custom.textContent = 'Letters: '
+  custom.textContent = t('Letters:') + ' '
   const input = document.createElement('input')
   input.value = current
   input.placeholder = 'htbp'
@@ -134,7 +135,8 @@ function button(current: () => string, apply: (v: string) => void, what: string,
   b.className = 'kt-place-btn' + (now ? ' set' : '')
   b.contentEditable = 'false'
   b.textContent = placementBadge(now)
-  b.title = `Placement of this ${what} in the PDF (LaTeX's [H], [htbp], [t]...)`
+  b.title = what === 'table' ? t('Placement of this table in the PDF (LaTeX\'s [H], [htbp], [t]...)')
+    : t('Placement of this figure in the PDF (LaTeX\'s [H], [htbp], [t]...)')
   b.addEventListener('mousedown', e => {
     e.preventDefault()
     e.stopPropagation()

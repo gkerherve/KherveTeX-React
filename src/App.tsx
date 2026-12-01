@@ -3,6 +3,7 @@
 // MainWindow in its default "PDF side panel" mode.
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type PointerEvent } from 'react'
 import { OnlineStrip } from './ui/OnlineStrip'
+import { t, useLanguage } from './i18n'
 import { useCommandState } from './ui/commands'
 import { MenuBar } from './ui/MenuBar'
 import { TitleBar, titleBarShown } from './ui/TitleBar'
@@ -81,6 +82,7 @@ function useWidth<T extends HTMLElement>() {
 }
 
 export default function App() {
+  useLanguage()
   const cmd = useCommandState()
   const [context, setContext] = useState<ContextKind | null>(null)
   const dark = useThemeName() === 'Dark'
@@ -266,16 +268,16 @@ export default function App() {
         <MenuBar cmd={cmd} />
         <Ribbon cmd={cmd} context={context} />
         <OnlineStrip />
-        <div className='workspace'>
+        <div className='workspace' dir='ltr'>
           <ProjectSidebar />
-          <div ref={deskRef} className={'desk' + (tab === 'continuous' ? ' desk-continuous' : '')} hidden={!isWritingTab(tab) || asIs} onClick={() => setContext(null)}
+          <div ref={deskRef} dir='ltr' className={'desk' + (tab === 'continuous' ? ' desk-continuous' : '')} hidden={!isWritingTab(tab) || asIs} onClick={() => setContext(null)}
             onScroll={syncPdf}>
             {beta && tab === 'visual' && (
               <div className='beta-strip' role='note'>
                 <span className='beta-tag'>beta</span>
                 <span>
-                  Page view in beta for {example && !isBetaPage(docClass, null) ? `"${example}"` : docClass}:
-                  page breaks, headers and footers may differ from the PDF. The PDF is the reference.
+                  {t('Page view in beta for {0}: page breaks, headers and footers may differ from the PDF. The PDF is the reference.',
+                    example && !isBetaPage(docClass, null) ? `"${t(example)}"` : docClass)}
                 </span>
               </div>
             )}
@@ -291,18 +293,16 @@ export default function App() {
               </div>
             </div>
           </div>
-          {tab === 'code' && <div className='code-pane'><CodeView /></div>}
+          {tab === 'code' && <div className='code-pane' dir='ltr'><CodeView /></div>}
           {isWritingTab(tab) && asIs && (
             <div className='code-pane asis-pane'>
               <div className='asis-card'>
-                <h3>This .tex is open as LaTeX, exactly as written</h3>
-                <p>Edit it in the <b>Code</b> tab: the PDF compiles it unchanged, with the class, styles,
-                  bibliography and pictures in its folder, and <b>Save</b> writes it back to the .tex.</p>
-                <p>To edit it on the page instead, kTeX can import it into the visual editor
-                  (a new, untitled document; the .tex itself stays as it is).</p>
+                <h3>{t('This .tex is open as LaTeX, exactly as written')}</h3>
+                <p>{t('Edit it in the Code tab: the PDF compiles it unchanged, with the class, styles, bibliography and pictures in its folder, and Save writes it back to the .tex.')}</p>
+                <p>{t('To edit it on the page instead, kTeX can import it into the visual editor (a new, untitled document; the .tex itself stays as it is).')}</p>
                 <div className='asis-buttons'>
-                  <button type='button' className='primary' onClick={() => appStore().set({ tab: 'code' })}>Go to the Code tab</button>
-                  <button type='button' onClick={() => { void import('./app/actions/file').then(m => m.editAsIsVisually()) }}>Edit it visually instead</button>
+                  <button type='button' className='primary' onClick={() => appStore().set({ tab: 'code' })}>{t('Go to the Code tab')}</button>
+                  <button type='button' onClick={() => { void import('./app/actions/file').then(m => m.editAsIsVisually()) }}>{t('Edit it visually instead')}</button>
                 </div>
               </div>
             </div>
@@ -312,13 +312,13 @@ export default function App() {
             <div className={'splitter' + (pdfFolded ? ' folded' : '')} onPointerDown={e => { if (!pdfFolded) dragSplitter(e) }}>
               <button type='button' className='splitter-fold' onPointerDown={e => e.stopPropagation()}
                 onClick={() => foldPdf(!pdfFolded)}
-                title={pdfFolded ? 'Show the PDF' : 'Hide the PDF'} aria-label={pdfFolded ? 'Show the PDF' : 'Hide the PDF'}>
+                title={pdfFolded ? t('Show the PDF') : t('Hide the PDF')} aria-label={pdfFolded ? t('Show the PDF') : t('Hide the PDF')}>
                 <svg width='8' height='12' viewBox='0 0 8 12' aria-hidden='true'>
                   <path d={pdfFolded ? 'M6 1 L1.5 6 L6 11' : 'M2 1 L6.5 6 L2 11'} fill='none' stroke='currentColor' strokeWidth='1.6' />
                 </svg>
               </button>
             </div>
-            <div ref={pdfRef} className='pdf-panel' style={{ width: pdfWidth }} hidden={pdfFolded}>
+            <div ref={pdfRef} dir='ltr' className='pdf-panel' style={{ width: pdfWidth }} hidden={pdfFolded}>
               <PdfPanel zoom={pdfZoom} fit={fitWidth && pdfManualZoom === null} />
             </div>
           </>}

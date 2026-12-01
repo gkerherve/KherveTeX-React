@@ -26,23 +26,36 @@ import { setSetting } from '../platform/settings.ts'
 import { ACCESS_LEVELS, type Access, type McpBridge } from './bridge.ts'
 import { cliCommand, Host, HOSTS, hostConfig, tomlEntry, type HostReport, type HostStatus } from './hosts.ts'
 import { hostIoReady, mcpBridge, startBridge } from './service.ts'
+import { N_, t, useLanguage } from '../i18n'
 import '../ui/dialogs/dialogs.css'
 import './mcp.css'
 
 // Access level → (label, what it means). Order matches ACCESS_LEVELS.
 const ACCESS_LABELS: [string, string][] = [
-  ['Read only', 'Read the document, its LaTeX and the compiled PDF.'],
-  ['Edit', 'Also write and restructure the document, compile, save in place.'],
-  ['Full (recommended)', 'Also open, import, save-as and export to files the assistant chooses.'],
+  [N_('Read only'), N_('Read the document, its LaTeX and the compiled PDF.')],
+  [N_('Edit'), N_('Also write and restructure the document, compile, save in place.')],
+  [N_('Full (recommended)'), N_('Also open, import, save-as and export to files the assistant chooses.')],
 ]
 
-const FLAVOURS = ['Claude Desktop / Cursor / Zed (JSON)', 'Claude Code (command line)', 'ChatGPT / Codex (~/.codex/config.toml)']
+const FLAVOURS = [N_('Claude Desktop / Cursor / Zed (JSON)'), N_('Claude Code (command line)'), N_('ChatGPT / Codex (~/.codex/config.toml)')]
 
-const TITLE = 'Connect to Claude or ChatGPT'
+const TITLE = N_('Connect to Claude or ChatGPT')
+
+// A host's state (hosts.ts HostStatus), as the list shows it.
+void [N_('not installed'), N_('not connected'), N_('connected (points elsewhere)'), N_('connected')]
+
+// What a connect or disconnect did (HostReport.action), {0} the application.
+const DID: Record<string, string> = {
+  added: N_('{0}: kTeX added.'),
+  updated: N_('{0}: kTeX updated.'),
+  removed: N_('{0}: kTeX removed.'),
+  'already absent': N_('{0}: kTeX already absent.'),
+}
 
 interface HostRow { status: HostStatus; connected: boolean; upToDate: boolean; path: string | null }
 
 function McpServerDialog({ bridge, close }: { bridge: McpBridge; close: () => void }) {
+  useLanguage()
   const [running, setRunning] = useState(bridge.isRunning())
   const [port, setPort] = useState(bridge.port())
   const [statusError, setStatusError] = useState(false)
@@ -114,12 +127,9 @@ function McpServerDialog({ bridge, close }: { bridge: McpBridge; close: () => vo
     setAccessState(level)
   }
 
-  let accessHint = ACCESS_LABELS[ACCESS_LEVELS.indexOf(access)][1]
+  let accessHint = t(ACCESS_LABELS[ACCESS_LEVELS.indexOf(access)][1])
   if (access === 'full') {
-    accessHint += ' That is real code running in this process, with '
-      + 'your permissions — the same reach as a =PY cell '
-      + 'you typed yourself, so connect only applications '
-      + 'you trust. Drop to Edit on a shared machine.'
+    accessHint += ' ' + t('That is real code running in this process, with your permissions — the same reach as a =PY cell you typed yourself, so connect only applications you trust. Drop to Edit on a shared machine.')
   }
 
   const selected: Host | null = HOSTS[row] ?? null
@@ -127,23 +137,22 @@ function McpServerDialog({ bridge, close }: { bridge: McpBridge; close: () => vo
 
   // _report: what a connect/disconnect actually did.
   const report = async (result: HostReport) => {
-    const name = result.host || 'host'
+    const name = result.host || t('host')
     if (!result.ok) {
-      await warning(TITLE, result.error ?? `Could not configure ${name}.`)
+      await warning(TITLE, result.error ?? t('Could not configure {0}.', name))
       void refreshHosts()
       return
     }
-    const lines = [`${name}: kTeX ${result.action ?? 'updated'}.`, `File: ${result.path ?? ''}`]
-    if (result.backup) lines.push(`Previous version saved as ${result.backup}`)
-    if (result.restart) lines.push(`\nRestart ${name} for it to take effect.`)
+    const action = result.action ?? 'updated'
+    const lines = [DID[action] ? t(DID[action], name) : `${name}: kTeX ${action}.`, t('File: {0}', result.path ?? '')]
+    if (result.backup) lines.push(t('Previous version saved as {0}', result.backup))
+    if (result.restart) lines.push('\n' + t('Restart {0} for it to take effect.', name))
     if (result.action !== 'removed') {
       // The step with no visible cue: a correctly connected assistant sits
       // there doing nothing until a chat names this application.
-      lines.push(`\nThen mention kTeX in your chat with ${name} `
-        + '— say "in kTeX, proofread section 2" or "put my Word file ~/Documents/report.docx into kTeX" — '
-        + 'and it will work in the open document.')
+      lines.push('\n' + t('Then mention kTeX in your chat with {0} — say "in kTeX, proofread section 2" or "put my Word file ~/Documents/report.docx into kTeX" — and it will work in the open document.', name))
     }
-    await information(TITLE, lines.join('\n'))
+    await information(t(TITLE), lines.join('\n'))
     void refreshHosts()
   }
 
@@ -153,7 +162,7 @@ function McpServerDialog({ bridge, close }: { bridge: McpBridge; close: () => vo
     if (bridge.isRunning()) return true
     await onToggled(true)
     if (bridge.isRunning()) return true
-    await warning(TITLE, 'kTeX could not open its local connection (another program may hold the port).')
+    await warning(t(TITLE), t('kTeX could not open its local connection (another program may hold the port).'))
     return false
   }
 
@@ -173,18 +182,18 @@ function McpServerDialog({ bridge, close }: { bridge: McpBridge; close: () => vo
       if (h.manual || !(await h.exists()) || (await h.upToDate())) continue
       const r = await h.connect()
       if (r.ok) done.push(h.label)
-      else failed.push(`${h.label}: ${r.error ?? 'failed'}`)
+      else failed.push(`${h.label}: ${r.error ?? t('failed')}`)
     }
     void refreshHosts()
     if (!done.length && !failed.length) {
-      await information(TITLE, 'Every application found on this computer is already connected.')
+      await information(t(TITLE), t('Every application found on this computer is already connected.'))
       return
     }
     const lines: string[] = []
-    if (done.length) lines.push(`Connected: ${done.join(', ')}.`, 'Quit and reopen each of them so they load kTeX.')
-    if (failed.length) lines.push('', 'Not connected:', ...failed)
-    lines.push('', 'Then say "kTeX" in the chat, e.g. "in kTeX, put my Word file ~/Documents/report.docx into kTeX".')
-    await (failed.length ? warning : information)(TITLE, lines.join('\n'))
+    if (done.length) lines.push(t('Connected: {0}.', done.join(', ')), t('Quit and reopen each of them so they load kTeX.'))
+    if (failed.length) lines.push('', t('Not connected:'), ...failed)
+    lines.push('', t('Then say "kTeX" in the chat, e.g. "in kTeX, put my Word file ~/Documents/report.docx into kTeX".'))
+    await (failed.length ? warning : information)(t(TITLE), lines.join('\n'))
   }
 
   // Add KherveTeX to a config file the user points us at.
@@ -194,8 +203,8 @@ function McpServerDialog({ bridge, close }: { bridge: McpBridge; close: () => vo
   const onOtherHost = async () => {
     if (!(await ensureRunning())) return
     const picked = await platform().openFileDialog({
-      title: "Choose the client's MCP config file",
-      filters: [{ name: 'JSON config', extensions: ['json'] }, { name: 'All files', extensions: [] }],
+      title: t("Choose the client's MCP config file"),
+      filters: [{ name: t('JSON config'), extensions: ['json'] }, { name: t('All files'), extensions: [] }],
     })
     if (!picked?.length) return
     const path = picked[0]
@@ -215,8 +224,8 @@ function McpServerDialog({ bridge, close }: { bridge: McpBridge; close: () => vo
 
   const onDisconnect = async () => {
     if (!selected) return
-    if (!(await question(TITLE, `Remove kTeX from ${selected.label}'s configuration?\n`
-      + 'Other servers are left untouched.'))) return
+    if (!(await question(t(TITLE), t("Remove kTeX from {0}'s configuration?", selected.label) + '\n'
+      + t('Other servers are left untouched.')))) return
     await report(await selected.disconnect())
   }
 
@@ -224,45 +233,41 @@ function McpServerDialog({ bridge, close }: { bridge: McpBridge; close: () => vo
 
   const hostHint: string[] = []
   if (selected) {
-    if (selected.manual) hostHint.push('Cannot be edited automatically.')
-    if (selected.note) hostHint.push(selected.note)
+    if (selected.manual) hostHint.push(t('Cannot be edited automatically.'))
+    if (selected.note) hostHint.push(t(selected.note))
   }
 
   return (
-    <div className='dlg dlg-mcp' role='dialog' aria-label={TITLE}>
-      <div className='dlg-title'>{TITLE}</div>
+    <div className='dlg dlg-mcp' role='dialog' aria-label={t(TITLE)}>
+      <div className='dlg-title'>{t(TITLE)}</div>
       <div className='dlg-body mcp-body'>
         <div>
-          Let Claude or ChatGPT read and edit this document directly — no API key, it uses the login you
-          already have. Works with <b>Claude Desktop</b>, <b>Claude Code</b>, the <b>ChatGPT</b> desktop app
-          and Codex, and with Cursor, Cline, VS Code and LM Studio.<br /><br />
-          It can import a Word, LibreOffice, PDF or LaTeX file, check the import against the original and fix
-          it, edit, compile, and export to PDF, Word or LaTeX. Every change it makes is undoable with Ctrl+Z.
+          {t('Let Claude or ChatGPT read and edit this document directly — no API key, it uses the login you already have. Works with Claude Desktop, Claude Code, the ChatGPT desktop app and Codex, and with Cursor, Cline, VS Code and LM Studio.')}<br /><br />
+          {t('It can import a Word, LibreOffice, PDF or LaTeX file, check the import against the original and fix it, edit, compile, and export to PDF, Word or LaTeX. Every change it makes is undoable with Ctrl+Z.')}
         </div>
         <label className='mcp-check'>
           <input type='checkbox' checked={running} onChange={e => { void onToggled(e.target.checked) }} />
-          Let assistants connect to this document
+          {t('Let assistants connect to this document')}
         </label>
         <div className='mcp-status'>
           {statusError
-            ? <><b>Could not open a local port.</b> Another process may be holding it.</>
+            ? <><b>{t('Could not open a local port.')}</b> {t('Another process may be holding it.')}</>
             : running
-              ? <><b style={{ color: '#2e7d32' }}>Listening</b> on 127.0.0.1:{port}<br />endpoint file: {endpoint}</>
-              : <><b style={{ color: '#b71c1c' }}>Stopped</b> — no assistant can reach this document.</>}
+              ? <><b style={{ color: '#2e7d32' }}>{t('Listening')}</b> {t('on {0}', `127.0.0.1:${port}`)}<br />{t('endpoint file: {0}', endpoint)}</>
+              : <><b style={{ color: '#b71c1c' }}>{t('Stopped')}</b> — {t('no assistant can reach this document.')}</>}
         </div>
         <div className='mcp-row'>
-          <span>The assistant may:</span>
+          <span>{t('The assistant may:')}</span>
           <select value={ACCESS_LEVELS.indexOf(access)} onChange={e => onAccessChanged(Number(e.target.value))}>
-            {ACCESS_LABELS.map(([label, tip], i) => <option key={label} value={i} title={tip}>{label}</option>)}
+            {ACCESS_LABELS.map(([label, tip], i) => <option key={label} value={i} title={t(tip)}>{t(label)}</option>)}
           </select>
         </div>
         <div className='mcp-hint'>{accessHint}</div>
 
         <fieldset className='mcp-group'>
-          <legend>Connect an application</legend>
+          <legend>{t('Connect an application')}</legend>
           <div>
-            Press <b>Connect all</b> to set up every application found on this computer, or pick one and press
-            Connect — kTeX writes itself into that application's own settings, so there is no file to edit.
+            {t("Press Connect all to set up every application found on this computer, or pick one and press Connect — kTeX writes itself into that application's own settings, so there is no file to edit.")}
           </div>
           <div className='mcp-list mcp-hosts' role='listbox'>
             {HOSTS.map((h, i) => {
@@ -271,22 +276,22 @@ function McpServerDialog({ bridge, close }: { bridge: McpBridge; close: () => vo
               return (
                 <div key={h.key} role='option' aria-selected={i === row}
                   className={`${cls}${i === row ? ' selected' : ''}`} onMouseDown={() => setRow(i)}>
-                  {h.label}{st ? ` — ${st}` : ''}
+                  {h.label}{st ? ` — ${t(st)}` : ''}
                 </div>
               )
             })}
           </div>
           <div className='mcp-buttons'>
             <button onClick={() => { void onConnectAll() }}
-              title='Connect every application found on this computer'><b>Connect all</b></button>
+              title={t('Connect every application found on this computer')}><b>{t('Connect all')}</b></button>
             <button disabled={!selected || selected.manual} onClick={() => { void onConnect() }}>
-              {sel && sel.connected && !sel.upToDate ? 'Update entry' : 'Connect'}
+              {sel && sel.connected && !sel.upToDate ? t('Update entry') : t('Connect')}
             </button>
             <button disabled={!selected || !sel?.connected || selected.manual} onClick={() => { void onDisconnect() }}>
-              Disconnect
+              {t('Disconnect')}
             </button>
-            <button title="Pick any MCP client's JSON config file and add kTeX to it."
-              onClick={() => { void onOtherHost() }}>Other application…</button>
+            <button title={t("Pick any MCP client's JSON config file and add kTeX to it.")}
+              onClick={() => { void onOtherHost() }}>{t('Other application…')}</button>
           </div>
           <div className='mcp-hint mcp-select'>
             {hostHint.join('  ')}{sel?.path ? <>{hostHint.length ? '  ' : ''}<i>{sel.path}</i></> : null}
@@ -294,32 +299,28 @@ function McpServerDialog({ bridge, close }: { bridge: McpBridge; close: () => vo
         </fieldset>
 
         <div className='mcp-row'>
-          <span>Or set it up by hand:</span>
+          <span>{t('Or set it up by hand:')}</span>
           <select value={flavour} onChange={e => setFlavour(Number(e.target.value))}>
-            {FLAVOURS.map((f, i) => <option key={f} value={i}>{f}</option>)}
+            {FLAVOURS.map((f, i) => <option key={f} value={i}>{t(f)}</option>)}
           </select>
         </div>
         <textarea className='mcp-snippet' readOnly value={snippet} spellCheck={false} />
 
         <div>
-          <b>Then say &quot;kTeX&quot; in the chat.</b> The assistant only reaches for this document when you
-          point it here &mdash; <i>&quot;in kTeX, tighten the introduction and add a results table&quot;</i>, or
-          <i> &quot;put my Word document ~/Documents/report.docx into kTeX and fix what the import got
-          wrong&quot;</i>. After that it carries on in the open document.<br /><br />
-          Quit and reopen the application after connecting &mdash; it reads its tool list once at startup
-          &mdash; and leave kTeX running with the box above ticked.
+          <b>{t('Then say "kTeX" in the chat.')}</b> {t('The assistant only reaches for this document when you point it here — "in kTeX, tighten the introduction and add a results table", or "put my Word document ~/Documents/report.docx into kTeX and fix what the import got wrong". After that it carries on in the open document.')}<br /><br />
+          {t('Quit and reopen the application after connecting — it reads its tool list once at startup — and leave kTeX running with the box above ticked.')}
         </div>
 
         <fieldset className='mcp-group'>
-          <legend>Recent activity</legend>
+          <legend>{t('Recent activity')}</legend>
           <div className='mcp-list mcp-activity'>
             {activity.map((a, i) => <div key={i}>{a}</div>)}
           </div>
         </fieldset>
       </div>
       <div className='dlg-buttons'>
-        <button onClick={copy}>Copy</button>
-        <button onClick={close}>Close</button>
+        <button onClick={copy}>{t('Copy')}</button>
+        <button onClick={close}>{t('Close')}</button>
       </div>
     </div>
   )

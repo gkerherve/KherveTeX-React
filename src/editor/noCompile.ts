@@ -9,6 +9,7 @@ import { Decoration, DecorationSet } from 'prosemirror-view'
 import { NOT_COMPILE_END, NOT_COMPILE_START } from '../core/compiler.ts'
 import * as M from '../core/model.ts'
 import { blockToPM } from './convert.ts'
+import { t } from '../i18n/index.ts'
 
 export const isNcStart = (n: PMNode) => n.type.name === 'raw_latex' && n.textContent.trim() === NOT_COMPILE_START
 export const isNcEnd = (n: PMNode) => n.type.name === 'raw_latex' && n.textContent.trim() === NOT_COMPILE_END
@@ -142,8 +143,10 @@ function summary(inner: Top[]): string {
     const head = /^(.{4,80}?[.:])\s/.exec(text)?.[1]
     title = head ?? (text.length > 60 ? text.slice(0, 60) + '…' : text)
   }
-  const n = (k: number, one: string) => (k ? `${k} ${one}${k > 1 ? 's' : ''}` : '')
-  const what = [n(p, 'paragraph'), n(eq, 'equation'), n(fig, 'figure'), n(tab, 'table'), n(other, 'block')].filter(Boolean).join(', ')
+  const n = (k: number, one: string, many: string) => (k ? (k > 1 ? many : one) : '')
+  const what = [n(p, t('{0} paragraph', p), t('{0} paragraphs', p)), n(eq, t('{0} equation', eq), t('{0} equations', eq)),
+    n(fig, t('{0} figure', fig), t('{0} figures', fig)), n(tab, t('{0} table', tab), t('{0} tables', tab)),
+    n(other, t('{0} block', other), t('{0} blocks', other))].filter(Boolean).join(', ')
   return [title, what].filter(Boolean).join(' · ')
 }
 
@@ -171,8 +174,8 @@ function foldDecos(doc: PMNode, open: number[]): DecorationSet {
       const b = document.createElement('button')
       b.type = 'button'
       b.className = 'kt-nc-toggle'
-      b.textContent = isOpen ? 'Hide' : 'Show'
-      b.title = isOpen ? 'Fold this part away again: the page is then laid out as the PDF prints it' : 'Open this part to read or edit it (it stays out of the PDF)'
+      b.textContent = isOpen ? t('Hide') : t('Show')
+      b.title = isOpen ? t('Fold this part away again: the page is then laid out as the PDF prints it') : t('Open this part to read or edit it (it stays out of the PDF)')
       b.addEventListener('mousedown', ev => {
         ev.preventDefault()
         ev.stopPropagation()

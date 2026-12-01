@@ -3,11 +3,15 @@
 // the on-screen label.
 import type { TemplateGroup } from './equations.ts'
 
+// N_ of src/i18n (not imported: the tests' Node build checks this file):
+// marks English shown in the dialogs, translated where it is drawn.
+const N_ = <T extends string>(text: T): T => text
+
 // \Kstroke renders a capital K with a diagonal stroke through the right
 // leg — a Breton spelling abbreviation the author uses for surnames like
 // "Kerherve". The serializer provides the macro in the preamble.
 export const SYMBOL_GROUPS: TemplateGroup[] = [
-  ["Greek (lowercase)", [
+  [N_("Greek (lowercase)"), [
     ["\\alpha", "α"],
     ["\\beta", "β"],
     ["\\gamma", "γ"],
@@ -38,7 +42,7 @@ export const SYMBOL_GROUPS: TemplateGroup[] = [
     ["\\psi", "ψ"],
     ["\\omega", "ω"],
   ]],
-  ["Greek (uppercase)", [
+  [N_("Greek (uppercase)"), [
     ["\\Gamma", "Γ"],
     ["\\Delta", "Δ"],
     ["\\Theta", "Θ"],
@@ -51,7 +55,7 @@ export const SYMBOL_GROUPS: TemplateGroup[] = [
     ["\\Psi", "Ψ"],
     ["\\Omega", "Ω"],
   ]],
-  ["Operators", [
+  [N_("Operators"), [
     ["\\pm", "±"],
     ["\\mp", "∓"],
     ["\\times", "×"],
@@ -69,7 +73,7 @@ export const SYMBOL_GROUPS: TemplateGroup[] = [
     ["\\dagger", "†"],
     ["\\ddagger", "‡"],
   ]],
-  ["Relations", [
+  [N_("Relations"), [
     ["\\leq", "≤"],
     ["\\geq", "≥"],
     ["\\neq", "≠"],
@@ -92,7 +96,7 @@ export const SYMBOL_GROUPS: TemplateGroup[] = [
     ["\\parallel", "∥"],
     ["\\mid", "∣"],
   ]],
-  ["Arrows", [
+  [N_("Arrows"), [
     ["\\to", "→"],
     ["\\leftarrow", "←"],
     ["\\rightarrow", "→"],
@@ -109,7 +113,7 @@ export const SYMBOL_GROUPS: TemplateGroup[] = [
     ["\\longrightarrow", "⟶"],
     ["\\longleftarrow", "⟵"],
   ]],
-  ["Calculus", [
+  [N_("Calculus"), [
     ["\\int", "∫"],
     ["\\iint", "∬"],
     ["\\iiint", "∭"],
@@ -126,7 +130,7 @@ export const SYMBOL_GROUPS: TemplateGroup[] = [
     ["\\sup", "sup"],
     ["\\inf", "inf"],
   ]],
-  ["Logic & sets", [
+  [N_("Logic & sets"), [
     ["\\forall", "∀"],
     ["\\exists", "∃"],
     ["\\nexists", "∄"],
@@ -144,7 +148,7 @@ export const SYMBOL_GROUPS: TemplateGroup[] = [
     ["\\mathbb{Q}", "ℚ"],
     ["\\mathbb{C}", "ℂ"],
   ]],
-  ["Misc & punctuation", [
+  [N_("Misc & punctuation"), [
     ["\\degree", "°"],
     ["\\angle", "∠"],
     ["\\triangle", "△"],
@@ -163,7 +167,7 @@ export const SYMBOL_GROUPS: TemplateGroup[] = [
     ["\\textregistered", "®"],
     ["\\texttrademark", "™"],
   ]],
-  ["Accents (over a letter)", [
+  [N_("Accents (over a letter)"), [
     ["\\hat{a}", "â"],
     ["\\bar{a}", "ā"],
     ["\\tilde{a}", "ã"],

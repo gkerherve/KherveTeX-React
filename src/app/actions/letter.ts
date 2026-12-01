@@ -10,6 +10,7 @@ import { editor } from '../../editor/controller.ts'
 import { argOf, rawLookHooks } from '../../editor/rawLook.ts'
 import { officeDialog, type OfficeField } from '../../ui/dialogs/OfficeDialog.tsx'
 import { registerActions } from '../actions.ts'
+import { t } from '../../i18n/index.ts'
 
 // LaTeX to the text shown in a field, and back.
 const show = (s: string | null) => (s ?? '').replace(/\s*\\\\\s*/g, '\n').replace(/\\([&%#_$])/g, '$1').replace(/\\ /g, ' ').replace(/~/g, ' ').trim()
@@ -92,17 +93,17 @@ async function editLetter(): Promise<void> {
   })()
   const f = (key: string, label: string, value: string | null, more: Partial<OfficeField> = {}): OfficeField => ({ key, label, value: show(value), ...more })
   const fields: OfficeField[] = koma
-    ? [f('fromname', 'Your name', komavar(pre, 'fromname')), f('fromaddress', 'Your address', komavar(pre, 'fromaddress'), { type: 'textarea' }),
-      f('fromemail', 'Email', komavar(pre, 'fromemail')), f('fromphone', 'Phone', komavar(pre, 'fromphone')),
-      f('date', 'Date (empty: today)', komavar(pre, 'date')), f('to', 'To (name and address)', recipient, { type: 'textarea' }),
-      f('subject', 'Subject', komavar(pre, 'subject')), f('opening', 'Opening', find(blocks, 'opening')),
-      f('closing', 'Closing', find(blocks, 'closing')), f('signature', 'Signature', komavar(pre, 'signature'), { type: 'textarea' }),
-      f('encl', 'Enclosures', find(blocks, 'encl')), f('cc', 'Copy to (cc)', find(blocks, 'cc'))]
-    : [f('address', 'Your name and address', argOf(pre, 'address'), { type: 'textarea' }), f('date', 'Date (empty: today)', argOf(pre, 'date')),
-      f('to', 'To (name and address)', recipient, { type: 'textarea' }), f('opening', 'Opening', find(blocks, 'opening')),
-      f('closing', 'Closing', find(blocks, 'closing')), f('signature', 'Signature (name, role)', argOf(pre, 'signature'), { type: 'textarea' }),
-      f('encl', 'Enclosures', find(blocks, 'encl')), f('cc', 'Copy to (cc)', find(blocks, 'cc'))]
-  const r = await officeDialog('Letter', fields)
+    ? [f('fromname', t('Your name'), komavar(pre, 'fromname')), f('fromaddress', t('Your address'), komavar(pre, 'fromaddress'), { type: 'textarea' }),
+      f('fromemail', t('Email'), komavar(pre, 'fromemail')), f('fromphone', t('Phone'), komavar(pre, 'fromphone')),
+      f('date', t('Date (empty: today)'), komavar(pre, 'date')), f('to', t('To (name and address)'), recipient, { type: 'textarea' }),
+      f('subject', t('Subject'), komavar(pre, 'subject')), f('opening', t('Opening'), find(blocks, 'opening')),
+      f('closing', t('Closing'), find(blocks, 'closing')), f('signature', t('Signature'), komavar(pre, 'signature'), { type: 'textarea' }),
+      f('encl', t('Enclosures'), find(blocks, 'encl')), f('cc', t('Copy to (cc)'), find(blocks, 'cc'))]
+    : [f('address', t('Your name and address'), argOf(pre, 'address'), { type: 'textarea' }), f('date', t('Date (empty: today)'), argOf(pre, 'date')),
+      f('to', t('To (name and address)'), recipient, { type: 'textarea' }), f('opening', t('Opening'), find(blocks, 'opening')),
+      f('closing', t('Closing'), find(blocks, 'closing')), f('signature', t('Signature (name, role)'), argOf(pre, 'signature'), { type: 'textarea' }),
+      f('encl', t('Enclosures'), find(blocks, 'encl')), f('cc', t('Copy to (cc)'), find(blocks, 'cc'))]
+  const r = await officeDialog(t('Letter'), fields)
   if (!r) return
   const v = (k: string) => tex(r.values[k] ?? '')
   // The preamble: sender, date, subject, signature.

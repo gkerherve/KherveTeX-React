@@ -68,6 +68,7 @@ import { tocBlock } from './toc.ts'
 import { resetReviewColumn, ReviewMargin } from './reviewMargin.ts'
 import { absoluteFigurePaths, imageFiles, isPicturePaste } from './pictureTransfer.ts'
 import { resolvedSourceDir } from '../app/compile.ts'
+import { t } from '../i18n/index.ts'
 
 let current: EditorController | null = null
 
@@ -1594,10 +1595,10 @@ export class EditorController implements ViewHost {
     const cls = (meta.documentclass || '').toLowerCase()
     const disabled: Record<number, string> = {}
     if (!M.classSupportsChapter(meta.documentclass)) {
-      disabled[-5] = `Chapter is only available in the book, report and memoir document classes — the current class is '${meta.documentclass}'.`
+      disabled[-5] = t('Chapter is only available in the book, report and memoir document classes — the current class is \'{0}\'.', meta.documentclass)
     }
     if (cls !== 'beamer') {
-      disabled[-6] = `Frame is only available in the beamer document class — the current class is '${meta.documentclass}'.`
+      disabled[-6] = t('Frame is only available in the beamer document class — the current class is \'{0}\'.', meta.documentclass)
     }
     setRibbonWidgets({
       styleLevel: level, numberedEnabled: isHeading, numbered: isHeading ? C.isHeadingNumbered(s) : true,

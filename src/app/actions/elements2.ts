@@ -10,6 +10,7 @@ import * as W from '../../editor/widgetCommands.ts'
 import { formDialog, iconPickerDialog } from '../../ui/dialogs/EditorDialogs.tsx'
 import { registerActions, type Handler } from '../actions.ts'
 import { appStore } from '../store.ts'
+import { t } from '../../i18n/index.ts'
 
 const run = (cmd: C.Command): boolean => editor()?.run(cmd) ?? false
 const sync = () => editor()?.syncToolbar()
@@ -44,28 +45,28 @@ export async function editMore(): Promise<boolean> {
   switch (w.widget.kind) {
     case 'pullquote': {
       const q = d as PullQuoteData
-      const r = await formDialog('Edit pull quote', [
-        { key: 'text', label: 'Quotation:', value: q.text, type: 'textarea', rows: 4 },
-        { key: 'author', label: 'Who said it (optional):', value: q.author },
+      const r = await formDialog(t('Edit pull quote'), [
+        { key: 'text', label: t('Quotation:'), value: q.text, type: 'textarea', rows: 4 },
+        { key: 'author', label: t('Who said it (optional):'), value: q.author },
       ])
       if (r) run(W.updateWidget<'pullquote'>(x => { x.text = r.text.trim(); x.author = r.author.trim() }))
       break
     }
     case 'sidebar': {
       const b = d as SidebarData
-      const r = await formDialog('Edit sidebar', [
-        { key: 'title', label: 'Title (optional):', value: b.title },
-        { key: 'text', label: 'Text:', value: b.text, type: 'textarea', help: 'A blank line starts a new paragraph.' },
+      const r = await formDialog(t('Edit sidebar'), [
+        { key: 'title', label: t('Title (optional):'), value: b.title },
+        { key: 'text', label: t('Text:'), value: b.text, type: 'textarea', help: t('A blank line starts a new paragraph.') },
       ])
       if (r) run(W.updateWidget<'sidebar'>(x => { x.title = r.title.trim(); x.text = r.text.trim() }))
       break
     }
     case 'rating': {
       const g = d as RatingData
-      const r = await formDialog('Edit ratings', [
-        { key: 'items', label: 'One per line:', type: 'textarea', help: 'Label: score, e.g. "Comfort: 4.5" (halves allowed).',
+      const r = await formDialog(t('Edit ratings'), [
+        { key: 'items', label: t('One per line:'), type: 'textarea', help: t('Label: score, e.g. "Comfort: 4.5" (halves allowed).'),
           value: g.items.map(i => `${i.label}: ${i.value}`).join('\n') },
-        { key: 'max', label: 'Out of:', value: String(g.max), type: 'number' },
+        { key: 'max', label: t('Out of:'), value: String(g.max), type: 'number' },
       ])
       if (r) run(W.updateWidget<'rating'>(x => {
         x.max = Math.max(1, Math.min(10, Math.round(num(r.max)) || 5))
@@ -75,8 +76,8 @@ export async function editMore(): Promise<boolean> {
     }
     case 'gauge': {
       const g = d as GaugeData
-      const r = await formDialog('Edit gauges', [{ key: 'items', label: 'One per line:', type: 'textarea',
-        help: 'Label: percentage, e.g. "Budget used: 64".', value: g.items.map(i => `${i.label}: ${i.value}`).join('\n') }])
+      const r = await formDialog(t('Edit gauges'), [{ key: 'items', label: t('One per line:'), type: 'textarea',
+        help: t('Label: percentage, e.g. "Budget used: 64".'), value: g.items.map(i => `${i.label}: ${i.value}`).join('\n') }])
       if (r) run(W.updateWidget<'gauge'>(x => {
         x.items = lines(r.items).map(l => { const m = /^(.*?)[:\t]\s*([\d.,]+)\s*%?\s*$/.exec(l); return m ? { label: m[1].trim(), value: num(m[2]) } : { label: l, value: 0 } })
       }))
@@ -84,8 +85,8 @@ export async function editMore(): Promise<boolean> {
     }
     case 'steps': {
       const g = d as StepsData
-      const r = await formDialog('Edit steps', [{ key: 'steps', label: 'One step per line:', type: 'textarea',
-        help: 'Title | text, e.g. "Measure | Collect the data".', value: g.steps.map(x => `${x.title} | ${x.text}`).join('\n') }])
+      const r = await formDialog(t('Edit steps'), [{ key: 'steps', label: t('One step per line:'), type: 'textarea',
+        help: t('Title | text, e.g. "Measure | Collect the data".'), value: g.steps.map(x => `${x.title} | ${x.text}`).join('\n') }])
       if (r) run(W.updateWidget<'steps'>(x => {
         x.steps = lines(r.steps).map(l => { const [t = '', ...rest] = l.split('|').map(p => p.trim()); return { title: t, text: rest.join(' | ') } })
       }))
@@ -93,12 +94,12 @@ export async function editMore(): Promise<boolean> {
     }
     case 'gantt': {
       const g = d as GanttData
-      const r = await formDialog('Edit Gantt chart', [
-        { key: 'tasks', label: 'One task per line:', type: 'textarea', rows: 10,
-          help: 'Task | first period | last period, e.g. "Experiments | 3 | 8". A milestone: "* Submission | 12".',
+      const r = await formDialog(t('Edit Gantt chart'), [
+        { key: 'tasks', label: t('One task per line:'), type: 'textarea', rows: 10,
+          help: t('Task | first period | last period, e.g. "Experiments | 3 | 8". A milestone: "* Submission | 12".'),
           value: g.tasks.map(t => t.milestone ? `* ${t.name} | ${t.start}` : `${t.name} | ${t.start} | ${t.end}`).join('\n') },
-        { key: 'periods', label: 'Number of periods:', value: String(g.periods), type: 'number' },
-        { key: 'unit', label: 'Period name:', value: g.unit, type: 'select', options: ['Day', 'Week', 'Month', 'Quarter', 'Year'] },
+        { key: 'periods', label: t('Number of periods:'), value: String(g.periods), type: 'number' },
+        { key: 'unit', label: t('Period name:'), value: g.unit, type: 'select', options: ['Day', 'Week', 'Month', 'Quarter', 'Year'] },
       ])
       if (r) run(W.updateWidget<'gantt'>(x => {
         x.periods = Math.max(1, Math.min(60, Math.round(num(r.periods)) || 12))
@@ -115,10 +116,10 @@ export async function editMore(): Promise<boolean> {
     case 'chart': {
       const g = d as ChartData
       const csv = [['', ...g.series.map(x => x.name)].join(', '), ...g.labels.map((l, i) => [l, ...g.series.map(x => x.values[i] ?? 0)].join(', '))].join('\n')
-      const r = await formDialog('Edit chart', [
-        { key: 'title', label: 'Title (optional):', value: g.title },
-        { key: 'data', label: 'Data:', value: csv, type: 'code', rows: 10,
-          help: 'First line: the series names after a comma. Then one line per label: label, value, value… (a pie uses the first value).' },
+      const r = await formDialog(t('Edit chart'), [
+        { key: 'title', label: t('Title (optional):'), value: g.title },
+        { key: 'data', label: t('Data:'), value: csv, type: 'code', rows: 10,
+          help: t('First line: the series names after a comma. Then one line per label: label, value, value… (a pie uses the first value).') },
       ])
       if (r) run(W.updateWidget<'chart'>(x => {
         const rows = lines(r.data).map(l => l.split(/[,;\t]/).map(c => c.trim()))
@@ -149,7 +150,7 @@ const actions: Record<string, Handler> = {
   ins_icon: async () => {
     const name = await iconPickerDialog(ICONS)
     if (!name) return
-    if (!run(W.insertIcon({ color: '1F6FB5', size: 'normalsize', name }))) status('Put the caret in the text where the icon belongs.')
+    if (!run(W.insertIcon({ color: '1F6FB5', size: 'normalsize', name }))) status(t('Put the caret in the text where the icon belongs.'))
     sync()
   },
   // Table ▸ Chart from Table: a bar chart of the table's numbers, after it.
@@ -158,7 +159,7 @@ const actions: Record<string, Handler> = {
     const rows = s && W.currentTableRows(s)
     if (!rows) return
     const data = chartFromRows(rows)
-    if (!data) { status('No numbers to chart: the first row should name the columns, the first column the labels.'); return }
+    if (!data) { status(t('No numbers to chart: the first row should name the columns, the first column the labels.')); return }
     run(W.insertWidgetAfterTable('chart', data))
     sync()
   },

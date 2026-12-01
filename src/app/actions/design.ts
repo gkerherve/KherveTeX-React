@@ -16,6 +16,7 @@ import { setSetting, setting } from '../../platform/settings'
 import { registerActions, runAction, type Handler } from '../actions.ts'
 import { appStore, editDoc } from '../store.ts'
 import { pickColor } from './table.ts'
+import { t } from '../../i18n/index.ts'
 
 function meta(): DocMeta {
   return appStore().get().doc.meta
@@ -114,8 +115,8 @@ const actions: Record<string, Handler> = {
   // ---------- Design ----------
   'colors:none': () => setDesign({ colors: undefined }),
   watermark_custom: async () => {
-    const t = await promptText('Custom Watermark', 'Text:', meta().design?.watermark ?? '')
-    if (t !== null && t !== undefined) setDesign({ watermark: t.trim() || undefined })
+    const v = await promptText(t('Custom Watermark'), t('Text:'), meta().design?.watermark ?? '')
+    if (v !== null && v !== undefined) setDesign({ watermark: v.trim() || undefined })
   },
   watermark_none: () => setDesign({ watermark: undefined }),
   'pagecolor:none': () => setDesign({ page_color: undefined }),

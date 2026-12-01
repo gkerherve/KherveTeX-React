@@ -11,6 +11,7 @@ import { critical, information } from '../../platform/MessageBox'
 import { registerActions, runAction, type Handler } from '../actions.ts'
 import { fullCompile, docStem } from '../compile.ts'
 import { appStore } from '../store.ts'
+import { N_, t } from '../../i18n/index.ts'
 
 export type EditMode = 'editing' | 'reviewing' | 'viewing'
 export const MODE_EVENT = 'kt-edit-mode'
@@ -56,7 +57,7 @@ async function openWith(app: string, file: string): Promise<boolean> {
   return !!r && r.code === 0
 }
 
-const DESKTOP_ONLY = 'Sharing by email or WhatsApp works in the kTeX app (macOS), not in the browser.'
+const DESKTOP_ONLY = N_('Sharing by email or WhatsApp works in the kTeX app (macOS), not in the browser.')
 
 const actions: Record<string, Handler> = {
   repaginate: () => { editor()?.repaginate() },
@@ -66,13 +67,13 @@ const actions: Record<string, Handler> = {
   'share:overleaf': () => runAction('overleaf_send'),
   'share:overleaf_zip': () => runAction('overleaf_zip'),
   'share:email_pdf': async () => {
-    const pdf = await pdfCopy('share the PDF')
+    const pdf = await pdfCopy(t('share the PDF'))
     if (pdf && !(await openWith('Mail', pdf))) await information('Share', DESKTOP_ONLY)
   },
   // Outlook: a new message with the PDF attached (Outlook for Mac opens a
   // file it is given as a new message's attachment).
   'share:outlook': async () => {
-    const pdf = await pdfCopy('share the PDF')
+    const pdf = await pdfCopy(t('share the PDF'))
     if (!pdf) return
     if (await openWith('Microsoft Outlook', pdf)) return
     if (!(await openWith('Mail', pdf))) await information('Share', DESKTOP_ONLY)
@@ -89,7 +90,7 @@ const actions: Record<string, Handler> = {
   // Teams has no way for another app to attach a file to a chat: the PDF
   // is shown in the Finder, ready to drag into the chat, and Teams opens.
   'share:teams': async () => {
-    const pdf = await pdfCopy('share the PDF')
+    const pdf = await pdfCopy(t('share the PDF'))
     if (!pdf) return
     await platform().reveal(pdf).catch(() => {})
     const opened = await openWith('Microsoft Teams', pdf) || await openWith('Microsoft Teams (work or school)', pdf)
@@ -104,7 +105,7 @@ const actions: Record<string, Handler> = {
     if (!(await openWith('Mail', path))) await information('Share', DESKTOP_ONLY)
   },
   'share:whatsapp': async () => {
-    const pdf = await pdfCopy('share the PDF')
+    const pdf = await pdfCopy(t('share the PDF'))
     if (!pdf) return
     if (await openWith('WhatsApp', pdf)) return
     // No WhatsApp app: the PDF in the Finder, to drop into WhatsApp Web.
@@ -113,7 +114,7 @@ const actions: Record<string, Handler> = {
     await information('Share', `WhatsApp is not installed: ${basename(pdf)} is shown in the Finder; drag it into the WhatsApp Web chat that opened.`)
   },
   'share:reveal_pdf': async () => {
-    const pdf = await pdfCopy('show the PDF')
+    const pdf = await pdfCopy(t('show the PDF'))
     if (pdf) await platform().reveal(pdf).catch(() => information('Share', DESKTOP_ONLY))
   },
 }

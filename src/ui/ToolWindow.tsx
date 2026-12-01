@@ -4,6 +4,7 @@
 // screen, and the page under it can still be typed in.
 import { useEffect, useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { setSetting, setting } from '../platform/settings'
+import { t, useLanguage } from '../i18n'
 import './ToolWindow.css'
 
 interface Geometry { x: number; y: number; w: number; h: number }
@@ -22,6 +23,7 @@ export function ToolWindow({ id, title, onClose, children, width = 320, height =
   // Where it first opens: each step down and to the left of the last.
   step?: number
 }) {
+  useLanguage()
   const box = useRef<HTMLDivElement>(null)
   const key = `toolwin/${id}`
   const fit = (g: Geometry): Geometry => {
@@ -45,12 +47,12 @@ export function ToolWindow({ id, title, onClose, children, width = 320, height =
     place(fit(saved ?? { x: window.innerWidth - width - 40 - step * 360, y: 120 + step * 40, w: width, h: height }))
     box.current!.style.zIndex = String(++front)
     // Sized by its corner: remembered.
-    let t = 0
-    const ro = new ResizeObserver(() => { clearTimeout(t); t = window.setTimeout(save, 300) })
+    let timer = 0
+    const ro = new ResizeObserver(() => { clearTimeout(timer); timer = window.setTimeout(save, 300) })
     ro.observe(box.current!)
     const onResize = () => place(fit(now()))
     window.addEventListener('resize', onResize)
-    return () => { ro.disconnect(); clearTimeout(t); window.removeEventListener('resize', onResize) }
+    return () => { ro.disconnect(); clearTimeout(timer); window.removeEventListener('resize', onResize) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
 
@@ -71,12 +73,12 @@ export function ToolWindow({ id, title, onClose, children, width = 320, height =
   }
 
   return (
-    <div ref={box} className='tool-window' role='dialog' aria-label={title}
+    <div ref={box} className='tool-window' role='dialog' aria-label={t(title)}
       onPointerDownCapture={() => { if (box.current && box.current.style.zIndex !== String(front)) box.current.style.zIndex = String(++front) }}
       onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } }}>
       <div className='tool-window-title' onPointerDown={drag}>
-        <span>{title}</span>
-        <button type='button' className='tool-window-close' title='Close' aria-label='Close' onClick={onClose}>✕</button>
+        <span>{t(title)}</span>
+        <button type='button' className='tool-window-close' title={t('Close')} aria-label={t('Close')} onClick={onClose}>✕</button>
       </div>
       <div className='tool-window-body'>{children}</div>
     </div>

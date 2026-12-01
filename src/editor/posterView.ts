@@ -24,6 +24,7 @@ import { layoutKey } from './plugins.ts'
 import { atomicRange, parsePosterHead, POSTER_FREE_RE, type PosterHead } from './atomicRaw.ts'
 import { startMove } from './blockMover.ts'
 import { posterBlockOpen, posterFreeOpen } from '../core/serializer.ts'
+import { N_, t } from '../i18n/index.ts'
 
 export const posterKey = new PluginKey('kt-poster')
 
@@ -175,7 +176,7 @@ function widget(html: string, cls: string, at: number, view: () => EditorView | 
   el.className = cls
   el.contentEditable = 'false'
   el.innerHTML = html
-  el.title = 'Click to edit its LaTeX'
+  el.title = t('Click to edit its LaTeX')
   el.addEventListener('mousedown', sourceToggle(view, at))
   return el
 }
@@ -287,8 +288,8 @@ function balanced(s: string): boolean {
 // colour of its own by the swatch.
 export const PX_PER_CM = 96 / 2.54
 const SNAP_CM = 0.5
-const BLOCK_COLORS: [string, string][] = [['', 'Theme'], ['1F6FB5', 'Blue'], ['00838F', 'Teal'], ['2E7D32', 'Green'], ['E65100', 'Orange'],
-  ['C62828', 'Red'], ['AD1457', 'Pink'], ['6A1B9A', 'Purple'], ['455A64', 'Slate'], ['212121', 'Black']]
+const BLOCK_COLORS: [string, string][] = [['', N_('Theme')], ['1F6FB5', N_('Blue')], ['00838F', N_('Teal')], ['2E7D32', N_('Green')], ['E65100', N_('Orange')],
+  ['C62828', N_('Red')], ['AD1457', N_('Pink')], ['6A1B9A', N_('Purple')], ['455A64', N_('Slate')], ['212121', N_('Black')]]
 
 // The DOM of every top-level node of the block whose title line is at `at`.
 function blockDoms(view: EditorView, at: number): HTMLElement[] {
@@ -423,7 +424,7 @@ function dragFree(view: EditorView, el: HTMLElement, head: PosterHead, sheet: Sh
     guideY.hidden = ay.line === null || ny !== ay.v
     if (!guideY.hidden) { guideY.style.top = `${sy(ay.line!)}px`; guideY.style.left = `${sx(0)}px`; guideY.style.width = `${sheet.wCm * PX_PER_CM * zoom}px` }
     tip.hidden = false
-    tip.textContent = `x ${fmtCm(nx)} cm · y ${fmtCm(ny)} cm`
+    tip.textContent = t('x {0} cm · y {1} cm', fmtCm(nx), fmtCm(ny))
     tip.style.left = `${ev.clientX + 14}px`
     tip.style.top = `${ev.clientY + 16}px`
   }
@@ -471,24 +472,24 @@ function blockBar(view: EditorView, head: PosterHead, sheet: Sheet): HTMLElement
   el.className = 'kt-tp-head-title' + (head.free ? ' kt-tp-free' : '')
   el.contentEditable = 'false'
   el.title = head.free
-    ? 'Poster block: drag the bar to move it, the right-hand handle to widen it; click the title to rename it, the swatch for its colour, × removes it'
-    : 'Poster block: drag the bar to move it to another place in the columns; click the title to rename it, × removes it'
+    ? t('Poster block: drag the bar to move it, the right-hand handle to widen it; click the title to rename it, the swatch for its colour, × removes it')
+    : t('Poster block: drag the bar to move it to another place in the columns; click the title to rename it, × removes it')
   const text = document.createElement('span')
   text.className = 'kt-tp-head-text'
-  text.innerHTML = title.trim() ? latexToHtml(title, '#fff') : '<i>Untitled block</i>'
-  text.title = 'Click to rename the block'
+  text.innerHTML = title.trim() ? latexToHtml(title, '#fff') : `<i>${t('Untitled block')}</i>`
+  text.title = t('Click to rename the block')
   const x = document.createElement('button')
   x.type = 'button'
   x.className = 'kt-widget-close kt-tp-close'
   x.textContent = '×'
-  x.title = 'Remove the block and its text'
+  x.title = t('Remove the block and its text')
   const stop = (e: Event) => { e.preventDefault(); e.stopPropagation() }
   const parts: HTMLElement[] = [text, x]
   if (!head.free) {
     const grip = document.createElement('span')
     grip.className = 'kt-tp-grip'
     grip.textContent = '⋮⋮'
-    grip.title = 'Drag to move the block'
+    grip.title = t('Drag to move the block')
     grip.addEventListener('mousedown', e => { stop(e); const at = headAt(view, el); if (at >= 0) startMove(view, at) })
     parts.unshift(grip)
   } else {
@@ -496,7 +497,7 @@ function blockBar(view: EditorView, head: PosterHead, sheet: Sheet): HTMLElement
     const sw = document.createElement('button')
     sw.type = 'button'
     sw.className = 'kt-tp-swatch'
-    sw.title = 'The block\'s colour'
+    sw.title = t('The block\'s colour')
     sw.style.background = head.color ? '#' + head.color : 'var(--kt-tp-two)'
     sw.addEventListener('mousedown', e => {
       stop(e)
@@ -509,7 +510,7 @@ function blockBar(view: EditorView, head: PosterHead, sheet: Sheet): HTMLElement
       for (const [hex, name] of BLOCK_COLORS) {
         const b = document.createElement('button')
         b.type = 'button'
-        b.title = name
+        b.title = t(name)
         b.className = 'kt-tp-pal-item' + (hex === head.color ? ' on' : '')
         b.style.background = hex ? '#' + hex : 'linear-gradient(135deg, #ccccff 50%, #fff 50%)'
         b.addEventListener('mousedown', ev => {
@@ -528,7 +529,7 @@ function blockBar(view: EditorView, head: PosterHead, sheet: Sheet): HTMLElement
     // Wider or narrower: the handle at the bar's right end.
     const size = document.createElement('span')
     size.className = 'kt-tp-resize'
-    size.title = 'Drag to make the block wider or narrower'
+    size.title = t('Drag to make the block wider or narrower')
     size.addEventListener('mousedown', e => {
       stop(e)
       const at = headAt(view, el)
@@ -548,7 +549,7 @@ function blockBar(view: EditorView, head: PosterHead, sheet: Sheet): HTMLElement
         ghost.el.hidden = false
         ghost.el.style.width = `${ghost.rect.width + (w - head.w) * PX_PER_CM * zoom}px`
         tip.hidden = false
-        tip.textContent = `width ${fmtCm(w)} cm`
+        tip.textContent = t('width {0} cm', fmtCm(w))
         tip.style.left = `${ev.clientX + 14}px`
         tip.style.top = `${ev.clientY + 16}px`
       }
@@ -592,7 +593,7 @@ function blockBar(view: EditorView, head: PosterHead, sheet: Sheet): HTMLElement
     const input = document.createElement('input')
     input.className = 'kt-tp-head-input'
     input.value = title
-    input.setAttribute('aria-label', 'Block title')
+    input.setAttribute('aria-label', t('Block title'))
     let done = false
     const finish = (save: boolean) => {
       if (done) return

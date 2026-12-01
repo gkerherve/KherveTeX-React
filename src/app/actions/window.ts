@@ -18,6 +18,7 @@ import { COMMANDS } from '../../ui/ribbonModel'
 import { hasAction, registerActions, runAction } from '../actions'
 import { recentFiles, subscribeRecent } from './file'
 import type { FileFilter } from '../../platform'
+import { N_, t } from '../../i18n/index.ts'
 
 const PDF_LABEL = 'pdf'
 
@@ -89,7 +90,7 @@ export async function openWindow(req: NewWindowRequest): Promise<void> {
 
 // _open_in_new_window
 async function openInNewWindow(): Promise<void> {
-  const picked = await platform().openFileDialog({ title: 'Open document in new window',
+  const picked = await platform().openFileDialog({ title: t('Open document in new window'),
     filters: OPEN_IN_NEW_WINDOW_FILTERS })
   if (!picked?.length) return
   await openWindow({ kind: 'open', path: picked[0] })
@@ -97,7 +98,7 @@ async function openInNewWindow(): Promise<void> {
 
 // The document name of a window title: "KherveTeX vX.Y — name [branch]".
 export function windowMenuLabel(title: string, index: number): string {
-  let label = title || `Window ${index + 1}`
+  let label = title || t('Window {0}', index + 1)
   const marker = ' — '
   if (label.includes(marker)) label = label.slice(label.indexOf(marker) + marker.length)
   return label
@@ -164,7 +165,8 @@ async function cacheSizeMb(): Promise<number> {
   return (await p.treeSize(d)) / (1024 * 1024)
 }
 
-// _update_bundle_action_label
+// _update_bundle_action_label (the menu translates it where shown)
+void [N_('&Download offline bundle  ✔ ({0} MB cached)')]
 export function bundleLabel(mb: number): string {
   return mb > 5 ? `&Download offline bundle  \u2714 (${pyFixed(mb, 0)} MB cached)` : '&Download offline bundle\u2026'
 }
@@ -179,7 +181,7 @@ function refreshRecentMenu(): void {
   const recent = recentFiles()
   setLiveMenus({ recent: recent.length
     ? recent.map((p): LiveItem => ({ text: p.replace(/&/g, '&&'), onTrigger: () => { void runAction('open_recent', p) } }))
-    : [{ text: '(no recent files)', disabled: true }] })
+    : [{ text: N_('(no recent files)'), disabled: true }] })
 }
 
 registerActions({

@@ -10,9 +10,9 @@ import { CATEGORY_FACES, SYMBOL_TABS, niceName, symbolInsertLatex, templateName 
 import { MathEditWidget, type MathEditHandle } from './MathEditWidget.tsx'
 import { LatexEdit, type LatexEditHandle } from './LatexEdit.tsx'
 import { renderPixmap, svgFit } from './icons.ts'
-import { slotHint } from './fieldLogic.ts'
 import { MATH_FAMILY } from './fontData.ts'
 import { takeLabel } from './label'
+import { N_, t } from '../i18n'
 import './math.css'
 
 export interface EquationResult {
@@ -37,9 +37,7 @@ export interface EquationEditorProps {
   close: (r: EquationResult | null) => void
 }
 
-const CANVAS_HINT = 'Type to build the equation  ·  /  fraction  ·  ^  superscript'
-  + '  ·  _  subscript  ·  \\  commands (e.g. \\alpha)  ·  '
-  + 'Tab  next slot  ·  Ctrl + / −  zoom'
+const CANVAS_HINT = N_('Type to build the equation  ·  /  fraction  ·  ^  superscript  ·  _  subscript  ·  \\  commands (e.g. \\alpha)  ·  Tab  next slot  ·  Ctrl + / −  zoom')
 
 const pyLen = (s: string): number => Array.from(s).length
 
@@ -62,7 +60,9 @@ export function EquationEditor({ initialLatex = '', showLayout = null, display =
 
   const updateSlotHint = () => {
     const ed = math.current?.editor
-    setHint(slotHint(ed ? mb.countEmpty(ed.root) : 0))
+    const n = ed ? mb.countEmpty(ed.root) : 0
+    setHint(!n ? '' : n === 1 ? t('{0} empty slot — press Tab to jump between them', n)
+      : t('{0} empty slots — press Tab to jump between them', n))
   }
 
   useEffect(() => {
@@ -121,21 +121,21 @@ export function EquationEditor({ initialLatex = '', showLayout = null, display =
 
   const onKeyDown = (ev: React.KeyboardEvent) => {
     // The default button: Enter the canvas did not use inserts.
-    const t = ev.target as HTMLElement
+    const el = ev.target as HTMLElement
     if (ev.key === 'Enter' && !ev.defaultPrevented
-      && (t.classList.contains('mathedit-input') || !['TEXTAREA', 'BUTTON'].includes(t.tagName))) {
+      && (el.classList.contains('mathedit-input') || !['TEXTAREA', 'BUTTON'].includes(el.tagName))) {
       ev.preventDefault()
       accept()
     }
   }
 
   return (
-    <div className="dlg eqed" role="dialog" aria-label="Equation editor" onKeyDown={onKeyDown}>
-      <div className="dlg-title">Equation editor</div>
+    <div className="dlg eqed" role="dialog" aria-label={t('Equation editor')} onKeyDown={onKeyDown}>
+      <div className="dlg-title">{t('Equation editor')}</div>
       <div className="eqed-ribbon">
         <div className="eqed-tabs">
-          {['Structures', 'Symbols'].map((name, i) => (
-            <button key={name} className={'eqed-tab' + (tab === i ? ' sel' : '')} onClick={() => setTab(i)}>{name}</button>
+          {[N_('Structures'), N_('Symbols')].map((name, i) => (
+            <button key={name} className={'eqed-tab' + (tab === i ? ' sel' : '')} onClick={() => setTab(i)}>{t(name)}</button>
           ))}
         </div>
         {tab === 0 ? <Structures cat={cat} setCat={setCat} insert={insertTemplate} />
@@ -146,40 +146,40 @@ export function EquationEditor({ initialLatex = '', showLayout = null, display =
           <div className="eqed-scroll">
             <MathEditWidget ref={math} onChange={onMathChanged} />
           </div>
-          <div className="eqed-hint">{CANVAS_HINT}</div>
+          <div className="eqed-hint">{t(CANVAS_HINT)}</div>
         </div>
         <div className="eqed-source" hidden={!showSource}>
-          <div className="eqed-hint eqed-hint-left">LaTeX — edit here to change the equation</div>
+          <div className="eqed-hint eqed-hint-left">{t('LaTeX — edit here to change the equation')}</div>
           <LatexEdit ref={edit} className="eqed-latex" placeholder={mb.PLACEHOLDER} onChange={onSourceChanged} />
         </div>
         <div className="eqed-bar">
           <button className={'eqed-toggle' + (showSource ? ' sel' : '')} aria-pressed={showSource}
-            onClick={() => setShowSource(s => !s)}>{showSource ? 'Hide LaTeX' : 'Show LaTeX'}</button>
+            onClick={() => setShowSource(s => !s)}>{showSource ? t('Hide LaTeX') : t('Show LaTeX')}</button>
           {layoutShown && (
-            <label title={'Checked: a display equation on its own line.\nUnchecked: inline math inside the current paragraph.'}>
+            <label title={t('Checked: a display equation on its own line.') + '\n' + t('Unchecked: inline math inside the current paragraph.')}>
               <input type="checkbox" checked={isDisplay}
                 onChange={e => { setIsDisplay(e.target.checked); math.current?.setDisplay(e.target.checked) }} />
-              Display on its own line
+              {t('Display on its own line')}
             </label>
           )}
           {layoutShown && (
-            <label title="Give the display equation a number, e.g. (1)." className={isDisplay ? '' : 'disabled'}>
+            <label title={t('Give the display equation a number, e.g. (1).')} className={isDisplay ? '' : 'disabled'}>
               <input type="checkbox" checked={isNumbered} disabled={!isDisplay}
                 onChange={e => setIsNumbered(e.target.checked)} />
-              Numbered
+              {t('Numbered')}
             </label>
           )}
           {((layoutShown && isDisplay && isNumbered) || labelBox) && (
-            <label title="The name to refer to this equation by (References ▸ Cross-reference)." className="eqed-label">
-              Label:
+            <label title={t('The name to refer to this equation by (References ▸ Cross-reference).')} className="eqed-label">
+              {t('Label:')}
               <input type="text" value={labelText} placeholder="eq:my-equation" spellCheck={false}
                 onChange={e => setLabelText(e.target.value)} />
             </label>
           )}
           <span className="eqed-slothint">{hint}</span>
           <span className="eqed-stretch" />
-          <button className="eqed-btn" onClick={() => close(null)}>Cancel</button>
-          <button className="eqed-btn primary" onClick={accept}>Insert</button>
+          <button className="eqed-btn" onClick={() => close(null)}>{t('Cancel')}</button>
+          <button className="eqed-btn primary" onClick={accept}>{t('Insert')}</button>
         </div>
       </div>
     </div>
@@ -194,10 +194,10 @@ function Structures({ cat, setCat, insert }: { cat: number; setCat: (i: number) 
           const [label, sample] = CATEGORY_FACES[idx] ?? [groupName, '']
           const icon = sample ? svgFit(renderPixmap(sample, 15), 34, 26) : null
           return (
-            <button key={groupName} className={'eqed-cat' + (cat === idx ? ' sel' : '')} title={groupName}
+            <button key={groupName} className={'eqed-cat' + (cat === idx ? ' sel' : '')} title={t(groupName)}
               aria-pressed={cat === idx} onClick={() => setCat(idx)}>
               {icon && <span className="eqed-icon" dangerouslySetInnerHTML={{ __html: icon.svg }} />}
-              <span>{label}</span>
+              <span>{t(label)}</span>
             </button>
           )
         })}
@@ -224,7 +224,7 @@ function TemplateButton({ latex, preview, insert }: { latex: string; preview: st
     return { ...svgFit(img, Math.trunc(w), Math.trunc(h)), bw: Math.max(Math.trunc(w) + 18, 52), bh: Math.max(Math.trunc(h) + 12, 44) }
   }, [latex])
   return (
-    <button className="eqed-tpl" title={templateName(latex, preview)} style={{ width: icon.bw, height: icon.bh }}
+    <button className="eqed-tpl" title={t(templateName(latex, preview))} style={{ width: icon.bw, height: icon.bh }}
       onClick={() => insert(latex)}>
       <span className="eqed-icon" dangerouslySetInnerHTML={{ __html: icon.svg }} />
     </button>
@@ -241,8 +241,8 @@ function Symbols({ tab, setTab, insert }: { tab: number; setTab: (i: number) => 
         {SYMBOL_PALETTE.map(([gname], idx) => {
           const [label, glyph] = SYMBOL_TABS[idx] ?? [gname, '']
           return (
-            <button key={gname} className={'eqed-cat eqed-symtab' + (tab === idx ? ' sel' : '')} title={gname}
-              aria-pressed={tab === idx} onClick={() => setTab(idx)}>{`${glyph}  ${label}`}</button>
+            <button key={gname} className={'eqed-cat eqed-symtab' + (tab === idx ? ' sel' : '')} title={t(gname)}
+              aria-pressed={tab === idx} onClick={() => setTab(idx)}>{`${glyph}  ${t(label)}`}</button>
           )
         })}
       </div>
@@ -254,7 +254,7 @@ function Symbols({ tab, setTab, insert }: { tab: number; setTab: (i: number) => 
             const asText = pyLen(glyphTxt) <= 2 && !latex.includes('{')
             const icon = asText ? null : svgFit(renderPixmap(ins, 15), 28, 24)
             return (
-              <button key={latex} className="eqed-sym" title={niceName(latex)} style={{ fontFamily: `"${MATH_FAMILY}"` }}
+              <button key={latex} className="eqed-sym" title={t(niceName(latex))} style={{ fontFamily: `"${MATH_FAMILY}"` }}
                 onClick={() => insert(ins)}>
                 {icon ? <span className="eqed-icon" dangerouslySetInnerHTML={{ __html: icon.svg }} /> : glyphTxt}
               </button>

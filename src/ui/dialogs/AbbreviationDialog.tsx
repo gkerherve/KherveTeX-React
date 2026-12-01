@@ -5,6 +5,7 @@
 import { useMemo, useState } from 'react'
 import { acronymKey, type Acronym } from '../../core/abbreviations'
 import { openDialog } from './dialogHost'
+import { t } from '../../i18n'
 
 export interface AbbreviationResult {
   // The list after the changes made here.
@@ -52,14 +53,13 @@ function AbbreviationDialog({ initial, selected, close }: {
   }
 
   return (
-    <div className='dlg dlg-abbrev' role='dialog' aria-label='Abbreviations' style={{ width: 520 }}>
-      <div className='dlg-title'>Abbreviations</div>
+    <div className='dlg dlg-abbrev' role='dialog' aria-label={t('Abbreviations')} style={{ width: 520 }}>
+      <div className='dlg-title'>{t('Abbreviations')}</div>
       <div className='dlg-body'>
-        <p className='dlg-note' style={{ marginTop: 0 }}>LaTeX writes an abbreviation in full the first time it is used,
-          “X-ray photoelectron spectroscopy (XPS)”, and “XPS” after. References ▸ List of abbreviations lists the ones used.</p>
-        <div className='ab-list' role='listbox' aria-label='Abbreviations of this document'
+        <p className='dlg-note' style={{ marginTop: 0 }}>{t('LaTeX writes an abbreviation in full the first time it is used, “X-ray photoelectron spectroscopy (XPS)”, and “XPS” after. References ▸ List of abbreviations lists the ones used.')}</p>
+        <div className='ab-list' role='listbox' aria-label={t('Abbreviations of this document')}
           style={{ height: 180, overflow: 'auto', border: '1px solid var(--border)', borderRadius: 4, background: 'var(--surface)' }}>
-          {!sorted.length && <div style={{ padding: 8, color: 'var(--text-muted)' }}>None yet: add one below.</div>}
+          {!sorted.length && <div style={{ padding: 8, color: 'var(--text-muted)' }}>{t('None yet: add one below.')}</div>}
           {sorted.map(a => (
             <div key={a.key} role='option' aria-selected={chosen === a.key}
               style={{ display: 'grid', gridTemplateColumns: '7em 1fr', gap: 8, padding: '3px 8px', cursor: 'default',
@@ -73,29 +73,29 @@ function AbbreviationDialog({ initial, selected, close }: {
           <button type='button' disabled={!chosen} onClick={() => {
             const a = list.find(x => x.key === chosen)
             if (a) { setEditing(a.key); setShort(a.short); setLong(a.long) }
-          }}>Change…</button>
-          <button type='button' disabled={!chosen} title='Remove it from the document’s list (its uses in the text stay, shown with a ?)'
-            onClick={() => { setList(l => l.filter(a => a.key !== chosen)); setChosen(null) }}>Remove</button>
+          }}>{t('Change…')}</button>
+          <button type='button' disabled={!chosen} title={t('Remove it from the document’s list (its uses in the text stay, shown with a ?)')}
+            onClick={() => { setList(l => l.filter(a => a.key !== chosen)); setChosen(null) }}>{t('Remove')}</button>
         </div>
         <fieldset style={{ border: '1px solid var(--border)', borderRadius: 4, padding: '6px 10px 10px' }}>
-          <legend>{editing ? 'Change the abbreviation' : 'New abbreviation'}</legend>
+          <legend>{editing ? t('Change the abbreviation') : t('New abbreviation')}</legend>
           <label style={{ display: 'grid', gridTemplateColumns: '7em 1fr', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-            Short form <input value={short} placeholder='XPS' onChange={e => setShort(e.target.value)} autoFocus={!initial.length} />
+            {t('Short form')} <input value={short} placeholder='XPS' onChange={e => setShort(e.target.value)} autoFocus={!initial.length} />
           </label>
           <label style={{ display: 'grid', gridTemplateColumns: '7em 1fr', alignItems: 'center', gap: 8 }}>
-            In full <input value={long} placeholder='X-ray photoelectron spectroscopy' onChange={e => setLong(e.target.value)}
+            {t('In full')} <input value={long} placeholder={t('X-ray photoelectron spectroscopy')} onChange={e => setLong(e.target.value)}
               onKeyDown={e => { if (e.key === 'Enter' && canAdd) { e.preventDefault(); save() } }} />
           </label>
           <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', marginTop: 8 }}>
-            {editing && <button type='button' onClick={() => { setEditing(null); setShort(''); setLong('') }}>Cancel</button>}
-            <button type='button' disabled={!canAdd} onClick={() => { save() }}>{editing ? 'Change' : 'Add to the list'}</button>
+            {editing && <button type='button' onClick={() => { setEditing(null); setShort(''); setLong('') }}>{t('Cancel')}</button>}
+            <button type='button' disabled={!canAdd} onClick={() => { save() }}>{editing ? t('Change') : t('Add to the list')}</button>
           </div>
         </fieldset>
       </div>
       <div className='dlg-buttons'>
-        <button type='button' onClick={() => close({ list, insert: null })}>Done</button>
+        <button type='button' onClick={() => close({ list, insert: null })}>{t('Done')}</button>
         <button type='button' className='primary' disabled={!chosen && !canAdd}
-          onClick={() => insertKey(canAdd && !editing ? save() : chosen)}>Insert in the text</button>
+          onClick={() => insertKey(canAdd && !editing ? save() : chosen)}>{t('Insert in the text')}</button>
       </div>
     </div>
   )

@@ -3,6 +3,7 @@
 // They mount themselves on first use, so no component has to host them.
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { t } from '../i18n'
 
 export type BoxIcon = 'information' | 'warning' | 'critical' | 'question'
 
@@ -101,20 +102,20 @@ function Box({ box, close }: { box: OpenBox; close: (label: string | null) => vo
     <div className='kmb-veil' style={box.z ? { zIndex: box.z } : undefined} onKeyDown={e => {
       if (e.key === 'Escape') { e.stopPropagation(); close(null) }
     }}>
-      <div ref={ref} className='kmb' role='dialog' aria-modal='true' aria-label={box.title}
+      <div ref={ref} className='kmb' role='dialog' aria-modal='true' aria-label={t(box.title)}
         style={box.minWidth ? { minWidth: box.minWidth } : undefined}>
-        <div className='kmb-title'>{box.title}</div>
+        <div className='kmb-title'>{t(box.title)}</div>
         <div className='kmb-body'>
           {box.icon && <div className={`kmb-icon ${box.icon}`}>{ICON_GLYPH[box.icon]}</div>}
           {box.html !== undefined
             ? <div className='kmb-text kmb-rich' dangerouslySetInnerHTML={{ __html: box.html }} />
-            : <div className='kmb-text'>{box.progress ? box.progress.label : box.text}</div>}
+            : <div className='kmb-text'>{box.progress ? t(box.progress.label) : box.text !== undefined && t(box.text)}</div>}
         </div>
         {box.progress && <div className='kmb-bar'><div /></div>}
         <div className='kmb-buttons'>
           {buttons.map(b => (
             <button key={b.label} type='button' className={b.default ? 'default' : ''}
-              disabled={b.disabled} onClick={() => close(b.label)}>{b.label}</button>
+              disabled={b.disabled} onClick={() => close(b.label)}>{t(b.label)}</button>
           ))}
         </div>
       </div>

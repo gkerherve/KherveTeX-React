@@ -16,6 +16,7 @@ import * as projectStore from '../core/projectStore.ts'
 import type { StoreFs } from '../core/projectStore.ts'
 import { chapterStem, countersBefore, serializeChapterBody, serializeProjectMaster } from '../core/serializer.ts'
 import { strFromU8, strToU8 } from 'fflate'
+import { N_, t } from '../i18n/index.ts'
 
 // Written at the top of each project document's .tex: the log then says
 // how many pages were already out when the document began, which gives
@@ -127,11 +128,11 @@ export interface SidebarSignals {
 }
 
 export const SECTION_TYPE_LABELS: [string, string][] = [
-  ['frontmatter', 'Front matter (preface, dedication…)'],
-  ['chapter', 'Chapter (numbered)'],
-  ['appendix', 'Appendix'],
-  ['backmatter', 'Back matter (bibliography, index…)'],
-  ['section', 'Sections (continue the chapter before)'],
+  ['frontmatter', N_('Front matter (preface, dedication…)')],
+  ['chapter', N_('Chapter (numbered)')],
+  ['appendix', N_('Appendix')],
+  ['backmatter', N_('Back matter (bibliography, index…)')],
+  ['section', N_('Sections (continue the chapter before)')],
 ]
 
 export class SidebarModel {
@@ -150,7 +151,7 @@ export class SidebarModel {
   private revision = 0
 
   constructor() {
-    this.setSingle('Untitled')
+    this.setSingle(t('Untitled'))
   }
 
   get chapters(): ChapterEntry[] {
@@ -183,7 +184,7 @@ export class SidebarModel {
   setProject(proj: Project): void {
     this.projectControlsVisible = true
     this.project = proj
-    this.titleText = proj.meta.title || 'Untitled Project'
+    this.titleText = proj.meta.title || t('Untitled Project')
     this.autoPage = proj.auto_page_numbers
     // Page ranges follow list position, so a reorder or removal must
     // renumber now rather than wait for the next compile.
@@ -261,9 +262,9 @@ export class SidebarModel {
           const start = ch.start_page
           const end = start + ch.last_known_pages - 1
           const fmt = ch.numbering === 'roman' ? roman(start) + '–' + roman(end) : `${start}–${end}`
-          pageRange = `  pp. ${fmt}  (${ch.last_known_pages}p)`
+          pageRange = `  ${t('pp. {0}', fmt)}  ${t('({0}p)', ch.last_known_pages)}`
         } else {
-          pageRange = `  (${ch.last_known_pages}p)`
+          pageRange = `  ${t('({0}p)', ch.last_known_pages)}`
         }
       }
       totalPages += ch.last_known_pages
@@ -275,11 +276,11 @@ export class SidebarModel {
       if (ctype === 'chapter') {
         chCounter += 1
         const num = ch.chapter_number !== null ? ch.chapter_number : chCounter
-        prefix = `Ch. ${num} — `
+        prefix = `${t('Ch. {0}', num)} — `
       } else if (ctype === 'appendix') {
         appCounter += 1
         const num = ch.chapter_number !== null ? ch.chapter_number : appCounter
-        prefix = `App. ${String.fromCharCode(64 + num)} — `
+        prefix = `${t('App. {0}', String.fromCharCode(64 + num))} — `
       } else if (ctype === 'section') {
         prefix = '§ '   // section sign
       } else if (ctype === 'frontmatter') {
@@ -295,8 +296,8 @@ export class SidebarModel {
     this.rows = rows
     // QListWidget.clear() drops the current row.
     this.currentRow = -1
-    let summary = `Total: ~${totalPages}p`
-    if (compilingPages !== totalPages) summary += `  ·  Compiling: ~${compilingPages}p`
+    let summary = t('Total: ~{0}p', totalPages)
+    if (compilingPages !== totalPages) summary += '  ·  ' + t('Compiling: ~{0}p', compilingPages)
     this.summaryText = summary
     this.changed()
   }
@@ -524,7 +525,7 @@ export class ProjectSession {
     this.host.setHeadingOffset(null)
     this.host.setFirstPageNumber(1)
     const cur = this.host.currentPath()
-    this.sidebar.setSingle(cur ? windowDocStem(cur) : 'Untitled')
+    this.sidebar.setSingle(cur ? windowDocStem(cur) : t('Untitled'))
   }
 
   updateTitle(): void {
@@ -536,9 +537,9 @@ export class ProjectSession {
 
   // Create a new multi-chapter project.
   async newProject(): Promise<void> {
-    const title = await this.host.getText('New Project', 'Project title:', 'My Thesis')
+    const title = await this.host.getText(t('New Project'), t('Project title:'), 'My Thesis')
     if (title === null || !title.trim()) return
-    const projDir = await this.host.getFolder('Choose project folder')
+    const projDir = await this.host.getFolder(t('Choose project folder'))
     if (!projDir) return
     const proj = newProject()
     proj.meta.title = title.trim()
@@ -567,7 +568,7 @@ export class ProjectSession {
       proj = await projectStore.readProject(path, this.fs)
       if (proj === null) throw new Error(`${basename(path)} does not hold a project`)
     } catch (exc) {
-      await this.host.critical('Open project failed', errText(exc))
+      await this.host.critical(t('Open project failed'), errText(exc))
       return
     }
     this.project = proj
@@ -582,12 +583,12 @@ export class ProjectSession {
     // Open the first chapter (the whole project, in the whole view)
     if (this.wholeView && proj.chapters.length) await this.showWhole()
     else if (proj.chapters.length) await this.switchChapter(0)
-    this.host.showMessage(`Opened project: ${proj.meta.title} (${proj.chapters.length} chapters)`, 5000)
+    this.host.showMessage(t('Opened project: {0} ({1} chapters)', proj.meta.title, proj.chapters.length), 5000)
   }
 
   async saveProject(): Promise<void> {
     if (this.project === null || this.projectPath === null) {
-      this.host.showMessage('No project is open', 3000)
+      this.host.showMessage(t('No project is open'), 3000)
       return
     }
     // Save current chapter doc back to disk
@@ -653,7 +654,7 @@ export class ProjectSession {
     await stash(this.projectPath!)
     this.projectPath = join(projDir, proj.chapters[0].path)
     this.publish()
-    this.host.showMessage('Project converted to .ktex files; the old files are in .kherve/legacy', 8000)
+    this.host.showMessage(t('Project converted to .ktex files; the old files are in .kherve/legacy'), 8000)
   }
 
   async closeProject(): Promise<void> {
@@ -705,7 +706,7 @@ export class ProjectSession {
       try {
         doc = await projectStore.readDoc(chPath, this.fs)
       } catch (exc) {
-        await this.host.warning('Chapter load failed', `Could not load ${ch.path}:\n${errText(exc)}`)
+        await this.host.warning(t('Chapter load failed'), t('Could not load {0}:\n{1}', ch.path, errText(exc)))
         return
       }
     } else {
@@ -740,7 +741,7 @@ export class ProjectSession {
       try {
         doc = await projectStore.readDoc(chPath, this.fs)
       } catch (exc) {
-        await this.host.warning('Chapter load failed', `Could not load ${ch.path}:\n${errText(exc)}`)
+        await this.host.warning(t('Chapter load failed'), t('Could not load {0}:\n{1}', ch.path, errText(exc)))
         return null
       }
     } else {
@@ -968,13 +969,13 @@ export class ProjectSession {
     const proj = this.project
     if (proj === null || !(idx >= 0 && idx < proj.chapters.length)) return
     if (proj.chapters.length === 1) {
-      await this.host.information('Remove document', 'A project needs at least one document.')
+      await this.host.information(t('Remove document'), t('A project needs at least one document.'))
       return
     }
     const ch = proj.chapters[idx]
     const name = ch.label || pathStem(ch.path)
-    if (!(await this.host.question('Remove document',
-      `Remove “${name}” from the project?\n\nIts file stays in the project folder.`))) return
+    if (!(await this.host.question(t('Remove document'),
+      t('Remove “{0}” from the project?\n\nIts file stays in the project folder.', name)))) return
     await this.flushCurrentChapter()
     const wasCurrent = idx === this.chapterIdx
     const order = [...proj.chapters.keys()].filter(i => i !== idx)
@@ -1011,7 +1012,7 @@ export class ProjectSession {
   // Turn the open document into a project holding it plus a new document,
   // so both are listed side by side from now on.
   async convertToProject(): Promise<void> {
-    const label = await this.host.getText('Add document', 'Name of the new document:', 'Chapter 2')
+    const label = await this.host.getText(t('Add document'), t('Name of the new document:'), 'Chapter 2')
     if (label === null || !label.trim()) return
     if (!(await this.makeProjectFromOpenDocument())) return
     await this.appendChapter(label.trim())
@@ -1023,8 +1024,8 @@ export class ProjectSession {
   async makeProjectFromOpenDocument(): Promise<boolean> {
     const fs = this.fs
     if (this.host.currentPath() === null) {
-      await this.host.information('Add document',
-        'Save this document first — the documents of a project are kept together in its folder.')
+      await this.host.information(t('Add document'),
+        t('Save this document first — the documents of a project are kept together in its folder.'))
       await this.host.saveAs()
       if (this.host.currentPath() === null) return false
     }
@@ -1078,13 +1079,13 @@ export class ProjectSession {
       proj.chapters.push(chapterEntry({ path: rel, label: windowDocStem(p), enabled: true }))
       added += 1
     }
-    if (failed.length) await this.host.warning('Add documents', 'Could not add:\n' + failed.join('\n'))
+    if (failed.length) await this.host.warning(t('Add documents'), t('Could not add:\n{0}', failed.join('\n')))
     if (added) {
       this.sidebar.setProject(proj)
       this.publish()
       await this.saveProject()
       if (this.wholeView) await this.showWhole()
-      this.host.showMessage(`Added ${added} document${added > 1 ? 's' : ''}`, 5000)
+      this.host.showMessage(added > 1 ? t('Added {0} documents', added) : t('Added {0} document', added), 5000)
     }
   }
 
@@ -1136,7 +1137,7 @@ export class ProjectSession {
 
   async addChapterToProject(): Promise<void> {
     if (this.project === null || this.projectPath === null) return
-    const label = await this.host.getText('Add document', 'Name of the new document:', 'New Chapter')
+    const label = await this.host.getText(t('Add document'), t('Name of the new document:'), 'New Chapter')
     if (label === null || !label.trim()) return
     await this.appendChapter(label.trim())
   }
@@ -1175,7 +1176,7 @@ export class ProjectSession {
       }
     }
     if (failed.length) {
-      const msg = 'Could not write chapter(s): ' + failed.join('; ')
+      const msg = t('Could not write chapter(s): {0}', failed.join('; '))
       this.host.showMessage('⚠ ' + msg, 15000)
       this.host.consoleAppend(msg)
     }
@@ -1201,7 +1202,7 @@ export class ProjectSession {
       if (await this.fs.exists(src)) await this.fs.copy(src, join(build, `${stem}.tex`))
     }
     if (this.host.engine() === 'typst') {
-      this.host.showMessage('Project compilation only supports LaTeX', 3000)
+      this.host.showMessage(t('Project compilation only supports LaTeX'), 3000)
       return
     }
     const result = await this.host.compileMaster(masterTex, projDir)
@@ -1216,7 +1217,7 @@ export class ProjectSession {
       if (this.project !== null) {
         if (!(await this.pageCountsFromLog(result))) await this.updateChapterPageCounts(result.pdfPath)
       }
-      this.host.showMessage('✔ Project compiled successfully', 5000)
+      this.host.showMessage(t('✔ Project compiled successfully'), 5000)
     }
   }
 

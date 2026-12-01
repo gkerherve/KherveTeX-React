@@ -10,6 +10,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEv
 import { ContextMenu, type ContextMenuState } from './ContextMenu'
 import { FORMS_MODE, formLayer, formWidgets, loadPdf, pageText, saveFilled, type PDFDocumentProxy, type TextRun } from './pdfjs'
 import { platform } from '../platform'
+import { N_, t, useLanguage } from '../i18n'
 
 // QPdfView's zoom factor 1.0 shows a page at the screen's 96 dpi.
 const PX_PER_PT = 96 / 72
@@ -56,6 +57,7 @@ export function pdfApi(): PdfApi | null {
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim()
 
 export function PdfView({ pdf, message, zoom, fit, onShowIn, primary }: PdfViewProps) {
+  useLanguage()
   const anchor = useRef<HTMLDivElement>(null)
   const container = useRef<HTMLElement | null>(null)
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null)
@@ -113,7 +115,7 @@ export function PdfView({ pdf, message, zoom, fit, onShowIn, primary }: PdfViewP
   useEffect(() => { setHasForm(false) }, [doc])
   const saveForm = useCallback(async () => {
     if (!doc) return
-    const path = await platform().saveFileDialog({ title: 'Save filled PDF', defaultName: 'filled-form.pdf', filters: [{ name: 'PDF', extensions: ['pdf'] }] })
+    const path = await platform().saveFileDialog({ title: t('Save filled PDF'), defaultName: 'filled-form.pdf', filters: [{ name: 'PDF', extensions: ['pdf'] }] })
     if (!path) return
     await platform().writeFile(path, await saveFilled(doc))
   }, [doc])
@@ -314,8 +316,8 @@ export function PdfView({ pdf, message, zoom, fit, onShowIn, primary }: PdfViewP
     const pending = snippetAt(i, e)
     setMenu({
       x, y, items: [
-        { label: 'Show in Visual', run: () => void pending.then(s => onShowIn('visual', s)) },
-        { label: 'Show in Code', run: () => void pending.then(s => onShowIn('code', s)) },
+        { label: N_('Show in Visual'), run: () => void pending.then(s => onShowIn('visual', s)) },
+        { label: N_('Show in Code'), run: () => void pending.then(s => onShowIn('code', s)) },
       ],
     })
   }
@@ -327,12 +329,12 @@ export function PdfView({ pdf, message, zoom, fit, onShowIn, primary }: PdfViewP
           alignSelf: 'stretch', margin: -PAD, marginBottom: 0, padding: 8, color: '#333', background: '#f0f0f0',
           borderBottom: '1px solid #c0c0c0', textAlign: 'center', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere',
           font: '12px var(--ui-font)', userSelect: 'text',
-        }}>{message}</div>
+        }}>{t(message)}</div>
       )}
       {!message && hasForm && primary !== false && (
         <div className='pdf-form-bar'>
-          <span>This PDF has a form: type in its fields here.</span>
-          <button type='button' onClick={() => { void saveForm() }}>Save filled PDF…</button>
+          <span>{t('This PDF has a form: type in its fields here.')}</span>
+          <button type='button' onClick={() => { void saveForm() }}>{t('Save filled PDF…')}</button>
         </div>
       )}
       {!message && boxes.map((b, i) => (

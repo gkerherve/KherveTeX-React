@@ -23,6 +23,7 @@ import {
   CODE_THEMES, ICONS, PROGRESS_CM, WIDGET_NAMES, type ChecklistData, type CodeData, type ProgressData, type QrData,
   type TimelineData, type Widget,
 } from '../core/widgets.ts'
+import { t } from '../i18n/index.ts'
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string): HTMLElementTagNameMap[K] => {
   const e = document.createElement(tag)
@@ -44,7 +45,7 @@ function svg(w: number, h: number, inner: string): SVGSVGElement {
 export function widgetElement(w: Widget, opts: { select: () => void; remove: () => void; edit: () => void; toggle?: (i: number) => void }): HTMLElement {
   const box = el('div', `kt-widget kt-widget-${w.kind}`)
   box.contentEditable = 'false'
-  box.title = `${WIDGET_NAMES[w.kind]}: click to select (its tab opens), double-click to edit`
+  box.title = t('{0}: click to select (its tab opens), double-click to edit', t(WIDGET_NAMES[w.kind]))
   const body = el('div', 'kt-widget-body')
   if (isOfficeKind(w.kind)) officeView(body, w.kind, w.data)
   else switch (w.kind) {
@@ -86,7 +87,7 @@ export function widgetElement(w: Widget, opts: { select: () => void; remove: () 
   }
   const x = el('button', 'kt-widget-close', '×')
   x.type = 'button'
-  x.title = `Remove the ${WIDGET_NAMES[w.kind].toLowerCase()}`
+  x.title = t('Remove the {0}', t(WIDGET_NAMES[w.kind]).toLowerCase())
   x.addEventListener('mousedown', ev => { ev.preventDefault(); ev.stopPropagation(); opts.remove() })
   const tag = el('span', 'kt-widget-tag', WIDGET_NAMES[w.kind])
   box.append(tag, body, x)
@@ -179,7 +180,7 @@ function qr(body: HTMLElement, d: QrData) {
   try {
     wrap.appendChild(qrSvg(d.url.trim(), (Number(d.size) || 3) * 37.8, '#' + d.color))
   } catch {
-    wrap.appendChild(el('div', 'kt-w-qr-err', 'The link is too long for a QR code.'))
+    wrap.appendChild(el('div', 'kt-w-qr-err', t('The link is too long for a QR code.')))
   }
   if (d.caption.trim()) wrap.appendChild(el('div', 'kt-w-qr-cap', d.caption))
   body.appendChild(wrap)
@@ -225,7 +226,7 @@ function code(body: HTMLElement, d: CodeData) {
 export function marginNoteElement(dom: HTMLElement, n: { color: string; style: string; text: string }) {
   const C = '#' + n.color
   dom.className = 'kt-inline-raw kt-marginnote'
-  dom.title = 'Margin note: click to select (its tab opens)'
+  dom.title = t('Margin note: click to select (its tab opens)')
   const flag = el('span', 'kt-marginnote-flag')
   flag.style.background = C
   const note = el('span', `kt-marginnote-text kt-mn-${n.style}`, n.text)
@@ -235,7 +236,7 @@ export function marginNoteElement(dom: HTMLElement, n: { color: string; style: s
 
 export function dropCapElement(dom: HTMLElement, d: { lines: number; letter: string; rest: string; color: string; margin: boolean; smallcaps: boolean }) {
   dom.className = 'kt-inline-raw kt-dropcap'
-  dom.title = 'Drop cap: click to select (its tab opens)'
+  dom.title = t('Drop cap: click to select (its tab opens)')
   const big = el('span', 'kt-dropcap-letter', d.letter)
   big.style.setProperty('--kt-dc-lines', String(d.lines))
   big.style.color = '#' + d.color
@@ -342,7 +343,7 @@ function sidebar(body: HTMLElement, d: SidebarData) {
   box.style.setProperty('--kt-w', '#' + d.color)
   if (d.title.trim()) box.appendChild(el('div', 'kt-w-side-title', d.title))
   box.append(...paraEls(d.text))
-  if (d.position !== 'full') box.appendChild(el('div', 'kt-w-side-hint', 'The next paragraph flows beside it in the PDF.'))
+  if (d.position !== 'full') box.appendChild(el('div', 'kt-w-side-hint', t('The next paragraph flows beside it in the PDF.')))
   body.appendChild(box)
 }
 
@@ -365,7 +366,7 @@ function steps(body: HTMLElement, d: StepsData) {
 export function iconElement(dom: HTMLElement, i: { color: string; size: string; name: string }) {
   dom.className = 'kt-inline-raw kt-icon'
   const def = ICONS.find(([n]) => n === i.name)
-  dom.title = `Icon: ${def?.[1] ?? i.name} (click to select)`
+  dom.title = t('Icon: {0} (click to select)', def?.[1] ?? i.name)
   const g = el('span', `kt-icon-glyph kt-icon-${i.size}`, def?.[2] ?? '■')
   g.style.color = '#' + i.color
   dom.replaceChildren(g)
@@ -402,7 +403,7 @@ function scheme(body: HTMLElement, d: SchemeData) {
     row.appendChild(m)
   })
   body.appendChild(row)
-  body.appendChild(el('div', 'kt-w-side-hint', 'The structures are drawn with chemfig in the PDF.'))
+  body.appendChild(el('div', 'kt-w-side-hint', t('The structures are drawn with chemfig in the PDF.')))
 }
 
 const ALG_KEYS = /^(function|procedure|if|else if|elseif|else|for|while|return)\b/i

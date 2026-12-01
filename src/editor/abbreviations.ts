@@ -7,6 +7,7 @@ import { Plugin, PluginKey, type EditorState } from 'prosemirror-state'
 import { Decoration, DecorationSet } from 'prosemirror-view'
 import { acronymShown, isAcronymUse, listTitle, parseAcronyms, type Acronym } from '../core/abbreviations.ts'
 import { layoutKey } from './plugins.ts'
+import { t } from '../i18n/index.ts'
 
 export const acroKey = new PluginKey<DecorationSet>('kt-acro')
 
@@ -25,7 +26,7 @@ function listWidget(title: string, used: Acronym[], titleCss: string): HTMLEleme
   if (!used.length) {
     const none = document.createElement('div')
     none.className = 'kt-acro-none'
-    none.textContent = 'No abbreviation used yet (References ▸ Abbreviation).'
+    none.textContent = t('No abbreviation used yet (References ▸ Abbreviation).')
     box.appendChild(none)
   }
   for (const a of used) {
@@ -63,7 +64,7 @@ function build(doc: PMNode, state: EditorState | null): DecorationSet {
       if (a && !MARKS_USED.has(u.cmd.toLowerCase())) seen.add(`~${u.key}`)
       decos.push(Decoration.node(pos, pos + node.nodeSize, {
         'data-acro': text,
-        title: a ? `${a.short}: ${a.long} (abbreviation; References ▸ Abbreviation to change it)` : `“${u.key}” is not declared: References ▸ Abbreviation`,
+        title: a ? t('{0}: {1} (abbreviation; References ▸ Abbreviation to change it)', a.short, a.long) : t('“{0}” is not declared: References ▸ Abbreviation', u.key),
       }))
       return false
     }

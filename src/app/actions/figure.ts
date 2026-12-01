@@ -9,6 +9,7 @@ import { platform } from '../../platform/index.ts'
 import { information } from '../../platform/MessageBox.tsx'
 import { figureDialog } from '../../ui/dialogs/EditorDialogs.tsx'
 import { hasAction, registerActions, type Handler } from '../actions.ts'
+import { t } from '../../i18n/index.ts'
 
 const run = (cmd: C.Command): boolean => editor()?.run(cmd) ?? false
 const sync = () => editor()?.syncToolbar()
@@ -16,7 +17,7 @@ const sync = () => editor()?.syncToolbar()
 async function browse(): Promise<string | null> {
   try {
     const r = await platform().openFileDialog({
-      title: 'Select image',
+      title: t('Select image'),
       filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'pdf', 'eps', 'svg'] }, { name: 'All', extensions: ['*'] }],
     })
     return r?.[0] ?? null

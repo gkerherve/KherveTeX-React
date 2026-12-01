@@ -7,6 +7,7 @@
 import { useState } from 'react'
 import { parseNoteText, type NoteBlock } from '../../core/science'
 import { openDialog } from './dialogHost'
+import { N_, t } from '../../i18n'
 import './notebookDialog.css'
 
 export interface NotebookForm { date: string; title: string; sections: { heading: string; text: string }[] }
@@ -14,7 +15,7 @@ export interface NotebookForm { date: string; title: string; sections: { heading
 type Block = { kind: 'p'; text: string } | { kind: 'ul' | 'ol'; items: string[] } | { kind: 'check'; items: [boolean, string][] } | { kind: 'table'; rows: string[][] }
 interface Section { heading: string; blocks: Block[] }
 
-const BLOCKS: [Block['kind'], string][] = [['p', 'Paragraph'], ['ul', 'Bullet list'], ['ol', 'Numbered steps'], ['check', 'Tick list'], ['table', 'Table']]
+const BLOCKS: [Block['kind'], string][] = [['p', N_('Paragraph')], ['ul', N_('Bullet list')], ['ol', N_('Numbered steps')], ['check', N_('Tick list')], ['table', N_('Table')]]
 
 function toBlocks(text: string): Block[] {
   return parseNoteText(text).map((b: NoteBlock): Block => {
@@ -63,87 +64,87 @@ export function notebookDialog(form: NotebookForm, focusNew = false): Promise<No
       const small = (label: string, on: () => void, titleText?: string, danger = false) =>
         <button type='button' className={'nb-mini' + (danger ? ' nb-danger' : '')} title={titleText ?? label} onClick={on}>{label}</button>
       return (
-        <form className='dlg nb-dlg' role='dialog' aria-label='Lab notebook entry'
+        <form className='dlg nb-dlg' role='dialog' aria-label={t('Lab notebook entry')}
           onSubmit={e => { e.preventDefault(); ok() }}
           onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); close(null) } }}>
-          <div className='dlg-title'>Lab notebook entry</div>
+          <div className='dlg-title'>{t('Lab notebook entry')}</div>
           <div className='dlg-body nb-body'>
             <div className='nb-head'>
-              <label>Title <input value={title} onChange={e => setTitle(e.target.value)} placeholder='Sample 12: annealing in air' /></label>
-              <label>Date <input value={date} onChange={e => setDate(e.target.value)} style={{ width: 130 }} /></label>
+              <label>{t('Title')} <input value={title} onChange={e => setTitle(e.target.value)} placeholder={t('Sample 12: annealing in air')} /></label>
+              <label>{t('Date')} <input value={date} onChange={e => setDate(e.target.value)} style={{ width: 130 }} /></label>
             </div>
             {secs.map((s, i) => (
               <section key={i} className='nb-sec'>
                 <div className='nb-sec-head'>
                   <input className='nb-heading' value={s.heading} autoFocus={focusNew && i === secs.length - 1}
-                    placeholder='Section heading (Aim, Method, Reagents…)' onChange={e => upd(i, x => ({ ...x, heading: e.target.value }))} />
-                  {small('↑', () => setSecs(ss => move(ss, i, -1)), 'Move this section up')}
-                  {small('↓', () => setSecs(ss => move(ss, i, 1)), 'Move this section down')}
-                  {small('Delete section', () => setSecs(ss => ss.filter((_, j) => j !== i)), undefined, true)}
+                    placeholder={t('Section heading (Aim, Method, Reagents…)')} onChange={e => upd(i, x => ({ ...x, heading: e.target.value }))} />
+                  {small('↑', () => setSecs(ss => move(ss, i, -1)), t('Move this section up'))}
+                  {small('↓', () => setSecs(ss => move(ss, i, 1)), t('Move this section down'))}
+                  {small(t('Delete section'), () => setSecs(ss => ss.filter((_, j) => j !== i)), undefined, true)}
                 </div>
                 {s.blocks.map((b, k) => (
                   <div key={k} className='nb-block'>
                     <div className='nb-block-bar'>
-                      <span className='nb-kind'>{BLOCKS.find(([x]) => x === b.kind)![1]}</span>
-                      {small('↑', () => upd(i, x => ({ ...x, blocks: move(x.blocks, k, -1) })), 'Move up')}
-                      {small('↓', () => upd(i, x => ({ ...x, blocks: move(x.blocks, k, 1) })), 'Move down')}
-                      {small('×', () => upd(i, x => ({ ...x, blocks: x.blocks.filter((_, j) => j !== k) })), 'Remove this block', true)}
+                      <span className='nb-kind'>{t(BLOCKS.find(([x]) => x === b.kind)![1])}</span>
+                      {small('↑', () => upd(i, x => ({ ...x, blocks: move(x.blocks, k, -1) })), t('Move up'))}
+                      {small('↓', () => upd(i, x => ({ ...x, blocks: move(x.blocks, k, 1) })), t('Move down'))}
+                      {small('×', () => upd(i, x => ({ ...x, blocks: x.blocks.filter((_, j) => j !== k) })), t('Remove this block'), true)}
                     </div>
-                    {b.kind === 'p' && <textarea rows={3} value={b.text} placeholder='Text… (**bold**, *italic*, $maths$ allowed)'
+                    {b.kind === 'p' && <textarea rows={3} value={b.text} placeholder={t('Text… (**bold**, *italic*, $maths$ allowed)')}
                       onChange={e => updBlock(i, k, () => ({ kind: 'p', text: e.target.value }))} />}
                     {(b.kind === 'ul' || b.kind === 'ol') && <>
                       {b.items.map((it, n) => (
                         <div key={n} className='nb-item'>
                           <span className='nb-bullet'>{b.kind === 'ul' ? '•' : `${n + 1}.`}</span>
-                          <input value={it} placeholder={b.kind === 'ul' ? 'Item' : 'Step'}
+                          <input value={it} placeholder={b.kind === 'ul' ? t('Item') : t('Step')}
                             onChange={e => updBlock(i, k, x => ({ ...x, items: (x as { items: string[] }).items.map((y, m) => (m === n ? e.target.value : y)) }) as Block)}
                             onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); updBlock(i, k, x => ({ ...x, items: [...(x as { items: string[] }).items.slice(0, n + 1), '', ...(x as { items: string[] }).items.slice(n + 1)] }) as Block) } }} />
-                          {small('×', () => updBlock(i, k, x => ({ ...x, items: (x as { items: string[] }).items.filter((_, m) => m !== n) }) as Block), 'Remove this item')}
+                          {small('×', () => updBlock(i, k, x => ({ ...x, items: (x as { items: string[] }).items.filter((_, m) => m !== n) }) as Block), t('Remove this item'))}
                         </div>
                       ))}
-                      {small('+ Add item', () => updBlock(i, k, x => ({ ...x, items: [...(x as { items: string[] }).items, ''] }) as Block))}
+                      {small(`+ ${t('Add item')}`, () => updBlock(i, k, x => ({ ...x, items: [...(x as { items: string[] }).items, ''] }) as Block))}
                     </>}
                     {b.kind === 'check' && <>
                       {b.items.map(([on, it], n) => (
                         <div key={n} className='nb-item'>
-                          <input type='checkbox' checked={on} title='Ticked'
+                          <input type='checkbox' checked={on} title={t('Ticked')}
                             onChange={e => updBlock(i, k, x => ({ kind: 'check', items: (x as { items: [boolean, string][] }).items.map((y, m) => (m === n ? [e.target.checked, y[1]] : y)) as [boolean, string][] }))} />
-                          <input value={it} placeholder='Check'
+                          <input value={it} placeholder={t('Check')}
                             onChange={e => updBlock(i, k, x => ({ kind: 'check', items: (x as { items: [boolean, string][] }).items.map((y, m) => (m === n ? [y[0], e.target.value] : y)) as [boolean, string][] }))} />
-                          {small('×', () => updBlock(i, k, x => ({ kind: 'check', items: (x as { items: [boolean, string][] }).items.filter((_, m) => m !== n) })), 'Remove this item')}
+                          {small('×', () => updBlock(i, k, x => ({ kind: 'check', items: (x as { items: [boolean, string][] }).items.filter((_, m) => m !== n) })), t('Remove this item'))}
                         </div>
                       ))}
-                      {small('+ Add item', () => updBlock(i, k, x => ({ kind: 'check', items: [...(x as { items: [boolean, string][] }).items, [false, '']] })))}
+                      {small(`+ ${t('Add item')}`, () => updBlock(i, k, x => ({ kind: 'check', items: [...(x as { items: [boolean, string][] }).items, [false, '']] })))}
                     </>}
                     {b.kind === 'table' && <>
                       <table className='nb-table'><tbody>
                         {b.rows.map((r, ri) => (
                           <tr key={ri}>{r.map((c, ci) => (
-                            <td key={ci}><input value={c} placeholder={ri === 0 ? 'Header' : ''} className={ri === 0 ? 'nb-th' : ''}
+                            <td key={ci}><input value={c} placeholder={ri === 0 ? t('Header') : ''} className={ri === 0 ? 'nb-th' : ''}
                               onChange={e => updBlock(i, k, x => ({ kind: 'table', rows: (x as { rows: string[][] }).rows.map((rr, a) => a === ri ? rr.map((cc, bb) => (bb === ci ? e.target.value : cc)) : rr) }))} /></td>
                           ))}</tr>
                         ))}
                       </tbody></table>
                       <div className='nb-row'>
-                        {small('+ Row', () => updBlock(i, k, x => { const rows = (x as { rows: string[][] }).rows; return { kind: 'table', rows: [...rows, rows[0].map(() => '')] } }))}
-                        {small('+ Column', () => updBlock(i, k, x => ({ kind: 'table', rows: (x as { rows: string[][] }).rows.map(r => [...r, '']) })))}
-                        {small('− Row', () => updBlock(i, k, x => { const rows = (x as { rows: string[][] }).rows; return { kind: 'table', rows: rows.length > 1 ? rows.slice(0, -1) : rows } }))}
-                        {small('− Column', () => updBlock(i, k, x => ({ kind: 'table', rows: (x as { rows: string[][] }).rows.map(r => (r.length > 1 ? r.slice(0, -1) : r)) })))}
+                        {small(`+ ${t('Row')}`, () => updBlock(i, k, x => { const rows = (x as { rows: string[][] }).rows; return { kind: 'table', rows: [...rows, rows[0].map(() => '')] } }))}
+                        {small(`+ ${t('Column')}`, () => updBlock(i, k, x => ({ kind: 'table', rows: (x as { rows: string[][] }).rows.map(r => [...r, '']) })))}
+                        {small(`− ${t('Row')}`, () => updBlock(i, k, x => { const rows = (x as { rows: string[][] }).rows; return { kind: 'table', rows: rows.length > 1 ? rows.slice(0, -1) : rows } }))}
+                        {small(`− ${t('Column')}`, () => updBlock(i, k, x => ({ kind: 'table', rows: (x as { rows: string[][] }).rows.map(r => (r.length > 1 ? r.slice(0, -1) : r)) })))}
                       </div>
                     </>}
                   </div>
                 ))}
                 <div className='nb-add'>
-                  <span>Add:</span>
-                  {BLOCKS.map(([kind, name]) => <button key={kind} type='button' className='nb-mini' onClick={() => upd(i, x => ({ ...x, blocks: [...x.blocks, fresh(kind)] }))}>{name}</button>)}
+                  <span>{t('Add:')}</span>
+                  {BLOCKS.map(([kind, name]) => <button key={kind} type='button' className='nb-mini' onClick={() => upd(i, x => ({ ...x, blocks: [...x.blocks, fresh(kind)] }))}>{t(name)}</button>)}
                 </div>
               </section>
             ))}
-            <button type='button' className='nb-add-sec' onClick={() => setSecs(ss => [...ss, { heading: '', blocks: [fresh('p')] }])}>+ Add section</button>
+            <button type='button' className='nb-add-sec' onClick={() => setSecs(ss => [...ss, { heading: '', blocks: [fresh('p')] }])}>+ {t('Add section')}</button>
           </div>
           <div className='dlg-buttons'>
-            <button type='submit'>OK</button>
-            <button type='button' onClick={() => close(null)}>Cancel</button>
+            <button type='submit'>{t('OK')}</button>
+            <button type='button' onClick={() => close(null)}>{t('Cancel')}</button>
           </div>
         </form>
       )

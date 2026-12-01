@@ -4,6 +4,7 @@
 // where a column has fixed choices. No markup to learn.
 import { useState } from 'react'
 import { openDialog } from './dialogHost'
+import { t } from '../../i18n'
 import './notebookDialog.css'
 
 export interface OfficeField { key: string; label: string; value: string; type?: 'text' | 'textarea' | 'number' | 'select' | 'check'; options?: string[]; help?: string }
@@ -20,32 +21,32 @@ export function officeDialog(title: string, fields: OfficeField[], grids: GridSp
       const mini = (label: string, on: () => void, tip: string, danger = false) =>
         <button type='button' className={'nb-mini' + (danger ? ' nb-danger' : '')} title={tip} onClick={on}>{label}</button>
       return (
-        <form className='dlg nb-dlg' role='dialog' aria-label={title}
+        <form className='dlg nb-dlg' role='dialog' aria-label={t(title)}
           onSubmit={e => { e.preventDefault(); close({ values: v, grids: gs }) }}
           onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); close(null) } }}>
-          <div className='dlg-title'>{title}</div>
+          <div className='dlg-title'>{t(title)}</div>
           <div className='dlg-body nb-body'>
             {fields.length > 0 && <div className='of-fields'>
               {fields.map(f => (
-                <label key={f.key} className={'of-field' + (f.type === 'textarea' ? ' of-wide' : '')} title={f.help}>
+                <label key={f.key} className={'of-field' + (f.type === 'textarea' ? ' of-wide' : '')} title={f.help && t(f.help)}>
                   {f.type === 'check'
-                    ? <span><input type='checkbox' checked={v[f.key] === 'true'} onChange={e => setV(o => ({ ...o, [f.key]: String(e.target.checked) }))} /> {f.label}</span>
+                    ? <span><input type='checkbox' checked={v[f.key] === 'true'} onChange={e => setV(o => ({ ...o, [f.key]: String(e.target.checked) }))} /> {t(f.label)}</span>
                     : <>
-                      <span>{f.label}</span>
+                      <span>{t(f.label)}</span>
                       {f.type === 'textarea' ? <textarea rows={3} value={v[f.key]} onChange={e => setV(o => ({ ...o, [f.key]: e.target.value }))} />
-                        : f.type === 'select' ? <select value={v[f.key]} onChange={e => setV(o => ({ ...o, [f.key]: e.target.value }))}>{f.options!.map(o => <option key={o}>{o}</option>)}</select>
+                        : f.type === 'select' ? <select value={v[f.key]} onChange={e => setV(o => ({ ...o, [f.key]: e.target.value }))}>{f.options!.map(o => <option key={o} value={o}>{t(o)}</option>)}</select>
                           : <input type={f.type === 'number' ? 'number' : 'text'} step='any' value={v[f.key]} onChange={e => setV(o => ({ ...o, [f.key]: e.target.value }))} />}
                     </>}
-                  {f.help && f.type !== 'check' && <small>{f.help}</small>}
+                  {f.help && f.type !== 'check' && <small>{t(f.help)}</small>}
                 </label>
               ))}
             </div>}
             {grids.map((g, gi) => (
               <section key={gi} className='nb-sec'>
-                <div className='nb-kind'>{g.label}</div>
-                {g.help && <small className='of-help'>{g.help}</small>}
+                <div className='nb-kind'>{t(g.label)}</div>
+                {g.help && <small className='of-help'>{t(g.help)}</small>}
                 <table className='of-grid'>
-                  <thead><tr>{g.cols.map(c => <th key={c.name}>{c.name}</th>)}<th /></tr></thead>
+                  <thead><tr>{g.cols.map(c => <th key={c.name}>{t(c.name)}</th>)}<th /></tr></thead>
                   <tbody>
                     {gs[gi].map((r, ri) => (
                       <tr key={ri}>
@@ -53,27 +54,27 @@ export function officeDialog(title: string, fields: OfficeField[], grids: GridSp
                           <td key={ci}>
                             {c.options
                               ? <select value={r[ci]} onChange={e => setRow(gi, rows => rows.map((x, a) => (a === ri ? x.map((y, b) => (b === ci ? e.target.value : y)) : x)))}>
-                                {[...(c.options.includes(r[ci]) || !r[ci] ? [] : [r[ci]]), ...c.options].map(o => <option key={o}>{o}</option>)}</select>
-                              : <input value={r[ci]} placeholder={c.placeholder} style={{ width: `${(c.width ?? 8) * 0.62}em`, textAlign: c.number ? 'right' : 'left' }}
+                                {[...(c.options.includes(r[ci]) || !r[ci] ? [] : [r[ci]]), ...c.options].map(o => <option key={o} value={o}>{c.options!.includes(o) ? t(o) : o}</option>)}</select>
+                              : <input value={r[ci]} placeholder={c.placeholder && t(c.placeholder)} style={{ width: `${(c.width ?? 8) * 0.62}em`, textAlign: c.number ? 'right' : 'left' }}
                                 onChange={e => setRow(gi, rows => rows.map((x, a) => (a === ri ? x.map((y, b) => (b === ci ? e.target.value : y)) : x)))} />}
                           </td>
                         ))}
                         <td className='of-rowbtns'>
-                          {mini('↑', () => setRow(gi, rows => { if (!ri) return rows; const n = [...rows]; [n[ri - 1], n[ri]] = [n[ri], n[ri - 1]]; return n }), 'Move up')}
-                          {mini('↓', () => setRow(gi, rows => { if (ri >= rows.length - 1) return rows; const n = [...rows]; [n[ri + 1], n[ri]] = [n[ri], n[ri + 1]]; return n }), 'Move down')}
-                          {mini('×', () => setRow(gi, rows => rows.filter((_, a) => a !== ri)), 'Remove this row', true)}
+                          {mini('↑', () => setRow(gi, rows => { if (!ri) return rows; const n = [...rows]; [n[ri - 1], n[ri]] = [n[ri], n[ri - 1]]; return n }), t('Move up'))}
+                          {mini('↓', () => setRow(gi, rows => { if (ri >= rows.length - 1) return rows; const n = [...rows]; [n[ri + 1], n[ri]] = [n[ri], n[ri + 1]]; return n }), t('Move down'))}
+                          {mini('×', () => setRow(gi, rows => rows.filter((_, a) => a !== ri)), t('Remove this row'), true)}
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
-                <div>{mini('+ Add row', () => setRow(gi, rows => [...rows, g.cols.map(c => (c.options ? c.options[0] : ''))]), 'Add a row at the end')}</div>
+                <div>{mini(`+ ${t('Add row')}`, () => setRow(gi, rows => [...rows, g.cols.map(c => (c.options ? c.options[0] : ''))]), t('Add a row at the end'))}</div>
               </section>
             ))}
           </div>
           <div className='dlg-buttons'>
-            <button type='submit'>OK</button>
-            <button type='button' onClick={() => close(null)}>Cancel</button>
+            <button type='submit'>{t('OK')}</button>
+            <button type='button' onClick={() => close(null)}>{t('Cancel')}</button>
           </div>
         </form>
       )

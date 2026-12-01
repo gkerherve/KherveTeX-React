@@ -8,6 +8,7 @@ import * as mb from './mathbox.ts'
 import { renderRow } from './mathlayout.ts'
 import { containsRaw } from './render.ts'
 import { PaletteDialog, type PaletteSpec, type Preview } from './PaletteDialog.tsx'
+import { N_, t } from '../i18n'
 
 // ---------------------------------------------------------------- mhchem
 
@@ -22,17 +23,17 @@ function typesetCe(body: string, px: number, pad: number) {
   return renderRow(row, px, false, pad)
 }
 
-const CANNOT = 'Cannot render: check syntax'
+const CANNOT = N_('Cannot render: check syntax')
 
 export const CHEMISTRY_SPEC: PaletteSpec = {
-  title: 'Chemistry editor',
+  title: N_('Chemistry editor'),
   groups: chemistry.CHEM_GROUPS,
   categoryIcons: ['A→B', '→', '(s)', '±', 'H₂O', 'A−B', 'Δ', 'pH', 'e⁻', 'α'],
   catCols: 5,
   catBtnSize: [48, 34],
-  emptyHint: 'Click a template to start building your reaction',
-  editHint: 'e.g.  2H2 + O2 -> 2H2O',
-  sourceLabel: 'Formula (mhchem syntax, inserted inside \\ce{…}):',
+  emptyHint: N_('Click a template to start building your reaction'),
+  editHint: N_('e.g.  2H2 + O2 -> 2H2O'),
+  sourceLabel: N_('Formula (mhchem syntax, inserted inside \\ce{…}):'),
   placeholder: chemistry.PLACEHOLDER,
   interval: 300,
   size: [640, 560],
@@ -56,10 +57,10 @@ export function ChemistryDialog({ initialLatex = '', close }: { initialLatex?: s
     <>
       <label className="pal-check">
         <input type="checkbox" checked={display} onChange={e => setDisplay(e.target.checked)} />
-        Display on its own line (numbered equation)
+        {t('Display on its own line (numbered equation)')}
       </label>
       <div className="pal-note">
-        For 2-D molecular structures (rings, bonds, wedges) use Insert ▸ Chemical structure… — it draws native chemfig.
+        {t('For 2-D molecular structures (rings, bonds, wedges) use Insert ▸ Chemical structure… — it draws native chemfig.')}
       </div>
     </>
   )
@@ -75,7 +76,7 @@ export function ChemistryDialog({ initialLatex = '', close }: { initialLatex?: s
 // chemfig is TikZ: there is no typeset shortcut, so every preview is a real
 // (~1-2 s) LaTeX compile.
 async function compilePreview(body: string, workdir: () => Promise<string>): Promise<Preview> {
-  const fail: Preview = { kind: 'error', text: 'Cannot render — check the chemfig syntax.' }
+  const fail: Preview = { kind: 'error', text: N_('Cannot render — check the chemfig syntax.') }
   try {
     // preview/pdfjs configures pdf.js's worker; importing it is enough.
     const [{ compileTex }, { compilerHost }, { platform }, pdfjs] = await Promise.all([
@@ -115,15 +116,15 @@ export function ChemfigDialog({ initialLatex = '', close }: { initialLatex?: str
     return dir.current
   }
   const spec: PaletteSpec = {
-    title: 'Chemical structure editor',
+    title: N_('Chemical structure editor'),
     groups: chemfig.CHEMFIG_GROUPS,
     categoryIcons: ['struct', 'molec', 'hydro', 'arom', 'hetero', 'rings', 'bonds', 'groups', 'stereo', 'bio',
       'charge', 'scheme', 'poly'],
     catCols: 7,
     catBtnSize: [58, 30],
-    emptyHint: 'Pick a structure or scheme template to start',
+    emptyHint: N_('Pick a structure or scheme template to start'),
     editHint: 'e.g.  \\chemfig{*6(======)}',
-    sourceLabel: 'chemfig source (inserted as-is into the document):',
+    sourceLabel: N_('chemfig source (inserted as-is into the document):'),
     placeholder: chemfig.PLACEHOLDER,
     // tectonic is far slower than typesetting; don't compile on every keystroke
     interval: 700,

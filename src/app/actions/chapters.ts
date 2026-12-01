@@ -19,6 +19,7 @@ import { chaptersDialog, type ChapterRow } from '../../ui/dialogs/ChaptersDialog
 import { registerActions } from '../actions.ts'
 import { appStore } from '../store.ts'
 import { fileAccess, importTexFile } from './file.ts'
+import { t } from '../../i18n/index.ts'
 
 const listeners = new Set<() => void>()
 const changed = () => { for (const l of listeners) l() }
@@ -108,7 +109,7 @@ async function readAsBlocks(path: string): Promise<M.Block[]> {
   } else if (sfx === '.rtf' || sfx === '.odt') {
     const wp = await import('./wordPdf.ts')
     ;[doc] = await wp.importOfficeFile(path)
-  } else throw new Error('kTeX cannot read that kind of file.')
+  } else throw new Error(t('kTeX cannot read that kind of file.'))
   const pics = await import('../pictures.ts')
   const out: M.Block[] = []
   for (const b of doc.children) {
@@ -207,7 +208,7 @@ export const api = {
   // Another file as a chapter (copied in); without `given`, one picked.
   async addFile(given?: string) {
     const path = given ?? (await platform().openFileDialog({
-      title: 'Add a file as a chapter',
+      title: t('Add a file as a chapter'),
       filters: [{ name: 'Documents', extensions: ['ktex', 'docx', 'tex', 'md', 'pdf', 'odt', 'rtf'] }, { name: 'All', extensions: ['*'] }],
     }))?.[0]
     if (!path) return

@@ -17,6 +17,7 @@ import { git, type BranchInfo, type GraphRow } from '../../platform/git'
 import { critical, escapeHtml, information, messageBox, warning } from '../../platform/MessageBox'
 import { promptText } from './EditorDialogs'
 import { openDialog, type Close } from './dialogHost'
+import { t } from '../../i18n'
 import './gitDialogs.css'
 
 // ---- rail / graph colours ----
@@ -135,7 +136,7 @@ function GraphCell({ commits, row, rails }: { commits: GraphRow[]; row: number; 
 // ---- the dialog ----
 
 function Meta({ c }: { c: GraphRow | null }) {
-  if (!c) return <div className='hist-meta'>Select a commit to see its diff.</div>
+  if (!c) return <div className='hist-meta'>{t('Select a commit to see its diff.')}</div>
   return (
     <div className='hist-meta'>
       <b className='hist-subject'>{c.subject}</b>
@@ -152,10 +153,17 @@ function Diff({ text }: { text: string }) {
   const lines = text.split('\n')
   if (lines.length > 1 && lines[lines.length - 1] === '') lines.pop()
   return (
-    <div className='hist-diff' role='textbox' aria-readonly='true' aria-label='Diff' tabIndex={0}>
+    <div className='hist-diff' role='textbox' aria-readonly='true' aria-label={t('Diff')} tabIndex={0}>
       {lines.map((l, i) => <div key={i} className={`hd-${diffLineKind(l)}`}>{l || ' '}</div>)}
     </div>
   )
+}
+
+// A translated sentence as HTML, its HOLE ({0}) filled with the HTML *part*:
+// fillHtml(t('Branch {0} created.', HOLE), `<b>${name}</b>`).
+const HOLE = '\u0000'
+function fillHtml(text: string, part: string): string {
+  return escapeHtml(text).replace(HOLE, part)
 }
 
 const YES_CANCEL = [{ label: 'Yes', default: true }, { label: 'Cancel' }]
@@ -201,7 +209,7 @@ function HistoryDialog({ repoDir, fileStem, onReload, close }: {
     const c = commits[row]
     if (!c) { setDiff(''); return }
     void g.diffForCommit(repoDir, c.oid).then(d => {
-      if (live) setDiff(d || '(no diff — empty commit or root commit with no tree)')
+      if (live) setDiff(d || t('(no diff — empty commit or root commit with no tree)'))
     })
     return () => { live = false }
   }, [g, repoDir, commits, row])
@@ -219,38 +227,39 @@ function HistoryDialog({ repoDir, fileStem, onReload, close }: {
     if (!name) return
     const cur = await g.currentBranch(repoDir)
     if (name === cur) {
-      await information('Already there', `You are already on branch '${name}'.`)
+      await information(t('Already there'), t('You are already on branch \'{0}\'.', name))
       return
     }
     const reply = await messageBox({ title: 'Switch branch', icon: 'question', buttons: YES_CANCEL,
-      html: `Switch to branch <b>${escapeHtml(name)}</b>?<br><br>`
-        + "<span style='color:#666;'>Unsaved changes in the editor will be lost. Save first if needed.</span>" })
+      html: fillHtml(t('Switch to branch {0}?', HOLE), `<b>${escapeHtml(name)}</b>`) + '<br><br>'
+        + `<span style='color:#666;'>${escapeHtml(t('Unsaved changes in the editor will be lost. Save first if needed.'))}</span>` })
     if (reply !== 'Yes') return
     const [ok, msg] = await g.switchBranch(repoDir, name)
     if (!ok) {
-      await warning('Switch failed', msg)
+      await warning(t('Switch failed'), msg)
       return
     }
     await refreshAfterBranchChange()
-    await information('Switched', msg)
+    await information(t('Switched'), msg)
   }
 
   const onCreate = async () => {
-    const typed = await promptText('New branch', 'Branch name:')
+    const typed = await promptText(t('New branch'), t('Branch name:'))
     if (typed === null || !typed.trim()) return
     const name = typed.trim().replaceAll(' ', '-')
     const [ok, msg] = await g.createBranch(repoDir, name)
     if (!ok) {
-      await warning('Create failed', msg)
+      await warning(t('Create failed'), msg)
       return
     }
     // Offer to switch to it.
     const reply = await messageBox({ title: 'Branch created', icon: 'question', buttons: YES_NO,
-      html: `Branch <b>${escapeHtml(name)}</b> created.<br>Switch to it now?` })
+      html: fillHtml(t('Branch {0} created.', HOLE), `<b>${escapeHtml(name)}</b>`)
+        + `<br>${escapeHtml(t('Switch to it now?'))}` })
     if (reply === 'Yes') {
       const [ok2, msg2] = await g.switchBranch(repoDir, name)
       if (!ok2) {
-        await warning('Switch failed', msg2)
+        await warning(t('Switch failed'), msg2)
         return
       }
     }
@@ -263,17 +272,16 @@ function HistoryDialog({ repoDir, fileStem, onReload, close }: {
     const cur = await g.currentBranch(repoDir)
     if (name === cur) {
       await messageBox({ title: 'Cannot delete', icon: 'warning',
-        html: 'Cannot delete the branch you are currently on.<br>Switch to another branch first.' })
+        html: `${escapeHtml(t('Cannot delete the branch you are currently on.'))}<br>${escapeHtml(t('Switch to another branch first.'))}` })
       return
     }
     const reply = await messageBox({ title: 'Delete branch', icon: 'question', buttons: YES_CANCEL,
-      html: `Permanently delete branch <b>${escapeHtml(name)}</b>?<br><br>`
-        + "<span style='color:#666;'>The commits themselves are not deleted — they remain reachable "
-        + 'from other branches. Only the branch pointer is removed.</span>' })
+      html: fillHtml(t('Permanently delete branch {0}?', HOLE), `<b>${escapeHtml(name)}</b>`) + '<br><br>'
+        + `<span style='color:#666;'>${escapeHtml(t('The commits themselves are not deleted — they remain reachable from other branches. Only the branch pointer is removed.'))}</span>` })
     if (reply !== 'Yes') return
     const [ok, msg] = await g.deleteBranch(repoDir, name)
     if (!ok) {
-      await warning('Delete failed', msg)
+      await warning(t('Delete failed'), msg)
       return
     }
     await refreshAfterBranchChange()
@@ -284,22 +292,21 @@ function HistoryDialog({ repoDir, fileStem, onReload, close }: {
     const c = commits[row]
     if (!c) return
     const confirm = await messageBox({ title: 'Restore this version', icon: 'question', buttons: YES_CANCEL,
-      html: '<b>Roll the document back to this version?</b><br><br>'
+      html: `<b>${escapeHtml(t('Roll the document back to this version?'))}</b><br><br>`
         + `<code>${escapeHtml(c.short_oid)}</code> &middot; ${escapeHtml(c.timestamp)}<br>`
         + `<i>${escapeHtml(c.subject)}</i><br><br>`
-        + "<span style='color:#666;'>Your current document state isn't lost — every saved version is "
-        + 'still in the history. The next Ctrl+S will record the restored contents as a new commit on top.'
+        + `<span style='color:#666;'>${escapeHtml(t("Your current document state isn't lost — every saved version is still in the history. The next Ctrl+S will record the restored contents as a new commit on top."))}`
         + '</span>' })
     if (confirm !== 'Yes') return
     const [ok, msg] = await g.restoreToCommit(repoDir, c.oid)
     if (!ok) {
-      await critical('Restore failed', msg)
+      await critical(t('Restore failed'), msg)
       return
     }
     await onReload()
     await messageBox({ title: 'Restored', icon: 'information',
-      html: `The document was rolled back to commit <code>${escapeHtml(c.short_oid)}</code>.<br><br>`
-        + "Save (Ctrl+S) when you're ready — that records the restored contents as a new commit on top." })
+      html: fillHtml(t('The document was rolled back to commit {0}.', HOLE), `<code>${escapeHtml(c.short_oid)}</code>`) + '<br><br>'
+        + escapeHtml(t("Save (Ctrl+S) when you're ready — that records the restored contents as a new commit on top.")) })
   }
 
   // QSplitter between the table and the details.
@@ -334,23 +341,23 @@ function HistoryDialog({ repoDir, fileStem, onReload, close }: {
   const graphW = graphColWidth(commits)
   const title = fileStem || basename(repoDir)
   return (
-    <div ref={rootRef} className='dlg dlg-history' role='dialog' aria-label={`Version history — ${title}`}>
+    <div ref={rootRef} className='dlg dlg-history' role='dialog' aria-label={t('Version history — {0}', title)}>
       <div className='dlg-title hist-titlebar'>
-        <span>Version history — {title}</span>
-        <button type='button' className='hist-x' aria-label='Close' onClick={() => close(null)}>×</button>
+        <span>{t('Version history — {0}', title)}</span>
+        <button type='button' className='hist-x' aria-label={t('Close')} onClick={() => close(null)}>×</button>
       </div>
       <div className='dlg-body hist-body-wrap'>
         <div className='hist-branchbar'>
-          <span className='hist-branch-label'>Branch: <code>{current ?? '(detached)'}</code></span>
-          <select className='hist-combo' title='Switch to another branch' value={combo}
+          <span className='hist-branch-label'>{t('Branch:')} <code>{current ?? t('(detached)')}</code></span>
+          <select className='hist-combo' title={t('Switch to another branch')} value={combo}
             onChange={e => setCombo(e.target.value)}>
             {branches.map(b => (
-              <option key={b.name} value={b.name}>{b.name + (b.current ? '  ← current' : '')}</option>
+              <option key={b.name} value={b.name}>{b.name + (b.current ? '  ← ' + t('current') : '')}</option>
             ))}
           </select>
-          <button type='button' title='Switch working tree to the selected branch' onClick={() => void onSwitch()}>Switch</button>
-          <button type='button' title='Create a new branch from HEAD' onClick={() => void onCreate()}>+ New branch</button>
-          <button type='button' title='Delete the selected branch' onClick={() => void onDelete()}>Delete</button>
+          <button type='button' title={t('Switch working tree to the selected branch')} onClick={() => void onSwitch()}>{t('Switch')}</button>
+          <button type='button' title={t('Create a new branch from HEAD')} onClick={() => void onCreate()}>+ {t('New branch')}</button>
+          <button type='button' title={t('Delete the selected branch')} onClick={() => void onDelete()}>{t('Delete')}</button>
         </div>
         <div className='hist-split'>
           <div ref={tableRef} className='hist-table' style={{ width: leftW }} tabIndex={0} onKeyDown={onTableKey}>
@@ -358,7 +365,7 @@ function HistoryDialog({ repoDir, fileStem, onReload, close }: {
               <colgroup>
                 <col style={{ width: graphW }} /><col style={{ width: 140 }} /><col /><col style={{ width: 90 }} />
               </colgroup>
-              <thead><tr><th>Graph</th><th>When</th><th>Message</th><th>Author</th></tr></thead>
+              <thead><tr><th>{t('Graph')}</th><th>{t('When')}</th><th>{t('Message')}</th><th>{t('Author')}</th></tr></thead>
               <tbody>
                 {commits.map((c, i) => (
                   <tr key={c.oid} data-row={i} className={i === row ? 'selected' : i % 2 ? 'alt' : ''}
@@ -377,9 +384,8 @@ function HistoryDialog({ repoDir, fileStem, onReload, close }: {
             <Meta c={commits[row] ?? null} />
             <Diff text={diff} />
             <button type='button' className='hist-restore'
-              title={'Roll the document files back to the selected commit. Your current state stays in '
-                + 'the history — restoring just creates a new commit on top with the older contents.'}
-              onClick={() => void onRestore()}>↩ Restore this version</button>
+              title={t('Roll the document files back to the selected commit. Your current state stays in the history — restoring just creates a new commit on top with the older contents.')}
+              onClick={() => void onRestore()}>↩ {t('Restore this version')}</button>
           </div>
         </div>
       </div>

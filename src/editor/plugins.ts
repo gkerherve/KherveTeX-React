@@ -198,6 +198,7 @@ import { calloutColor, classSupportsChapter, isCallout, type DocMeta } from '../
 import { tableCellStyles } from './views.ts'
 import { BASELINE_AT, anchorTargets, layoutDocument, pdfPageStartBlocks, type PageAnchor, type BlockLayout, type CharStyle, type DocLayout, type PaintedLabel } from './layout.ts'
 import { snapLine } from './lineSnap.ts'
+import { t } from '../i18n/index.ts'
 
 export interface LayoutPluginState {
   meta: DocMeta
@@ -267,12 +268,12 @@ function labelWidget(L: BlockLayout, firstBaseline: number): HTMLElement | null 
     if (item.date) {
       // Like an element's box: a frame on hover and a × that removes it
       // (Insert > Date brings it back); right-click picks its format.
-      el.title = 'Date: right-click to change its format'
+      el.title = t('Date: right-click to change its format')
       const x = document.createElement('button')
       x.type = 'button'
       x.className = 'kt-widget-close kt-date-close'
       x.textContent = '\u00d7'
-      x.title = 'Remove the date (Insert > Date brings it back)'
+      x.title = t('Remove the date (Insert > Date brings it back)')
       x.addEventListener('mousedown', ev => { ev.preventDefault(); ev.stopPropagation(); dateHooks.remove() })
       el.appendChild(x)
     }
@@ -478,7 +479,7 @@ function buildDecorations(doc: PMNode, layout: DocLayout, anchors: readonly Page
           x.className = 'kt-widget-close kt-box-close'
           x.contentEditable = 'false'
           x.textContent = '\u00d7'
-          x.title = 'Remove the box and its text (Box ▸ Remove box keeps the text)'
+          x.title = t('Remove the box and its text (Box ▸ Remove box keeps the text)')
           x.addEventListener('mousedown', ev => {
             ev.preventDefault()
             ev.stopPropagation()
@@ -535,23 +536,23 @@ function buildDecorations(doc: PMNode, layout: DocLayout, anchors: readonly Page
     }
   })
   // Do not compile: the parts left out greyed, their markers as labels.
-  for (const t of ncTops) {
-    if (t.hidden) decos.push(Decoration.node(t.pos, t.pos + t.node.nodeSize, { class: 'kt-nocompile' }))
-    else if (t.marker && t.paired) {
-      decos.push(Decoration.node(t.pos, t.pos + t.node.nodeSize, { class: `kt-nc-mark kt-nc-${t.marker}`, contenteditable: 'false' }))
+  for (const top of ncTops) {
+    if (top.hidden) decos.push(Decoration.node(top.pos, top.pos + top.node.nodeSize, { class: 'kt-nocompile' }))
+    else if (top.marker && top.paired) {
+      decos.push(Decoration.node(top.pos, top.pos + top.node.nodeSize, { class: `kt-nc-mark kt-nc-${top.marker}`, contenteditable: 'false' }))
       // Its box's button: compile this part again.
-      if (t.marker === 'start') {
-        const at = t.pos
+      if (top.marker === 'start') {
+        const at = top.pos
         // Just after the marker (the box's top edge), drawn over it.
-        decos.push(Decoration.widget(at + t.node.nodeSize, view => {
+        decos.push(Decoration.widget(at + top.node.nodeSize, view => {
           const bar = document.createElement('div')
           bar.className = 'kt-nc-bar'
           bar.contentEditable = 'false'
           const b = document.createElement('button')
           b.type = 'button'
           b.className = 'kt-nc-show'
-          b.textContent = 'Compile again'
-          b.title = 'Put this part back in the preview'
+          b.textContent = t('Compile again')
+          b.title = t('Put this part back in the preview')
           b.addEventListener('mousedown', ev => {
             ev.preventDefault()
             ev.stopPropagation()
@@ -671,8 +672,9 @@ function spacerDecos(doc: PMNode, spacers: Spacer[]): DecorationSet {
           a.className = 'kt-float-anchor'
           a.contentEditable = 'false'
           a.textContent = '⚓'
-          a.title = `The figure is here in the text; LaTeX prints it ${down ? 'further down (at the top of a later page)' : 'higher up'}, `
-            + 'where it fits. To keep it here, choose Here (H) with its placement button.'
+          a.title = down
+            ? t('The figure is here in the text; LaTeX prints it further down (at the top of a later page), where it fits. To keep it here, choose Here (H) with its placement button.')
+            : t('The figure is here in the text; LaTeX prints it higher up, where it fits. To keep it here, choose Here (H) with its placement button.')
           return a
         }, { side: -1, marks: [], ignoreSelection: true, key: `anchor-${s.pos}-${down ? 1 : 0}` }))
       }

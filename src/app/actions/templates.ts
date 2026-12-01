@@ -13,6 +13,7 @@ import { registerActions } from '../actions'
 import { appStore } from '../store'
 import { openUnsaved } from './file'
 import { openWindow, windowRequest } from './window'
+import { N_, t } from '../../i18n/index.ts'
 
 export type Os = 'mac' | 'windows' | 'linux'
 
@@ -72,21 +73,21 @@ export async function refreshCustomTemplatesMenu(): Promise<void> {
     templates = await listTemplates()
   } catch { /* no templates folder here */ }
   if (!templates.length) {
-    setLiveMenus({ templates: [{ text: '(no saved templates)', disabled: true }] })
+    setLiveMenus({ templates: [{ text: N_('(no saved templates)'), disabled: true }] })
     return
   }
   setLiveMenus({ templates: templates.map((path): LiveItem => {
     const name = stem(path)
     return { text: name.replace(/&/g, '&&'), items: [
-      { text: 'Open in new window', onTrigger: () => { void openCustomTemplate(path) } },
-      { text: 'Delete template', onTrigger: () => { void deleteTemplate(path, name) } },
+      { text: N_('Open in new window'), onTrigger: () => { void openCustomTemplate(path) } },
+      { text: N_('Delete template'), onTrigger: () => { void deleteTemplate(path, name) } },
     ] }
   }) })
 }
 
 async function saveAsTemplate(): Promise<void> {
   const doc = appStore().get().doc
-  const raw = await promptText('Save as template', 'Template name:', doc.meta.title || 'My template')
+  const raw = await promptText(t('Save as template'), t('Template name:'), doc.meta.title || 'My template')
   if (raw === null || !raw.trim()) return
   const name = raw.trim()
   const path = join(await templatesDir(), `${name}.json`)

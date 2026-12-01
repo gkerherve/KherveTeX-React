@@ -3,6 +3,7 @@
 // file to the browser as a download. Compiling runs SwiftLaTeX in the
 // browser (swiftlatex.ts), loaded on the first compile only.
 import type { DirEntry, FileFilter, Platform, RunOptions, RunResult } from './types'
+import { N_ } from '../i18n/index.ts'
 
 interface MemFile { data: Uint8Array; mtime: number }
 
@@ -14,7 +15,7 @@ const browserSecrets = new Map<string, string>()
 
 export const DOWNLOADS = '/downloads'
 export const COMPILE_UNAVAILABLE =
-  'Compiling needs the kTeX desktop app — the browser version cannot run tectonic.'
+  N_('Compiling needs the kTeX desktop app — the browser version cannot run tectonic.')
 
 // What findTectonic reports online: compileTex runs it like tectonic, and
 // run() hands it to SwiftLaTeX.

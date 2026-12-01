@@ -49,6 +49,7 @@ export type GitResult = [boolean, string]
 
 export type { SyncState } from '../core/syncState.ts'
 import type { SyncState } from '../core/syncState.ts'
+import { N_ } from '../i18n/index.ts'
 
 export interface GitBackend {
   isAvailable(): boolean
@@ -122,7 +123,7 @@ export const tauriGit: GitBackend = {
   ensureIdentity: (repoDir, name, email) => invoke('git_ensure_identity', { repoDir, name, email }),
 }
 
-const UNAVAILABLE = 'Git is not available in the browser version.'
+const UNAVAILABLE = N_('Git is not available in the browser version.')
 
 export const browserGit: GitBackend = {
   isAvailable: () => false,

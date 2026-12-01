@@ -6,11 +6,12 @@ import { friendlyDir } from '../core/friendlyDir.ts'
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { Icon } from './icons'
 import { useTipProps } from './Tooltip'
+import { t, useLanguage } from '../i18n'
 
 // theme_switch.ThemeSwitch: a sliding pill whose knob shows a sun or moon.
 function ThemeSwitch({ dark, onToggle }: { dark: boolean, onToggle: () => void }) {
   const tip = useTipProps({
-    plain: dark ? 'Switch to the light theme' : 'Switch to the dark theme',
+    plain: dark ? t('Switch to the light theme') : t('Switch to the dark theme'),
   })
   const h = 18
   const r = h / 2 - 2
@@ -20,7 +21,7 @@ function ThemeSwitch({ dark, onToggle }: { dark: boolean, onToggle: () => void }
     [0.7, -0.7], [-0.7, -0.7]]
   return (
     <button type='button' className='sb-switch' role='switch' aria-checked={dark}
-      aria-label='Dark theme' onClick={onToggle} {...tip}>
+      aria-label={t('Dark theme')} onClick={onToggle} {...tip}>
       <svg width='40' height='20' viewBox='0 0 40 20' aria-hidden='true'>
         <defs>
           <mask id='sb-moon'>
@@ -99,12 +100,12 @@ function ToolIcon({ name, tip, on, onClick }: {
 function RecentCombo({ recent, onOpen }: {
   recent: readonly string[], onOpen: (path: string) => void
 }) {
-  const tip = useTipProps({ plain: 'Open a recent file' })
+  const tip = useTipProps({ plain: t('Open a recent file') })
   const name = (p: string) => p.replace(/^.*[\\/]/, '')
   return (
-    <select className='sb-recent' aria-label='Recent files' value='' disabled={!recent.length}
+    <select className='sb-recent' aria-label={t('Recent files')} value='' disabled={!recent.length}
       onChange={e => { if (e.target.value) onOpen(e.target.value) }} {...tip}>
-      <option value='' disabled hidden>{recent.length ? 'Recent files' : 'No recent files'}</option>
+      <option value='' disabled hidden>{recent.length ? t('Recent files') : t('No recent files')}</option>
       {recent.map(p => <option key={p} value={p} title={p}>{name(p)}</option>)}
     </select>
   )
@@ -121,7 +122,7 @@ function PageCounter({ pages }: { pages: () => { at: number; of: number } | null
     return () => clearInterval(t)
   }, [pages])
   if (!p) return null
-  return <span className='sb-pages'>Page {p.at} of {p.of}</span>
+  return <span className='sb-pages'>{t('Page {0} of {1}', p.at, p.of)}</span>
 }
 
 export interface StatusBarProps {
@@ -156,11 +157,12 @@ export interface StatusBarProps {
 }
 
 export function StatusBar(p: StatusBarProps) {
+  useLanguage()
   return (
     <div className='statusbar'>
       {p.onOpenRecent && <RecentCombo recent={p.recent ?? []} onOpen={p.onOpenRecent} />}
       {p.onDocsPanel && <ToolIcon name='documents_panel'
-        tip={p.docsPanel ? 'Hide the Documents panel (Ctrl+5)' : 'Show the Documents panel (Ctrl+5)'}
+        tip={p.docsPanel ? t('Hide the Documents panel (Ctrl+5)') : t('Show the Documents panel (Ctrl+5)')}
         on={p.docsPanel} onClick={p.onDocsPanel} />}
       <div className='sb-path' title={p.fileName && p.dir ? `${p.dir}/${p.fileName}` : undefined}>
         {p.fileName
@@ -169,36 +171,36 @@ export function StatusBar(p: StatusBarProps) {
             {p.branch && <>{'  '}<span className='sb-branch'>{p.branch}</span></>}
             {p.dir && <>{'  —  '}<span className='sb-dir'>{friendlyDir(p.dir)}</span></>}
           </>
-          : <><b>Untitled</b>{'  —  '}<span className='sb-faint'>not saved yet</span></>}
-        {p.message && <span className='sb-faint'>{'  —  '}{p.message}</span>}
+          : <><b>{t('Untitled')}</b>{'  —  '}<span className='sb-faint'>{t('not saved yet')}</span></>}
+        {p.message && <span className='sb-faint'>{'  —  '}{t(p.message)}</span>}
       </div>
       {p.pages && <PageCounter pages={p.pages} />}
       <ThemeSwitch dark={p.dark} onToggle={p.onToggleTheme} />
-      <ToolIcon name='zoom_out' tip='Zoom out' onClick={() => p.onZoom(Math.max(25, p.zoom - 10))} />
+      <ToolIcon name='zoom_out' tip={t('Zoom out')} onClick={() => p.onZoom(Math.max(25, p.zoom - 10))} />
       <ZoomSlider min={25} max={300} tick={25} width={70} value={p.zoom} onChange={p.onZoom} />
-      <ToolIcon name='zoom_in' tip='Zoom in' onClick={() => p.onZoom(Math.min(300, p.zoom + 10))} />
+      <ToolIcon name='zoom_in' tip={t('Zoom in')} onClick={() => p.onZoom(Math.min(300, p.zoom + 10))} />
       <span className='sb-pct'>{p.zoom}%</span>
       {p.showPdfZoom && (
         <>
-          <span className='sb-pdf-sep'> | PDF:</span>
-          <ToolIcon name='zoom_out' tip='PDF zoom out'
+          <span className='sb-pdf-sep'> | {t('PDF:')}</span>
+          <ToolIcon name='zoom_out' tip={t('PDF zoom out')}
             onClick={() => p.onPdfZoom(Math.max(25, p.pdfZoom - 10))} />
           <ZoomSlider min={25} max={400} tick={25} width={60} value={p.pdfZoom}
             onChange={p.onPdfZoom} />
-          <ToolIcon name='zoom_in' tip='PDF zoom in'
+          <ToolIcon name='zoom_in' tip={t('PDF zoom in')}
             onClick={() => p.onPdfZoom(Math.min(400, p.pdfZoom + 10))} />
           <span className='sb-pct'>{p.pdfZoom}%</span>
-          <ToolIcon name='fit_width' tip='Fit page width (Ctrl+0)' on={p.pdfFitWidth}
+          <ToolIcon name='fit_width' tip={t('Fit page width (Ctrl+0)')} on={p.pdfFitWidth}
             onClick={p.onPdfFitWidth} />
           {p.onPdfFollow && <ToolIcon name='pdf_follow'
-            tip={p.pdfFollow ? 'The PDF follows the text (click to stop)' : 'Make the PDF follow the text'}
+            tip={p.pdfFollow ? t('The PDF follows the text (click to stop)') : t('Make the PDF follow the text')}
             on={p.pdfFollow} onClick={p.onPdfFollow} />}
         </>
       )}
       {/* The engine's state (LaTeX (tectonic): OK) is on the Compile tab. */}
       {p.compiling && <>
-        <span className='sb-compile-label'>Compiling…</span>
-        <span className='sb-progress' role='progressbar' aria-label='Compiling'><span /></span>
+        <span className='sb-compile-label'>{t('Compiling…')}</span>
+        <span className='sb-progress' role='progressbar' aria-label={t('Compiling')}><span /></span>
       </>}
     </div>
   )

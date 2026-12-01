@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PDFDocumentProxy } from '../../preview/pdfjs'
 import { openDialog } from './dialogHost'
+import { t } from '../../i18n'
 import './printPreview.css'
 
 function Page({ doc, index, scale, rotate }: { doc: PDFDocumentProxy, index: number, scale: number, rotate: boolean }) {
@@ -20,9 +21,9 @@ function Page({ doc, index, scale, rotate }: { doc: PDFDocumentProxy, index: num
       c.height = Math.round(vp.height)
       c.style.width = `${vp.width / devicePixelRatio}px`
       c.style.height = `${vp.height / devicePixelRatio}px`
-      const t = page.render({ canvas: c, viewport: vp })
-      task = t
-      t.promise.catch(() => {})
+      const job = page.render({ canvas: c, viewport: vp })
+      task = job
+      job.promise.catch(() => {})
     })
     return () => { cancelled = true; task?.cancel() }
   }, [doc, index, scale, rotate])
@@ -63,23 +64,23 @@ function Preview({ doc, title, onPrint, close }: {
   const pct = Math.round(scale * 100)
 
   return (
-    <div className='dlg dlg-print-preview' role='dialog' aria-modal='true' aria-label={title}>
-      <div className='dlg-title'>{title}</div>
+    <div className='dlg dlg-print-preview' role='dialog' aria-modal='true' aria-label={t(title)}>
+      <div className='dlg-title'>{t(title)}</div>
       <div className='pp-toolbar'>
-        <button type='button' className={zoom === null ? 'on' : ''} onClick={() => setZoom(null)}>Fit page</button>
-        <button type='button' onClick={() => setZoom(Math.max(0.1, scale / 1.25))}>Zoom out</button>
+        <button type='button' className={zoom === null ? 'on' : ''} onClick={() => setZoom(null)}>{t('Fit page')}</button>
+        <button type='button' onClick={() => setZoom(Math.max(0.1, scale / 1.25))}>{t('Zoom out')}</button>
         <span className='pp-pct'>{pct}%</span>
-        <button type='button' onClick={() => setZoom(Math.min(8, scale * 1.25))}>Zoom in</button>
+        <button type='button' onClick={() => setZoom(Math.min(8, scale * 1.25))}>{t('Zoom in')}</button>
         <span className='pp-sep' />
-        <button type='button' className={!landscape ? 'on' : ''} onClick={() => setLandscape(false)}>Portrait</button>
-        <button type='button' className={landscape ? 'on' : ''} onClick={() => setLandscape(true)}>Landscape</button>
+        <button type='button' className={!landscape ? 'on' : ''} onClick={() => setLandscape(false)}>{t('Portrait')}</button>
+        <button type='button' className={landscape ? 'on' : ''} onClick={() => setLandscape(true)}>{t('Landscape')}</button>
         <span className='pp-sep' />
-        <button type='button' className={!facing ? 'on' : ''} onClick={() => setFacing(false)}>Single page</button>
-        <button type='button' className={facing ? 'on' : ''} onClick={() => setFacing(true)}>Facing pages</button>
+        <button type='button' className={!facing ? 'on' : ''} onClick={() => setFacing(false)}>{t('Single page')}</button>
+        <button type='button' className={facing ? 'on' : ''} onClick={() => setFacing(true)}>{t('Facing pages')}</button>
         <span className='pp-sep' />
-        <button type='button' onClick={onPrint}>Print…</button>
+        <button type='button' onClick={onPrint}>{t('Print…')}</button>
         <span className='pp-grow' />
-        <button type='button' autoFocus onClick={close}>Close</button>
+        <button type='button' autoFocus onClick={close}>{t('Close')}</button>
       </div>
       <div ref={area} className='pp-area'>
         <div className={'pp-pages' + (facing ? ' facing' : '')}>

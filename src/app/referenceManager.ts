@@ -12,26 +12,27 @@
 import { texToPlain } from '../core/texPlain.ts'
 import * as dr from '../core/docReferences.ts'
 import type { RefRow } from '../core/docReferences.ts'
+import { N_, t } from '../i18n/index.ts'
 
 // The list's filter.
 export const FILTERS: [string, string][] = [
-  ['all', 'All references'], ['cited', 'Cited in the document'],
-  ['not cited', 'Not cited'], ['missing', 'Missing (cited, not in the list)'],
+  ['all', N_('All references')], ['cited', N_('Cited in the document')],
+  ['not cited', N_('Not cited')], ['missing', N_('Missing (cited, not in the list)')],
 ]
 
 // The form's fields and their labels.
 export const LABELS: Record<string, string> = {
-  author: 'Authors', title: 'Title', journal: 'Journal', booktitle: 'Book / proceedings',
-  year: 'Year', volume: 'Volume', number: 'Number', pages: 'Pages', publisher: 'Publisher',
-  school: 'School', institution: 'Institution', doi: 'DOI', url: 'URL', note: 'Note',
+  author: N_('Authors'), title: N_('Title'), journal: N_('Journal'), booktitle: N_('Book / proceedings'),
+  year: N_('Year'), volume: N_('Volume'), number: N_('Number'), pages: N_('Pages'), publisher: N_('Publisher'),
+  school: N_('School'), institution: N_('Institution'), doi: 'DOI', url: 'URL', note: N_('Note'),
 }
 
 export function summary(rows: RefRow[]): string {
   const n = rows.filter(r => r.status !== dr.MISSING).length
   const cited = rows.filter(r => r.status === dr.CITED).length
   const missing = rows.filter(r => r.status === dr.MISSING).length
-  let text = `${n} reference${n !== 1 ? 's' : ''} · ${cited} cited`
-  if (missing) text += ` · ${missing} missing`
+  let text = (n !== 1 ? t('{0} references', n) : t('{0} reference', n)) + ' · ' + t('{0} cited', cited)
+  if (missing) text += ' · ' + t('{0} missing', missing)
   return text
 }
 

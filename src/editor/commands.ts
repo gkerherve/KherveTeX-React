@@ -14,6 +14,7 @@ import { mathBlockIsNumbered } from './layout.ts'
 import { STYLED_TEXT, schema } from './schema.ts'
 import { currentInlineSpecial, currentWidget } from './widgetCommands.ts'
 import { columnSpecTokens, parseColumnSpec } from './views.ts'
+import { t } from '../i18n/index.ts'
 
 export type Dispatch = (tr: Transaction) => void
 export type Command = (state: EditorState, dispatch?: Dispatch) => boolean
@@ -967,7 +968,7 @@ export function sortTable(descending: boolean, state: EditorState, dispatch?: Di
   table.forEach((row, _o, r) => row.forEach(cell => {
     if ((cell.attrs.rowspan > 1 || cell.attrs.colspan > 1) && r + cell.attrs.rowspan > start) merged = true
   }))
-  if (merged) return 'Split the merged cells before sorting the table.'
+  if (merged) return t('Split the merged cells before sorting the table.')
   const rows: PMNode[] = []
   table.forEach(r => rows.push(r))
   const key = (row: PMNode): [number, number, string] => {

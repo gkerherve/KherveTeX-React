@@ -6,6 +6,7 @@ import * as mb from './mathbox.ts'
 import * as ml from './mathlayout.ts'
 import { MATH_FAMILY } from './fontData.ts'
 import { mathReady } from './render.ts'
+import { t } from '../i18n'
 
 const SEL = '#cfe0ff'
 const SLOT = 'rgba(47, 111, 222, 0.0706)'
@@ -296,7 +297,7 @@ export function MathEditWidget({ onChange, ref }: Props) {
   parts.push(ml.paint(box, ox, oy, { active: focused ? activeRef(ed) : null }))
   if (!ed.root.children.length) {
     parts.push(`<text x="${ml.n3(W / 2)}" y="${ml.n3(oy + px * 0.35)}" text-anchor="middle" dominant-baseline="hanging" `
-      + `font-family="${MATH_FAMILY}" font-style="italic" font-size="${Math.trunc(px * 0.42)}" fill="#a7b0bc">Type an equation here</text>`)
+      + `font-family="${MATH_FAMILY}" font-style="italic" font-size="${Math.trunc(px * 0.42)}" fill="#a7b0bc">${t('Type an equation here').replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>`)
   }
   let caretX = 0
   let caretTop = 0
@@ -317,7 +318,7 @@ export function MathEditWidget({ onChange, ref }: Props) {
       <textarea
         ref={inputRef}
         className="mathedit-input"
-        aria-label="Equation"
+        aria-label={t('Equation')}
         defaultValue=""
         onInput={onInput}
         onKeyDown={onKeyDown}

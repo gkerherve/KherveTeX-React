@@ -29,7 +29,12 @@ import { inkTool, setInkTool } from '../editor/ink'
 import { titleBarShown } from './TitleBar'
 import { WordControls } from './WordControls'
 import { PEN_WIDTHS } from '../core/ink'
+import { N_, t, useLanguage } from '../i18n'
 import './ribbon.css'
+
+// A command's label in the interface's language.
+const cmdLabel = (c: Command) => t(shortText(c.text))
+const tr = t
 
 const TILE_W = 70
 const TILE_H = 40
@@ -37,7 +42,7 @@ const TILE_H = 40
 function tipFor(c: Command): TipContent {
   const rich = lookupTip(c.tip ?? `act_${c.id}`)
   if (rich) return { rich, shortcut: c.shortcut }
-  return { plain: c.tooltip ?? shortText(c.text) }
+  return { plain: c.tooltip ? t(c.tooltip) : cmdLabel(c) }
 }
 
 interface OpenMenu {
@@ -94,7 +99,7 @@ function menuSize(c: Command): number {
 
 function BigButton({ c, ctx }: { c: Command, ctx: Ctx }) {
   const tip = useTipProps(tipFor(c))
-  const text = c.id === 'doc_class' ? ctx.docClass : shortText(c.text)
+  const text = c.id === 'doc_class' ? ctx.docClass : cmdLabel(c)
   const [l1, l2] = bigLabel(text)
   const on = c.checkable && ctx.cmd.isChecked(c.id)
   const isOpen = ctx.menu?.owner === c.id
@@ -113,7 +118,7 @@ function BigButton({ c, ctx }: { c: Command, ctx: Ctx }) {
           onClick={() => ctx.cmd.trigger(c.id)}>
           <span className='rb-icon32'>{iconOf(c, ctx, 32)}</span>{label}
         </button>
-        <button type='button' className='rb-btn rb-split-arrow' aria-label={`${text} options`}
+        <button type='button' className='rb-btn rb-split-arrow' aria-label={t('{0} options', text)}
           onClick={e => open(e.currentTarget.parentElement!)}><Chevron /></button>
       </div>
     )
@@ -151,12 +156,12 @@ function SmallButton({ c, ctx, text }: { c: Command, ctx: Ctx, text: boolean }) 
     })
     return (
       <div className={'rb-split rb-split-small' + (isOpen ? ' open' : '')} data-menu-owner {...tip}>
-        <button type='button' className={'rb-btn rb-small' + (text ? ' rb-text' : '') + (on ? ' on' : '')} aria-label={shortText(c.text)}
+        <button type='button' className={'rb-btn rb-small' + (text ? ' rb-text' : '') + (on ? ' on' : '')} aria-label={cmdLabel(c)}
           onClick={e => (c.popup === 'split' ? ctx.cmd.trigger(c.id) : open(e.currentTarget.parentElement!))}>
           {c.icon && <Icon name={c.icon} arg={c.iconArg} size={18} />}
-          {text && <span>{shortText(c.text)}</span>}
+          {text && <span>{cmdLabel(c)}</span>}
         </button>
-        <button type='button' className='rb-btn rb-split-arrow-small' aria-label={`${shortText(c.text)} options`}
+        <button type='button' className='rb-btn rb-split-arrow-small' aria-label={t('{0} options', cmdLabel(c))}
           onClick={e => open(e.currentTarget.parentElement!)}><Chevron /></button>
       </div>
     )
@@ -165,17 +170,17 @@ function SmallButton({ c, ctx, text }: { c: Command, ctx: Ctx, text: boolean }) 
     return (
       <label className='rb-check' {...tip}>
         <input type='checkbox' checked={!!on} onChange={() => ctx.cmd.trigger(c.id)} />
-        <span>{shortText(c.text)}</span>
+        <span>{cmdLabel(c)}</span>
       </label>
     )
   }
   return (
     <button type='button' {...tip} disabled={c.disabled}
       className={'rb-btn rb-small' + (text ? ' rb-text' : '') + (on ? ' on' : '')}
-      aria-pressed={c.checkable ? on : undefined} aria-label={shortText(c.text)}
+      aria-pressed={c.checkable ? on : undefined} aria-label={cmdLabel(c)}
       onClick={() => ctx.cmd.trigger(c.id)}>
       {c.icon && <Icon name={c.icon} arg={c.iconArg} size={18} />}
-      {text && <span>{shortText(c.text)}</span>}
+      {text && <span>{cmdLabel(c)}</span>}
       {c.beta && <span className='beta-tag rb-small-beta'>beta</span>}
     </button>
   )
@@ -193,13 +198,13 @@ function FontFamilyCombo({ ctx }: { ctx: Ctx }) {
   const isOpen = ctx.menu?.owner === 'fontfamily'
   const name = FONT_CHOICES.find(([k]) => k === w.fontFamily)?.[1] ?? 'Computer Modern'
   return (
-    <div className='rb-combo rb-combo-font' data-menu-owner title='Font'>
-      <button type='button' className='rb-combo-value' aria-label='Font'
+    <div className='rb-combo rb-combo-font' data-menu-owner title={t('Font')}>
+      <button type='button' className='rb-combo-value' aria-label={t('Font')}
         onClick={e => ctx.openMenu(isOpen ? null : {
           owner: 'fontfamily', rect: e.currentTarget.parentElement!.getBoundingClientRect(),
           entries: FONT_CHOICES.map(([k, label]) => ({ text: label, checkable: true, checked: k === w.fontFamily, command: `fontfamily:${k}` })),
         })}>{name}</button>
-      <button type='button' className='rb-combo-arrow' aria-label='Fonts'
+      <button type='button' className='rb-combo-arrow' aria-label={t('Fonts')}
         onClick={e => ctx.openMenu(isOpen ? null : {
           owner: 'fontfamily', rect: e.currentTarget.parentElement!.getBoundingClientRect(),
           entries: FONT_CHOICES.map(([k, label]) => ({ text: label, checkable: true, checked: k === w.fontFamily, command: `fontfamily:${k}` })),
@@ -220,7 +225,7 @@ function FontSizeCombo({ ctx }: { ctx: Ctx }) {
         onChange={e => setValue(e.target.value)}
         onKeyDown={e => { if (e.key === 'Enter') commit(value) }}
         onBlur={() => commit(value)} />
-      <button type='button' className='rb-combo-arrow' aria-label='Font sizes'
+      <button type='button' className='rb-combo-arrow' aria-label={t('Font sizes')}
         onClick={e => ctx.openMenu(isOpen ? null : {
           owner: 'fontsize', rect: e.currentTarget.parentElement!.getBoundingClientRect(),
           entries: FONT_SIZES.map(pt => ({ text: String(pt), checkable: true,
@@ -236,10 +241,10 @@ function FontSizeCombo({ ctx }: { ctx: Ctx }) {
 // Word's number boxes with their up and down steps, for the caret's
 // paragraph.
 const PARA_FIELDS = {
-  left_cm: { label: 'Left', unit: 'cm', step: 0.1, icon: 'indent_inc' },
-  right_cm: { label: 'Right', unit: 'cm', step: 0.1, icon: 'indent_dec' },
-  before_pt: { label: 'Before', unit: 'pt', step: 6, icon: 'space_before' },
-  after_pt: { label: 'After', unit: 'pt', step: 6, icon: 'space_after' },
+  left_cm: { label: N_('Left'), unit: 'cm', step: 0.1, icon: 'indent_inc' },
+  right_cm: { label: N_('Right'), unit: 'cm', step: 0.1, icon: 'indent_dec' },
+  before_pt: { label: N_('Before'), unit: 'pt', step: 6, icon: 'space_before' },
+  after_pt: { label: N_('After'), unit: 'pt', step: 6, icon: 'space_after' },
 } as const
 function ParaField({ field }: { field: keyof typeof PARA_FIELDS }) {
   const w = useRibbonWidgets()
@@ -253,17 +258,17 @@ function ParaField({ field }: { field: keyof typeof PARA_FIELDS }) {
     void runAction(`parafield:${field}`, String(Math.max(0, Math.round(v * 100) / 100)))
   }
   return (
-    <div className='rb-parafield' title={`${f.label} ${field.endsWith('cm') ? 'indent' : 'spacing'} of the paragraph`}>
+    <div className='rb-parafield' title={field.endsWith('cm') ? t('{0} indent of the paragraph', t(f.label)) : t('{0} spacing of the paragraph', t(f.label))}>
       <Icon name={f.icon} size={16} />
-      <span className='rb-parafield-label'>{f.label}:</span>
+      <span className='rb-parafield-label'>{t(f.label)}:</span>
       <div className='rb-spin'>
-        <input value={value} disabled={!w.para} aria-label={`${f.label} (${f.unit})`}
+        <input value={value} disabled={!w.para} aria-label={`${t(f.label)} (${f.unit})`}
           onChange={e => setValue(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter') commit(parseFloat(value)) }}
           onBlur={() => { if (value !== shown) commit(parseFloat(value)) }} />
         <div className='rb-spin-arrows'>
-          <button type='button' disabled={!w.para} aria-label='Up' onClick={() => commit(cur + f.step)}>▴</button>
-          <button type='button' disabled={!w.para} aria-label='Down' onClick={() => commit(cur - f.step)}>▾</button>
+          <button type='button' disabled={!w.para} aria-label={t('Up')} onClick={() => commit(cur + f.step)}>▴</button>
+          <button type='button' disabled={!w.para} aria-label={t('Down')} onClick={() => commit(cur - f.step)}>▾</button>
         </div>
       </div>
     </div>
@@ -272,9 +277,9 @@ function ParaField({ field }: { field: keyof typeof PARA_FIELDS }) {
 
 // Poster ▸ Position: the block's place and width on the sheet (cm).
 const POSTER_FIELDS = {
-  x: { label: 'Left', icon: 'indent_inc', tip: 'From the sheet\'s left edge to the block' },
-  y: { label: 'Top', icon: 'space_before', tip: 'From the sheet\'s top edge to the block' },
-  w: { label: 'Width', icon: 'indent_dec', tip: 'The block\'s width' },
+  x: { label: N_('Left'), icon: 'indent_inc', tip: N_('From the sheet\'s left edge to the block') },
+  y: { label: N_('Top'), icon: 'space_before', tip: N_('From the sheet\'s top edge to the block') },
+  w: { label: N_('Width'), icon: 'indent_dec', tip: N_('The block\'s width') },
 } as const
 function PosterField({ field }: { field: keyof typeof POSTER_FIELDS }) {
   const w = useRibbonWidgets()
@@ -289,17 +294,17 @@ function PosterField({ field }: { field: keyof typeof POSTER_FIELDS }) {
     void runAction(`posterfield:${field}`, String(Math.round(v * 10) / 10))
   }
   return (
-    <div className='rb-parafield rb-posterfield' title={on ? `${f.tip}, in cm` : 'Click in a block placed freely (Place Freely on)'}>
+    <div className='rb-parafield rb-posterfield' title={on ? t('{0}, in cm', t(f.tip)) : t('Click in a block placed freely (Place Freely on)')}>
       <Icon name={f.icon} size={16} />
-      <span className='rb-parafield-label'>{f.label}:</span>
+      <span className='rb-parafield-label'>{t(f.label)}:</span>
       <div className='rb-spin'>
-        <input value={value} disabled={!on} aria-label={`${f.label} (cm)`}
+        <input value={value} disabled={!on} aria-label={`${t(f.label)} (cm)`}
           onChange={e => setValue(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter') commit(parseFloat(value)) }}
           onBlur={() => { if (value !== shown) commit(parseFloat(value)) }} />
         <div className='rb-spin-arrows'>
-          <button type='button' disabled={!on} aria-label='Up' onClick={() => commit(cur + 0.5)}>▴</button>
-          <button type='button' disabled={!on} aria-label='Down' onClick={() => commit(cur - 0.5)}>▾</button>
+          <button type='button' disabled={!on} aria-label={t('Up')} onClick={() => commit(cur + 0.5)}>▴</button>
+          <button type='button' disabled={!on} aria-label={t('Down')} onClick={() => commit(cur - 0.5)}>▾</button>
         </div>
       </div>
     </div>
@@ -308,8 +313,8 @@ function PosterField({ field }: { field: keyof typeof POSTER_FIELDS }) {
 
 // Header & Footer ▸ Position: Header from Top / Footer from Bottom (cm).
 const HF_FIELDS = {
-  header_cm: { label: 'Header from Top', icon: 'hf_top' },
-  footer_cm: { label: 'Footer from Bottom', icon: 'hf_bottom' },
+  header_cm: { label: N_('Header from Top'), icon: 'hf_top' },
+  footer_cm: { label: N_('Footer from Bottom'), icon: 'hf_bottom' },
 } as const
 function HFField({ field }: { field: keyof typeof HF_FIELDS }) {
   const w = useRibbonWidgets()
@@ -323,17 +328,17 @@ function HFField({ field }: { field: keyof typeof HF_FIELDS }) {
     void runAction(`hfpos:${field}`, String(Math.max(0, Math.round(v * 100) / 100)))
   }
   return (
-    <div className='rb-parafield rb-hffield' title={`${f.label}: the distance from the paper's edge`}>
+    <div className='rb-parafield rb-hffield' title={t('{0}: the distance from the paper\'s edge', t(f.label))}>
       <Icon name={f.icon} size={18} />
-      <span className='rb-parafield-label'>{f.label}:</span>
+      <span className='rb-parafield-label'>{t(f.label)}:</span>
       <div className='rb-spin'>
-        <input value={value} aria-label={`${f.label} (cm)`}
+        <input value={value} aria-label={`${t(f.label)} (cm)`}
           onChange={e => setValue(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter') commit(parseFloat(value)) }}
           onBlur={() => { if (value !== shown) commit(parseFloat(value)) }} />
         <div className='rb-spin-arrows'>
-          <button type='button' aria-label='Up' onClick={() => commit(cur + 0.05)}>▴</button>
-          <button type='button' aria-label='Down' onClick={() => commit(cur - 0.05)}>▾</button>
+          <button type='button' aria-label={t('Up')} onClick={() => commit(cur + 0.05)}>▴</button>
+          <button type='button' aria-label={t('Down')} onClick={() => commit(cur - 0.05)}>▾</button>
         </div>
       </div>
     </div>
@@ -347,7 +352,7 @@ function StyleTileButton({ level, name, on, onPick }: {
   return (
     <button type='button' {...tip} className={'rb-btn rb-tile' + (on ? ' on' : '')}
       aria-pressed={on} aria-label={`${name} style`} onClick={onPick}>
-      <Icon name='style_tile' arg={`${level}|${name}`} width={TILE_W} height={TILE_H} />
+      <Icon name='style_tile' arg={`${level}|${t(name)}`} width={TILE_W} height={TILE_H} />
     </button>
   )
 }
@@ -393,12 +398,12 @@ function ClassGallery({ ctx }: { ctx: Ctx }) {
   const others = TEMPLATE_CHOICES.filter(c => c !== cur)
   const [ref, extra] = useFill<HTMLDivElement>('.rb-classtile', others.length)
   const isOpen = ctx.menu?.owner === 'doc_class'
-  const moreTip = useTipProps({ plain: 'All document types' })
+  const moreTip = useTipProps({ plain: t('All document types') })
   return (
     <div className='rb-gallery' ref={ref}>
       {shownClasses(cur, extra).map(cls => <ClassTile key={cls} cls={cls} on={cls === cur} />)}
       <button type='button' data-menu-owner {...moreTip}
-        className={'rb-btn rb-gallery-more' + (isOpen ? ' on' : '')} aria-label='All document types'
+        className={'rb-btn rb-gallery-more' + (isOpen ? ' on' : '')} aria-label={t('All document types')}
         onClick={e => ctx.openMenu(isOpen ? null : {
           owner: 'doc_class', rect: e.currentTarget.getBoundingClientRect(), kind: 'classGrid',
         })}>
@@ -452,7 +457,7 @@ function PenGallery() {
     <div className='rb-pens'>
       {list.map((p, i) => (
         <button key={i} type='button' className={'rb-pen' + (i === cur && drawing ? ' on' : '')}
-          title={`${p.kind === 'highlighter' ? 'Highlighter' : p.kind === 'pencil' ? 'Pencil' : 'Pen'}: ${p.color}, ${p.width} pt`}
+          title={`${p.kind === 'highlighter' ? t('Highlighter') : p.kind === 'pencil' ? t('Pencil') : t('Pen')}: ${p.color}, ${p.width} pt`}
           onClick={e => {
             if (i === cur && drawing) setPop(pop ? null : e.currentTarget.getBoundingClientRect())
             else { setPop(null); usePen(i) }
@@ -462,7 +467,7 @@ function PenGallery() {
       ))}
       {pop && pen && (
         <div className='rb-pen-pop' style={{ left: pop.left - 40, top: pop.bottom + 4 }} onMouseLeave={() => setPop(null)}>
-          <div className='rb-pen-pop-title'>Thickness</div>
+          <div className='rb-pen-pop-title'>{t('Thickness')}</div>
           <div className='rb-pen-widths'>
             {PEN_WIDTHS.filter(w => pen.kind === 'highlighter' ? w >= 3.5 : w <= 6).map(w => (
               <button key={w} type='button' className={w === pen.width ? 'on' : ''} title={`${w} pt`}
@@ -474,21 +479,19 @@ function PenGallery() {
           <button type='button' className='rb-pen-colour' onClick={() => {
             setPop(null)
             void pickColor(pen.color).then(c => { if (c) setPen(cur, { ...pen, color: c }) })
-          }}>Colour…</button>
+          }}>{t('Colour…')}</button>
         </div>
       )}
     </div>
-    <div className='rb-ink-beta' title={INK_BETA_TIP}>
+    <div className='rb-ink-beta' title={t(INK_BETA_TIP)}>
       <span className='beta-tag'>beta</span>
-      <span>Ink in the PDF may often miss the word it marks: check its position after compiling.</span>
+      <span>{t('Ink in the PDF may often miss the word it marks: check its position after compiling.')}</span>
     </div>
     </div>
   )
 }
 
-const INK_BETA_TIP = 'Drawing is in beta. kTeX ties each stroke to the word under it, but LaTeX lays out the page '
-  + 'differently from the editor, so in the PDF a circle, underline or highlight may land beside its word, '
-  + 'on the wrong line or a little off. Always check the PDF, and please send feedback (Help ▸ Send feedback).'
+const INK_BETA_TIP = N_('Drawing is in beta. kTeX ties each stroke to the word under it, but LaTeX lays out the page differently from the editor, so in the PDF a circle, underline or highlight may land beside its word, on the wrong line or a little off. Always check the PDF, and please send feedback (Help ▸ Send feedback).')
 
 // Design ▸ Document Formatting: Word's style-set gallery, each tile a
 // page in that heading look with the document's colours.
@@ -498,12 +501,12 @@ function StyleSetGallery({ ctx }: { ctx: Ctx }) {
   const arg = (k: string) => `${k}|${accentOf(d)}|${secondOf(d)}`
   const shown = STYLE_SETS.slice(0, 5).some(([k]) => k === cur) ? STYLE_SETS.slice(0, 5) : [STYLE_SETS.find(([k]) => k === cur)!, ...STYLE_SETS.slice(0, 4)]
   const isOpen = ctx.menu?.owner === 'stylesets'
-  const moreTip = useTipProps({ plain: 'All style sets' })
+  const moreTip = useTipProps({ plain: t('All style sets') })
   return (
     <div className='rb-gallery rb-stylesets'>
       {shown.map(([k, name]) => <StyleSetTileButton key={k} k={k} name={name} arg={arg(k)} on={k === cur} />)}
       <button type='button' data-menu-owner {...moreTip}
-        className={'rb-btn rb-gallery-more' + (isOpen ? ' on' : '')} aria-label='All style sets'
+        className={'rb-btn rb-gallery-more' + (isOpen ? ' on' : '')} aria-label={t('All style sets')}
         onClick={e => ctx.openMenu(isOpen ? null : {
           owner: 'stylesets', rect: e.currentTarget.getBoundingClientRect(), iconSize: 64,
           entries: STYLE_SETS.map(([k, name]) => ({ text: name, icon: 'style_set_tile', iconArg: arg(k), checkable: true, checked: k === cur, command: `styleset:${k}` })),
@@ -531,7 +534,7 @@ function StyleGallery({ ctx }: { ctx: Ctx }) {
   const level = ctx.styleLevel
   const pick = ctx.setStyleLevel
   const isOpen = ctx.menu?.owner === 'styles'
-  const moreTip = useTipProps({ plain: 'All paragraph styles' })
+  const moreTip = useTipProps({ plain: t('All paragraph styles') })
   // As many tiles as the ribbon has room for (at least the inline five).
   const [ref, extra] = useFill<HTMLDivElement>('.rb-tile', GALLERY_MORE.length)
   return (
@@ -543,12 +546,12 @@ function StyleGallery({ ctx }: { ctx: Ctx }) {
       })}
       <button type='button' data-menu-owner {...moreTip}
         className={'rb-btn rb-gallery-more' + (isOpen ? ' on' : '')}
-        aria-label='All paragraph styles'
+        aria-label={t('All paragraph styles')}
         onClick={e => ctx.openMenu(isOpen ? null : {
           owner: 'styles', rect: e.currentTarget.getBoundingClientRect(),
           iconSize: TILE_W,
           entries: PARAGRAPH_STYLES.map(([label, lv]) => ({
-            text: '', icon: 'style_tile', iconArg: `${lv}|${styleName(label)}`,
+            text: '', icon: 'style_tile', iconArg: `${lv}|${t(styleName(label))}`,
             checkable: true, checked: lv === level, command: `style:${lv}`,
           })),
         })}>
@@ -564,7 +567,7 @@ function NumberedTile() {
   const tip = useTipProps({ rich: lookupTip('numbered')! })
   return (
     <button type='button' {...tip} className={'rb-btn rb-tile rb-tile-solo' + (on ? ' on' : '')}
-      aria-pressed={on} aria-label='Numbered headings'
+      aria-pressed={on} aria-label={t('Numbered headings')}
       disabled={!w.numberedEnabled}
       onClick={() => { void runAction('numbered_headings', !on) }}>
       <Icon name='numbered_heading_tile' width={TILE_W} height={TILE_H} />
@@ -575,7 +578,7 @@ function NumberedTile() {
 // Compile ▸ Engine: "LaTeX (tectonic): OK", "Compiling…".
 function EngineStatus() {
   const text = useCompileUi(u => u.statusText)
-  return <div className='rb-engine' title='The LaTeX engine that makes the PDF, and how the last compile went'>{text || 'LaTeX'}</div>
+  return <div className='rb-engine' title={t('The LaTeX engine that makes the PDF, and how the last compile went')}>{text || 'LaTeX'}</div>
 }
 
 function Item({ it, ctx, large, text }: {
@@ -674,22 +677,22 @@ function Group({ g, ctx }: { g: RibbonGroup, ctx: Ctx }) {
     <>
       <div className='rb-group' data-group={g.label}>
         <GroupBody g={g} ctx={ctx} />
-        <button type='button' className={'rb-btn rb-big rb-collapsed' + (drop ? ' on' : '')} title={g.label}
+        <button type='button' className={'rb-btn rb-big rb-collapsed' + (drop ? ' on' : '')} title={t(g.label)}
           onClick={e => setDrop(drop ? null : e.currentTarget.getBoundingClientRect())}>
           <span className='rb-icon32'>{icon && iconOf(icon, ctx, 32)}</span>
-          <span className='rb-label'>{bigLabel(g.label)[0]}<br />
-            <span className='rb-collapsed-l2'>{bigLabel(g.label)[1]}<Chevron /></span></span>
+          <span className='rb-label'>{bigLabel(t(g.label))[0]}<br />
+            <span className='rb-collapsed-l2'>{bigLabel(t(g.label))[1]}<Chevron /></span></span>
         </button>
         {drop && (
           <div ref={panel} className='rb-drop' style={{ left: Math.max(4, Math.min(drop.left, window.innerWidth - 40)), top: drop.bottom + 2 }}
             onClick={e => { if (!(e.target as Element).closest('[data-menu-owner]')) setDrop(null) }}>
             <div className='rb-group rb-group-dropped'>
               <GroupBody g={g} ctx={ctx} />
-              <div className='rb-caption'>{g.label}</div>
+              <div className='rb-caption'>{t(g.label)}</div>
             </div>
           </div>
         )}
-        <div className='rb-caption'>{g.label}</div>
+        <div className='rb-caption'>{t(g.label)}</div>
       </div>
       <div className='rb-sep' />
     </>
@@ -811,6 +814,7 @@ function TabBar({ tabs, current, onPick, onFold }: {
   tabs: typeof RIBBON_TABS, current: string, onPick: (name: string, clicks?: number) => void, onFold: (name: string) => void
 }) {
   const ref = useRef<HTMLDivElement>(null)
+  const lang = useLanguage()
   const [overflow, setOverflow] = useState(false)
   // Too many tabs for the window (a table's two tabs open, a narrow
   // window): the tabs close up in two steps, so all of them stay in view,
@@ -832,7 +836,7 @@ function TabBar({ tabs, current, onPick, onFold }: {
     const ro = new ResizeObserver(check)
     ro.observe(el)
     return () => ro.disconnect()
-  }, [tabs, tight])
+  }, [tabs, tight, lang])
   const scroll = (dx: number) => ref.current?.scrollBy({ left: dx, behavior: 'smooth' })
   return (
     <>
@@ -842,17 +846,17 @@ function TabBar({ tabs, current, onPick, onFold }: {
             className={'rb-tab' + (t.name === current ? ' on' : '') + (t.context ? ' ctx' : '')}
             onClick={e => onPick(t.name, e.detail)} onDoubleClick={() => onFold(t.name)}>
             {/* The bold twin reserves the width so the open tab does not jump. */}
-            <span className='rb-tab-text' data-text={t.name}>{t.name}</span>
+            <span className='rb-tab-text' data-text={tr(t.name)}>{tr(t.name)}</span>
           </button>
         ))}
       </div>
       {overflow && (
         <div className='rb-tab-scroll'>
-          <button type='button' aria-label='Scroll tabs left' onClick={() => scroll(-120)}>
+          <button type='button' aria-label={t('Scroll tabs left')} onClick={() => scroll(-120)}>
             <svg width='6' height='9' viewBox='0 0 6 9' aria-hidden='true'>
               <path d='M5 0.5 L0.5 4.5 L5 8.5 Z' fill='currentColor' /></svg>
           </button>
-          <button type='button' aria-label='Scroll tabs right' onClick={() => scroll(120)}>
+          <button type='button' aria-label={t('Scroll tabs right')} onClick={() => scroll(120)}>
             <svg width='6' height='9' viewBox='0 0 6 9' aria-hidden='true'>
               <path d='M1 0.5 L5.5 4.5 L1 8.5 Z' fill='currentColor' /></svg>
           </button>
@@ -866,15 +870,16 @@ function TabBar({ tabs, current, onPick, onFold }: {
 // lives (Tab ▸ Group). Enter or a click goes there and runs it.
 // Send feedback and the coffee mug, in the menu bar left of the Search box.
 export function FeedbackButtons() {
+  useLanguage()
   return (
     <>
       <button type='button' className='rb-feedback'
-        title={`Email your feedback to ${FEEDBACK_EMAIL}`}
+        title={t('Email your feedback to {0}', FEEDBACK_EMAIL)}
         onClick={() => { void runAction('send_feedback') }}>
-        Send feedback
+        {t('Send feedback')}
       </button>
-      <button type='button' className='rb-coffee' aria-label='Buy me a coffee'
-        title='Buy me a coffee: support kTeX (shows a QR code)'
+      <button type='button' className='rb-coffee' aria-label={t('Buy me a coffee')}
+        title={t('Buy me a coffee: support kTeX (shows a QR code)')}
         onClick={() => { void runAction('buy_coffee') }}>
         <Icon name='coffee' size={18} />
       </button>
@@ -897,7 +902,7 @@ export function ToolSearch({ onGo = h => window.dispatchEvent(new CustomEvent('k
       <svg width='13' height='13' viewBox='0 0 13 13' aria-hidden='true' className='rb-search-glass'>
         <circle cx='5.5' cy='5.5' r='4.2' fill='none' stroke='currentColor' strokeWidth='1.4' />
         <path d='M8.6 8.6 L12 12' stroke='currentColor' strokeWidth='1.5' strokeLinecap='round' /></svg>
-      <input type='search' placeholder='Search tools' aria-label='Search tools' value={q}
+      <input type='search' placeholder={t('Search tools')} aria-label={t('Search tools')} value={q}
         onChange={e => { setQ(e.target.value); setSel(0); setOpen(true) }}
         onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)}
         onKeyDown={e => {
@@ -908,14 +913,14 @@ export function ToolSearch({ onGo = h => window.dispatchEvent(new CustomEvent('k
         }} />
       {open && q.trim() && (
         <div className='rb-search-list' role='listbox'>
-          {!hits.length && <div className='rb-search-none'>No tool matches “{q}”.</div>}
+          {!hits.length && <div className='rb-search-none'>{t('No tool matches “{0}”.', q)}</div>}
           {hits.map((h, i) => (
             <div key={h.label + h.where} role='option' aria-selected={i === sel}
               className={'rb-search-hit' + (i === sel ? ' on' : '')}
               onMouseEnter={() => setSel(i)} onMouseDown={e => { e.preventDefault(); go(h) }}>
               <span className='rb-search-icon'>{h.icon && <Icon name={h.icon} arg={h.iconArg} size={18} />}</span>
-              <span className='rb-search-label'>{h.label}</span>
-              <span className='rb-search-where'>{h.where}</span>
+              <span className='rb-search-label'>{t(h.label)}</span>
+              <span className='rb-search-where'>{h.where.split(' ▸ ').map(w => t(w)).join(' ▸ ')}</span>
             </div>
           ))}
         </div>
@@ -925,6 +930,7 @@ export function ToolSearch({ onGo = h => window.dispatchEvent(new CustomEvent('k
 }
 
 export function Ribbon({ cmd, context }: { cmd: CommandState, context: ContextKind | null }) {
+  useLanguage()
   const [current, setCurrent] = useState('Home')
   // As Word: a double-click on a tab (Home, Insert...) folds the ribbon
   // away, leaving the tab names; a click on a tab shows it again, and a

@@ -1,8 +1,10 @@
 // A QMenu at the pointer, for the PDF and Code views' right-click menus
 // (their "Show in …" cross-tab actions).
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { t } from '../i18n'
 
 export interface ContextItem {
+  // English: translated where drawn (mark literals with N_).
   label: string
   run?: () => void
   disabled?: boolean
@@ -56,7 +58,7 @@ export function ContextMenu({ menu, onClose }: { menu: ContextMenuState | null; 
           <div key={i} role='menuitem' className={'qmenu-item' + (it.disabled ? ' disabled' : '')}
             onMouseDown={e => e.preventDefault()}
             onClick={() => { if (it.disabled) return; onClose(); it.run?.() }}>
-            <span className='qmenu-text'>{it.label}</span>
+            <span className='qmenu-text'>{t(it.label)}</span>
           </div>
         ))}
     </div>

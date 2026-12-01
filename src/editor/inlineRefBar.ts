@@ -7,6 +7,7 @@
 import { NodeSelection, Plugin, TextSelection } from 'prosemirror-state'
 import type { Node as PMNode } from 'prosemirror-model'
 import type { EditorView } from 'prosemirror-view'
+import { t } from '../i18n/index.ts'
 
 // Asked of the app (actions/refs.ts, actions/editor.ts): open the dialog
 // on this citation or reference; what it gives replaces the selected one.
@@ -79,12 +80,12 @@ export function inlineRefBarPlugin(): Plugin {
         const r = dom.getBoundingClientRect()
         const cite = n.type.name === 'citation'
         const keys = (n.attrs.keys as string[]) ?? []
-        what.textContent = cite ? `Cites ${keys.join(', ') || 'nothing'}` : `Refers to ${n.attrs.label || 'nothing'}`
-        edit.title = cite ? 'Change what this citation cites, or its style (double-click does it too)'
-          : 'Change what this reference refers to, or how it shows (double-click does it too)'
+        what.textContent = cite ? t('Cites {0}', keys.join(', ') || t('nothing')) : t('Refers to {0}', n.attrs.label || t('nothing'))
+        edit.title = cite ? t('Change what this citation cites, or its style (double-click does it too)')
+          : t('Change what this reference refers to, or how it shows (double-click does it too)')
         go.hidden = cite
-        go.title = 'Go to what it refers to'
-        remove.title = `Remove this ${cite ? 'citation' : 'reference'} (Undo brings it back)`
+        go.title = t('Go to what it refers to')
+        remove.title = cite ? t('Remove this citation (Undo brings it back)') : t('Remove this reference (Undo brings it back)')
         bar.style.left = `${Math.max(4, r.left)}px`
         bar.style.top = `${r.bottom + 4}px`
         bar.hidden = false
@@ -95,10 +96,10 @@ export function inlineRefBarPlugin(): Plugin {
         keep(e)
         const n = at >= 0 ? view.state.doc.nodeAt(at) : null
         if (!isRef(n) || n.type.name !== 'crossref') return
-        const t = labelTarget(view.state.doc, String(n.attrs.label))
-        if (t === null) { what.textContent = `Nothing in the document has the label ${n.attrs.label}`; return }
+        const target = labelTarget(view.state.doc, String(n.attrs.label))
+        if (target === null) { what.textContent = t('Nothing in the document has the label {0}', n.attrs.label); return }
         const doc = view.state.doc
-        view.dispatch(view.state.tr.setSelection(TextSelection.near(doc.resolve(Math.min(t + 1, doc.content.size)))).scrollIntoView())
+        view.dispatch(view.state.tr.setSelection(TextSelection.near(doc.resolve(Math.min(target + 1, doc.content.size)))).scrollIntoView())
         view.focus()
       })
       remove.addEventListener('mousedown', e => {

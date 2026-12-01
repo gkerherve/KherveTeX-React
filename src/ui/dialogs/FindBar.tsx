@@ -7,6 +7,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { editorApi } from '../../app/editorApi'
 import { appStore } from '../../app/store'
 import { codeViewApi } from '../../codeview/codeViewApi'
+import { t, useLanguage } from '../../i18n'
 import './editorDialogs.css'
 
 let root: Root | null = null
@@ -39,11 +40,11 @@ const inCode = () => appStore().get().tab === 'code'
 function selectedText(): string {
   if (inCode()) {
     const el = document.querySelector<HTMLTextAreaElement>('.cv-input')
-    const t = el ? el.value.slice(el.selectionStart, el.selectionEnd) : ''
-    return t.includes('\n') ? '' : t
+    const sel = el ? el.value.slice(el.selectionStart, el.selectionEnd) : ''
+    return sel.includes('\n') ? '' : sel
   }
-  const t = editorApi()?.selection().selectedText ?? ''
-  return t.includes('\n') ? '' : t
+  const sel = editorApi()?.selection().selectedText ?? ''
+  return sel.includes('\n') ? '' : sel
 }
 
 function Bar() {
@@ -56,6 +57,7 @@ function Bar() {
   const field = useRef<HTMLInputElement>(null)
   const bar = useRef<HTMLDivElement>(null)
   setShown = setS
+  useLanguage()
   useEffect(() => {
     if (!shown) return
     const sel = selectedText()
@@ -84,8 +86,8 @@ function Bar() {
   // As you type: the first match from here.
   useEffect(() => {
     if (!shown) return
-    const t = setTimeout(() => go('here'), 150)
-    return () => clearTimeout(t)
+    const timer = setTimeout(() => go('here'), 150)
+    return () => clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text, matchCase, wholeWord, shown])
   if (!shown) return null
@@ -94,13 +96,13 @@ function Bar() {
     if (inCode()) { setWhere(codeViewApi()?.replace(text, repl, opts) ?? null); return }
     const api = editorApi()
     if (!api) return
-    if (!api.replace(text, repl, opts)) status(`"${text}" not found`)
+    if (!api.replace(text, repl, opts)) status(t('"{0}" not found', text))
     setWhere(api.findCount?.(text, opts) ?? null)
   }
   const replaceAll = () => {
     if (!text) return
     const n = inCode() ? (codeViewApi()?.replaceAll(text, repl, opts) ?? 0) : (editorApi()?.replaceAll(text, repl, opts) ?? 0)
-    status(`Replaced ${n} occurrence${n !== 1 ? 's' : ''}`)
+    status(n === 1 ? t('Replaced 1 occurrence') : t('Replaced {0} occurrences', n))
     setWhere({ index: -1, count: 0 })
   }
   const close = () => {
@@ -109,24 +111,24 @@ function Bar() {
     if (inCode()) document.querySelector<HTMLTextAreaElement>('.cv-input')?.focus()
     else editorApi()?.focus()
   }
-  const count = !text || !where ? '' : where.count === 0 ? 'No matches' : where.index >= 0 ? `${where.index + 1} of ${where.count}` : `${where.count} found`
+  const count = !text || !where ? '' : where.count === 0 ? t('No matches') : where.index >= 0 ? t('{0} of {1}', where.index + 1, where.count) : t('{0} found', where.count)
   return (
     <div ref={bar} className='kt-findbar' onKeyDown={e => { if (e.key === 'Escape') close() }}>
-      <label>Find{inCode() ? ' in LaTeX' : ''}:</label>
-      <input ref={field} type='text' value={text} placeholder='Search text...'
+      <label>{inCode() ? t('Find in LaTeX:') : t('Find:')}</label>
+      <input ref={field} type='text' value={text} placeholder={t('Search text...')}
         onChange={e => setText(e.target.value)}
         onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); go(e.shiftKey ? 'previous' : 'next') } }} />
       <span className={`kt-findbar-count${where && where.count === 0 && text ? ' none' : ''}`}>{count}</span>
-      <button type='button' onClick={() => go('previous')} title='Previous match (Shift+Enter)'>Previous</button>
-      <button type='button' onClick={() => go('next')} title='Next match (Enter)'>Next</button>
-      <label><input type='checkbox' checked={matchCase} onChange={e => setMatchCase(e.target.checked)} /> Match case</label>
-      <label><input type='checkbox' checked={wholeWord} onChange={e => setWholeWord(e.target.checked)} /> Whole word</label>
-      <button type='button' className='kt-findbar-close' aria-label='Close' onClick={close}>x</button>
+      <button type='button' onClick={() => go('previous')} title={t('Previous match (Shift+Enter)')}>{t('Previous')}</button>
+      <button type='button' onClick={() => go('next')} title={t('Next match (Enter)')}>{t('Next')}</button>
+      <label><input type='checkbox' checked={matchCase} onChange={e => setMatchCase(e.target.checked)} /> {t('Match case')}</label>
+      <label><input type='checkbox' checked={wholeWord} onChange={e => setWholeWord(e.target.checked)} /> {t('Whole word')}</label>
+      <button type='button' className='kt-findbar-close' aria-label={t('Close')} onClick={close}>x</button>
       {shown.replace && <>
-        <label>Replace:</label>
-        <input type='text' value={repl} placeholder='Replacement text...' onChange={e => setRepl(e.target.value)} />
-        <button type='button' onClick={replaceOne}>Replace</button>
-        <button type='button' onClick={replaceAll}>Replace all</button>
+        <label>{t('Replace:')}</label>
+        <input type='text' value={repl} placeholder={t('Replacement text...')} onChange={e => setRepl(e.target.value)} />
+        <button type='button' onClick={replaceOne}>{t('Replace')}</button>
+        <button type='button' onClick={replaceAll}>{t('Replace all')}</button>
       </>}
     </div>
   )

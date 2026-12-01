@@ -7,7 +7,8 @@ import { scheduleUpdates } from './app/actions/updater'
 import { initStore, newDocId } from './app/store'
 import { startMcpIfEnabled } from './mcp/service'
 import { loadSettings, setting } from './platform/settings'
-import { applyPrefs } from './app/prefs'
+import { applyPrefs, startUiLanguage } from './app/prefs'
+import './i18n/locales'
 import { startTemplatesService } from './app/actions/templates'
 import { startThemeService } from './app/actions/theme'
 import { startWindowService, windowRequest } from './app/actions/window'
@@ -20,6 +21,8 @@ import './index.css'
 
 // Every dialog moves by its title bar and resizes by its edges (QDialog).
 installWindowFrames()
+// The interface's language as last chosen, until the settings are read.
+void startUiLanguage()
 
 if (location.hash === SPLASH_HASH) {
   // The start-up splash window (tauri.conf.json): the card on a clear page.

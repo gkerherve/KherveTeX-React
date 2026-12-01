@@ -9,6 +9,7 @@ import { runAction, registerActions } from '../actions'
 import { GitHubSession } from '../github'
 import { appStore } from '../store'
 import { offerSaveBefore, openPath, save } from './file'
+import { t } from '../../i18n/index.ts'
 
 let session: GitHubSession | null = null
 
@@ -40,16 +41,16 @@ export async function openGitHub(): Promise<void> {
     upload: () => save(),
     download: () => runAction('pull'),
     openUrl: url => { void pf.openUrl(url) },
-    chooseFolder: async () => (await pf.openFolderDialog?.('Where to put the downloaded folder')) ?? null,
+    chooseFolder: async () => (await pf.openFolderDialog?.(t('Where to put the downloaded folder'))) ?? null,
     openDocument: async (path, all) => {
       let pick: string | null = path
       if (all.length > 1) {
         const dir = path.replace(/[\\/][^\\/]*$/, '')
         const names = all.map(p => p.startsWith(dir) ? p.slice(dir.length + 1) : p)
-        const chosen = await promptItem('Open from GitHub', 'The repository holds several documents. Open:', names)
+        const chosen = await promptItem(t('Open from GitHub'), t('The repository holds several documents. Open:'), names)
         pick = chosen === null ? null : all[names.indexOf(chosen)]
       }
-      if (pick && await offerSaveBefore(`opening ${pick.replace(/^.*[\\/]/, '')}`)) await openPath(pick)
+      if (pick && await offerSaveBefore(t('opening {0}', pick.replace(/^.*[\\/]/, '')))) await openPath(pick)
     },
   })
 }

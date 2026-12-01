@@ -3,6 +3,7 @@
 // it) and resolve with the value it closes with, null for Cancel.
 import { useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { t } from '../i18n'
 import './drawing.css'
 
 export type Close<T> = (value: T | null) => void
@@ -39,20 +40,20 @@ function FigureDetailsDialog({ path, title, close }: { path: string; title: stri
         if (e.key === 'Escape') { e.stopPropagation(); close(null) }
         if (e.key === 'Enter') { e.preventDefault(); ok() }
       }}>
-      <div className='kd-titlebar'>{title}</div>
+      <div className='kd-titlebar'>{t(title)}</div>
       <div className='kd-body'>
         <div className='kd-form'>
-          <label>Image path:</label>
+          <label>{t('Image path:')}</label>
           <input type='text' readOnly value={path} />
-          <label>Caption:</label>
+          <label>{t('Caption:')}</label>
           <input type='text' autoFocus value={caption} onChange={e => setCaption(e.target.value)} />
-          <label>Label:</label>
-          <input type='text' placeholder='e.g. fig:my-figure' value={label}
+          <label>{t('Label:')}</label>
+          <input type='text' placeholder={t('e.g. fig:my-figure')} value={label}
             onChange={e => setLabel(e.target.value)} />
         </div>
         <div className='kd-row' style={{ justifyContent: 'flex-end', marginTop: 6 }}>
-          <button type='button' className='kd-btn default' onClick={ok}>OK</button>
-          <button type='button' className='kd-btn' onClick={() => close(null)}>Cancel</button>
+          <button type='button' className='kd-btn default' onClick={ok}>{t('OK')}</button>
+          <button type='button' className='kd-btn' onClick={() => close(null)}>{t('Cancel')}</button>
         </div>
       </div>
     </div>

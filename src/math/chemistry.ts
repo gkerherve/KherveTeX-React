@@ -9,6 +9,10 @@
 // what they are typing; real output always goes through LaTeX.
 import type { TemplateGroup } from './equations.ts'
 
+// N_ of src/i18n (not imported: the tests' Node build checks this file):
+// marks English shown in the dialogs, translated where it is drawn.
+const N_ = <T extends string>(text: T): T => text
+
 // The tab-navigable empty slot. It must be $\square$, not the bare \square
 // the equation builder uses: mhchem parses the \ce{} body itself and aborts
 // with "Unexpected input character" on a raw control sequence. Wrapping it
@@ -19,31 +23,31 @@ export const PLACEHOLDER = '$\\square$'
 // Each entry is [ce_body_fragment, preview_label]. The fragment is what gets
 // inserted into the editor field, which holds the *body* of \ce{...}.
 export const CHEM_GROUPS: TemplateGroup[] = [
-  ["Reactions", [
+  [N_("Reactions"), [
     ["$\\square$ -> $\\square$", "A → B"],
     ["$\\square$ + $\\square$ -> $\\square$", "A + B → C"],
     ["$\\square$ + $\\square$ -> $\\square$ + $\\square$", "A + B → C + D"],
     ["$\\square$ + $\\square$ <=> $\\square$ + $\\square$", "A + B ⇌ C + D"],
     ["2H2 + O2 -> 2H2O", "2H₂ + O₂ → 2H₂O"],
-    ["CH4 + 2O2 -> CO2 + 2H2O", "combustion"],
+    ["CH4 + 2O2 -> CO2 + 2H2O", N_("combustion")],
   ]],
-  ["Arrows", [
+  [N_("Arrows"), [
     [" -> ", "→"],
     [" <- ", "←"],
     [" <=> ", "⇌"],
     [" <-> ", "↔"],
-    [" ->[$\\square$] ", "→ over"],
-    [" ->[$\\square$][$\\square$] ", "→ over/under"],
+    [" ->[$\\square$] ", N_("→ over")],
+    [" ->[$\\square$][$\\square$] ", N_("→ over/under")],
   ]],
-  ["States", [
+  [N_("States"), [
     ["(aq)", "(aq)"],
     ["(s)", "(s)"],
     ["(l)", "(l)"],
     ["(g)", "(g)"],
-    [" v", "↓ precip."],
-    [" ^", "↑ gas"],
+    [" v", N_("↓ precip.")],
+    [" ^", N_("↑ gas")],
   ]],
-  ["Charges", [
+  [N_("Charges"), [
     ["^+", "x⁺"],
     ["^-", "x⁻"],
     ["^2+", "x²⁺"],
@@ -51,7 +55,7 @@ export const CHEM_GROUPS: TemplateGroup[] = [
     ["^3+", "x³⁺"],
     ["e-", "e⁻"],
   ]],
-  ["Species", [
+  [N_("Species"), [
     ["H2O", "H₂O"],
     ["CO2", "CO₂"],
     ["H2SO4", "H₂SO₄"],
@@ -59,45 +63,45 @@ export const CHEM_GROUPS: TemplateGroup[] = [
     ["OH-", "OH⁻"],
     ["SO4^2-", "SO₄²⁻"],
   ]],
-  ["Bonds", [
+  [N_("Bonds"), [
     ["$\\square$-$\\square$", "A–B"],
     ["$\\square$=$\\square$", "A=B"],
     ["$\\square$#$\\square$", "A≡B"],
-    ["CuSO4.5H2O", "hydrate"],
-    ["^{227}_{90}Th+", "nuclide"],
-    ["^{13}C", "isotope"],
+    ["CuSO4.5H2O", N_("hydrate")],
+    ["^{227}_{90}Th+", N_("nuclide")],
+    ["^{13}C", N_("isotope")],
   ]],
-  ["Conditions", [
-    [" ->[$\\Delta$] ", "heat Δ"],
-    [" ->[$h\\nu$] ", "light hν"],
-    [" ->[\\text{cat.}] ", "catalyst"],
-    [" ->[\\text{Pt}] ", "Pt catalyst"],
-    [" ->[H+] ", "acid"],
-    [" ->[$\\square$][$\\square$] ", "above/below"],
+  [N_("Conditions"), [
+    [" ->[$\\Delta$] ", N_("heat Δ")],
+    [" ->[$h\\nu$] ", N_("light hν")],
+    [" ->[\\text{cat.}] ", N_("catalyst")],
+    [" ->[\\text{Pt}] ", N_("Pt catalyst")],
+    [" ->[H+] ", N_("acid")],
+    [" ->[$\\square$][$\\square$] ", N_("above/below")],
   ]],
-  ["Acids & bases", [
-    ["HCl + NaOH -> NaCl + H2O", "neutralisation"],
-    ["2H2O <=> H3O+ + OH-", "autoionisation"],
-    ["NH3 + H2O <=> NH4+ + OH-", "weak base"],
-    ["CH3COOH <=> CH3COO- + H+", "weak acid"],
-    ["H3O+", "hydronium"],
-    ["NH4+", "ammonium"],
+  [N_("Acids & bases"), [
+    ["HCl + NaOH -> NaCl + H2O", N_("neutralisation")],
+    ["2H2O <=> H3O+ + OH-", N_("autoionisation")],
+    ["NH3 + H2O <=> NH4+ + OH-", N_("weak base")],
+    ["CH3COOH <=> CH3COO- + H+", N_("weak acid")],
+    ["H3O+", N_("hydronium")],
+    ["NH4+", N_("ammonium")],
   ]],
-  ["Redox", [
-    ["Zn -> Zn^2+ + 2e-", "oxidation"],
-    ["Cu^2+ + 2e- -> Cu", "reduction"],
+  [N_("Redox"), [
+    ["Zn -> Zn^2+ + 2e-", N_("oxidation")],
+    ["Cu^2+ + 2e- -> Cu", N_("reduction")],
     ["Fe^2+ -> Fe^3+ + e-", "Fe(II)→Fe(III)"],
-    ["2H+ + 2e- -> H2", "H+ reduction"],
-    ["O2 + 4H+ + 4e- -> 2H2O", "O2 reduction"],
-    ["MnO4- + 8H+ + 5e- -> Mn^2+ + 4H2O", "permanganate"],
+    ["2H+ + 2e- -> H2", N_("H+ reduction")],
+    ["O2 + 4H+ + 4e- -> 2H2O", N_("O2 reduction")],
+    ["MnO4- + 8H+ + 5e- -> Mn^2+ + 4H2O", N_("permanganate")],
   ]],
-  ["Nuclear", [
-    ["^{238}_{92}U -> ^{234}_{90}Th + ^{4}_{2}He", "α decay"],
-    ["^{14}_{6}C -> ^{14}_{7}N + e-", "β decay"],
-    ["^{1}_{0}n", "neutron"],
-    ["^{1}_{1}p", "proton"],
-    ["^{4}_{2}He", "α particle"],
-    ["^{2}_{1}H", "deuterium"],
+  [N_("Nuclear"), [
+    ["^{238}_{92}U -> ^{234}_{90}Th + ^{4}_{2}He", N_("α decay")],
+    ["^{14}_{6}C -> ^{14}_{7}N + e-", N_("β decay")],
+    ["^{1}_{0}n", N_("neutron")],
+    ["^{1}_{1}p", N_("proton")],
+    ["^{4}_{2}He", N_("α particle")],
+    ["^{2}_{1}H", N_("deuterium")],
   ]],
 ]
 

@@ -6,6 +6,8 @@
 // grid, a planner). They stay available; the gallery and the page view
 // say "beta" so they are easy to spot and check.
 
+import { N_ } from '../i18n/index.ts'
+
 // Classes whose own samples or examples differ: a document in one of
 // them is beta whatever it was started from.
 export const BETA_CLASSES: ReadonlySet<string> = new Set([
@@ -33,7 +35,7 @@ export const BETA_EXAMPLES: ReadonlySet<string> = new Set([
 ])
 
 // The right-hand note on a beta entry in the template menus.
-export const BETA_DETAIL = 'page view beta'
+export const BETA_DETAIL = N_('page view beta')
 
 export function isBetaExample(label: string): boolean {
   return BETA_EXAMPLES.has(label)

@@ -6,22 +6,23 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { TEMPLATE_CHOICES } from '../ribbonModel'
 import type { DocMeta } from '../../core/model'
 import { openDialog, type Close } from './dialogHost'
+import { N_, t } from '../../i18n'
 import './editorDialogs.css'
 
-function Frame({ title, children, onOk, close, okText = 'OK', className = '', extra, cancelText = 'Cancel' }: {
+function Frame({ title, children, onOk, close, okText = N_('OK'), className = '', extra, cancelText = N_('Cancel') }: {
   title: string; children: ReactNode; onOk: () => void; close: Close<never>; okText?: string; className?: string
   extra?: ReactNode; cancelText?: string
 }) {
   return (
-    <form className={`dlg ${className}`} role='dialog' aria-label={title}
+    <form className={`dlg ${className}`} role='dialog' aria-label={t(title)}
       onSubmit={e => { e.preventDefault(); onOk() }}
       onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); close(null) } }}>
-      <div className='dlg-title'>{title}</div>
+      <div className='dlg-title'>{t(title)}</div>
       <div className='dlg-body'>{children}</div>
       <div className='dlg-buttons'>
         {extra}
-        <button type='submit'>{okText}</button>
-        <button type='button' onClick={() => close(null)}>{cancelText}</button>
+        <button type='submit'>{t(okText)}</button>
+        <button type='button' onClick={() => close(null)}>{t(cancelText)}</button>
       </div>
     </form>
   )
@@ -34,7 +35,7 @@ export function promptText(title: string, label: string, value = '', opts: { mul
       const [v, setV] = useState(value)
       return (
         <Frame title={title} close={close as Close<never>} onOk={() => close(v)}>
-          <label className='dlg-label'>{label}</label>
+          <label className='dlg-label'>{t(label)}</label>
           {opts.multiline
             ? <textarea autoFocus rows={8} value={v} placeholder={opts.placeholder}
               onChange={e => setV(e.target.value)} onKeyDown={e => {
@@ -55,7 +56,7 @@ export function promptItem(title: string, label: string, items: string[], curren
       const [v, setV] = useState(items[current] ?? items[0])
       return (
         <Frame title={title} close={close as Close<never>} onOk={() => close(v)}>
-          <label className='dlg-label'>{label}</label>
+          <label className='dlg-label'>{t(label)}</label>
           <select autoFocus value={v} onChange={e => setV(e.target.value)}>
             {items.map(i => <option key={i} value={i}>{i}</option>)}
           </select>
@@ -77,19 +78,19 @@ export function insertTableDialog(): Promise<TableChoice | null> {
       const [caption, setCaption] = useState('')
       const [label, setLabel] = useState('')
       return (
-        <Frame title='Insert table' close={close as Close<never>} className='dlg-ed'
+        <Frame title={N_('Insert table')} close={close as Close<never>} className='dlg-ed'
           onOk={() => close({ rows, cols, caption: caption.trim(), label: label.trim() })}>
           <div className='dlg-form'>
-            <label>Rows:</label>
+            <label>{t('Rows:')}</label>
             <input type='number' min={1} max={50} value={rows} autoFocus
               onChange={e => setRows(Math.max(1, Math.min(50, Number(e.target.value) || 1)))} />
-            <label>Columns:</label>
+            <label>{t('Columns:')}</label>
             <input type='number' min={1} max={20} value={cols}
               onChange={e => setCols(Math.max(1, Math.min(20, Number(e.target.value) || 1)))} />
-            <label>Caption:</label>
+            <label>{t('Caption:')}</label>
             <input value={caption} onChange={e => setCaption(e.target.value)} />
-            <label>Label:</label>
-            <input value={label} placeholder='e.g. tab:my-table' onChange={e => setLabel(e.target.value)} />
+            <label>{t('Label:')}</label>
+            <input value={label} placeholder={t('e.g. {0}', 'tab:my-table')} onChange={e => setLabel(e.target.value)} />
           </div>
         </Frame>
       )
@@ -140,17 +141,17 @@ export function figureDialog(opts: {
       }, [])
       useEffect(() => () => { if (url) URL.revokeObjectURL(url) }, [url])
       return (
-        <Frame title={opts.title ?? 'Insert figure'} close={close as Close<never>} className='dlg-ed dlg-figure'
+        <Frame title={opts.title ?? N_('Insert figure')} close={close as Close<never>} className='dlg-ed dlg-figure'
           onOk={() => close({ path: path.trim(), caption: caption.trim(), label: label.trim(), picture: pic && path === pic.name ? pic : undefined })}>
           <div className='dlg-form'>
-            <label>Image path:</label>
+            <label>{t('Image path:')}</label>
             <div className='dlg-row'>
               <input value={path} readOnly={opts.pathReadonly} autoFocus onChange={e => setPath(e.target.value)} />
               {!opts.pathReadonly && opts.browse && (
                 <button type='button' onClick={async () => {
                   const p = await opts.browse!()
                   if (p) setPath(p)
-                }}>Browse...</button>
+                }}>{t('Browse...')}</button>
               )}
             </div>
             {!opts.pathReadonly && opts.pictures && (<>
@@ -164,13 +165,13 @@ export function figureDialog(opts: {
                   const f = [...e.dataTransfer.files].find(x => x.type.startsWith('image/') || /\.(png|jpe?g|pdf|gif|tiff?|bmp|webp|heic|svg)$/i.test(x.name))
                   if (f) void fromFile(f)
                 }}>
-                {url ? <img src={url} alt='' /> : <span>Drop a picture here, or paste one (⌘V / Ctrl+V)</span>}
+                {url ? <img src={url} alt='' /> : <span>{t('Drop a picture here, or paste one (⌘V / Ctrl+V)')}</span>}
               </div>
             </>)}
-            <label>Caption:</label>
+            <label>{t('Caption:')}</label>
             <input value={caption} onChange={e => setCaption(e.target.value)} />
-            <label>Label:</label>
-            <input value={label} placeholder='e.g. fig:my-figure' onChange={e => setLabel(e.target.value)} />
+            <label>{t('Label:')}</label>
+            <input value={label} placeholder={t('e.g. {0}', 'fig:my-figure')} onChange={e => setLabel(e.target.value)} />
           </div>
         </Frame>
       )
@@ -186,14 +187,14 @@ export function captionDialog(kind: 'Table' | 'Figure', caption: string, label: 
       const [c, setC] = useState(caption)
       const [l, setL] = useState(label)
       return (
-        <Frame title={caption ? 'Edit Caption' : 'Insert Caption'} close={close as Close<never>} className='dlg-ed'
+        <Frame title={caption ? N_('Edit Caption') : N_('Insert Caption')} close={close as Close<never>} className='dlg-ed'
           onOk={() => close([c.trim(), l.trim()])}>
           <div className='dlg-form'>
-            <label>Caption</label>
+            <label>{t('Caption')}</label>
             <input autoFocus style={{ minWidth: 360 }} value={c}
-              placeholder={`${kind} 1: describe the ${kind.toLowerCase()}`} onChange={e => setC(e.target.value)} />
-            <label>Label (for cross-references)</label>
-            <input value={l} placeholder='Made from the caption when left empty' onChange={e => setL(e.target.value)} />
+              placeholder={kind === 'Table' ? t('Table 1: describe the table') : t('Figure 1: describe the figure')} onChange={e => setC(e.target.value)} />
+            <label>{t('Label (for cross-references)')}</label>
+            <input value={l} placeholder={t('Made from the caption when left empty')} onChange={e => setL(e.target.value)} />
           </div>
         </Frame>
       )
@@ -204,13 +205,13 @@ export function captionDialog(kind: 'Table' | 'Figure', caption: string, label: 
 
 // mainwindow._FONT_FAMILIES: code, label.
 export const FONT_FAMILIES: [string, string][] = [
-  ['default', 'Computer Modern (LaTeX default)'],
-  ['times', 'Times Roman'],
+  ['default', N_('Computer Modern (LaTeX default)')],
+  ['times', N_('Times Roman')],
   ['palatino', 'Palatino'],
   ['charter', 'Charter'],
   ['libertine', 'Linux Libertine'],
-  ['helvetica', 'Helvetica (sans-serif)'],
-  ['courier', 'Courier (monospace)'],
+  ['helvetica', N_('Helvetica (sans-serif)')],
+  ['courier', N_('Courier (monospace)')],
 ]
 
 const EDITOR_FONTS = ['Georgia', 'Latin Modern Roman', 'Times New Roman', 'Palatino', 'Helvetica', 'Arial',
@@ -245,32 +246,32 @@ export function docSettingsDialog(meta: DocMeta): Promise<DocMeta | null> {
       })
       const margin = (i: number, label: string) => (
         <>
-          <label>{label}</label>
+          <label>{t(label)}</label>
           <span className='dlg-row'>
             <input type='number' min={0.5} max={6} step={0.1} value={m[i]}
               onChange={e => { const v = [...m]; v[i] = Math.max(0.5, Math.min(6, Math.round((Number(e.target.value) || 0.5) * 10) / 10)); setM(v) }} />
-            <span>cm</span>
+            <span>{t('cm')}</span>
           </span>
         </>
       )
-      const tabs = ['Metadata', 'Text', 'Layout', 'Packages']
+      const tabs = [N_('Metadata'), N_('Text'), N_('Layout'), N_('Packages')]
       return (
-        <Frame title='Document settings' close={close as Close<never>} onOk={ok} className='dlg-ed dlg-docsettings'>
+        <Frame title={N_('Document settings')} close={close as Close<never>} onOk={ok} className='dlg-ed dlg-docsettings'>
           <div className='dlg-tabs' role='tablist'>
-            {tabs.map((t, i) => (
-              <button type='button' key={t} role='tab' aria-selected={tab === i}
-                className={tab === i ? 'on' : ''} onClick={() => setTab(i)}>{t}</button>
+            {tabs.map((name, i) => (
+              <button type='button' key={name} role='tab' aria-selected={tab === i}
+                className={tab === i ? 'on' : ''} onClick={() => setTab(i)}>{t(name)}</button>
             ))}
           </div>
           <div className='dlg-tabpage'>
             {tab === 0 && (
               <div className='dlg-form'>
-                <label>Title:</label>
+                <label>{t('Title:')}</label>
                 <input value={title} onChange={e => setTitle(e.target.value)} />
-                <label>Author:</label>
-                <textarea rows={3} value={authorText} placeholder={'Name\nDepartment, Institution, City, Country'}
+                <label>{t('Author:')}</label>
+                <textarea rows={3} value={authorText} placeholder={t('Name\nDepartment, Institution, City, Country')}
                   onChange={e => setAuthor(e.target.value)} />
-                <label>Document class:</label>
+                <label>{t('Document class:')}</label>
                 <span>
                   <input list='kt-doc-classes' value={docclass} onChange={e => setDocclass(e.target.value)} />
                   <datalist id='kt-doc-classes'>{TEMPLATE_CHOICES.map(c => <option key={c} value={c} />)}</datalist>
@@ -279,51 +280,50 @@ export function docSettingsDialog(meta: DocMeta): Promise<DocMeta | null> {
             )}
             {tab === 1 && (
               <div className='dlg-form'>
-                <b className='dlg-span'>Visual editor</b>
-                <label>Editor font:</label>
+                <b className='dlg-span'>{t('Visual editor')}</b>
+                <label>{t('Editor font:')}</label>
                 <span>
                   <input list='kt-editor-fonts' value={visual} onChange={e => setVisual(e.target.value)} />
                   <datalist id='kt-editor-fonts'>{EDITOR_FONTS.map(f => <option key={f} value={f} />)}</datalist>
                 </span>
                 <span className='dlg-span' />
-                <b className='dlg-span'>Compiled output (LaTeX / Typst)</b>
-                <label>Output font:</label>
+                <b className='dlg-span'>{t('Compiled output (LaTeX / Typst)')}</b>
+                <label>{t('Output font:')}</label>
                 <select value={family} onChange={e => setFamily(e.target.value)}>
-                  {FONT_FAMILIES.map(([c, l]) => <option key={c} value={c}>{l}</option>)}
+                  {FONT_FAMILIES.map(([c, l]) => <option key={c} value={c}>{t(l)}</option>)}
                 </select>
-                <label>Body size:</label>
+                <label>{t('Body size:')}</label>
                 <select value={pt} onChange={e => setPt(Number(e.target.value))}>
-                  {[10, 11, 12].map(v => <option key={v} value={v}>{v} pt</option>)}
+                  {[10, 11, 12].map(v => <option key={v} value={v}>{t('{0} pt', v)}</option>)}
                 </select>
-                <label>Line spacing:</label>
+                <label>{t('Line spacing:')}</label>
                 <input type='number' min={0.8} max={3} step={0.1} value={spacing}
                   onChange={e => setSpacing(Math.max(0.8, Math.min(3, Math.round((Number(e.target.value) || 1) * 100) / 100)))} />
                 <span />
                 <label className='dlg-check'>
                   <input type='checkbox' checked={indent} onChange={e => setIndent(e.target.checked)} />
-                  Indent first line of every paragraph
+                  {t('Indent first line of every paragraph')}
                 </label>
               </div>
             )}
             {tab === 2 && (
               <div className='dlg-form'>
-                <b className='dlg-span'>Page margins</b>
-                {margin(0, 'Top:')}{margin(1, 'Bottom:')}{margin(2, 'Left:')}{margin(3, 'Right:')}
-                <b className='dlg-span'>Columns</b>
-                <label>Whole document:</label>
+                <b className='dlg-span'>{t('Page margins')}</b>
+                {margin(0, N_('Top:'))}{margin(1, N_('Bottom:'))}{margin(2, N_('Left:'))}{margin(3, N_('Right:'))}
+                <b className='dlg-span'>{t('Columns')}</b>
+                <label>{t('Whole document:')}</label>
                 <select value={cols} onChange={e => setCols(Number(e.target.value))}>
-                  <option value={1}>1 column (single)</option>
-                  <option value={2}>2 columns</option>
-                  <option value={3}>3 columns</option>
+                  <option value={1}>{t('1 column (single)')}</option>
+                  <option value={2}>{t('2 columns')}</option>
+                  <option value={3}>{t('3 columns')}</option>
                 </select>
-                <i className='dlg-span'>For a multi-column region inside an otherwise one-column<br />
-                  document, use Insert → Multi-column region instead.</i>
+                <i className='dlg-span'>{t('For a multi-column region inside an otherwise one-column document, use Insert → Multi-column region instead.')}</i>
               </div>
             )}
             {tab === 3 && (
               <div className='dlg-packages'>
-                <div>Extra LaTeX packages, one per line. geometry / setspace are added automatically by kTeX.</div>
-                <textarea value={pkgs} placeholder='One package name per line' onChange={e => setPkgs(e.target.value)} />
+                <div>{t('Extra LaTeX packages, one per line. geometry / setspace are added automatically by kTeX.')}</div>
+                <textarea value={pkgs} placeholder={t('One package name per line')} onChange={e => setPkgs(e.target.value)} />
               </div>
             )}
           </div>
@@ -352,23 +352,21 @@ export function styleDialog(env: {
       if (files === null) reload()
       const cur = files && sel >= 0 ? files[sel] : null
       return (
-        <div className='dlg dlg-ed dlg-styles' role='dialog' aria-label='Manage LaTeX styles'
+        <div className='dlg dlg-ed dlg-styles' role='dialog' aria-label={t('Manage LaTeX styles')}
           onKeyDown={e => { if (e.key === 'Escape') close(null) }}>
-          <div className='dlg-title'>Manage LaTeX styles</div>
+          <div className='dlg-title'>{t('Manage LaTeX styles')}</div>
           <div className='dlg-body'>
             <div>
-              <b>Bundled styles</b> ship with kTeX and are always available. <b>User styles</b> are
-              files you imported — they live in a personal folder and survive app updates.<br /><br />
-              Any <code>.cls</code> (document class), <code>.sty</code> (package) or <code>.bst</code>{' '}
-              (bibliography style) file placed here is found automatically by the LaTeX compiler.
+              {t('Bundled styles ship with kTeX and are always available. User styles are files you imported — they live in a personal folder and survive app updates.')}<br /><br />
+              {t('Any .cls (document class), .sty (package) or .bst (bibliography style) file placed here is found automatically by the LaTeX compiler.')}
             </div>
             <div className='dlg-table'>
               <table>
-                <thead><tr><th>File</th><th>Type</th><th>Location</th><th>Path</th></tr></thead>
+                <thead><tr><th>{t('File')}</th><th>{t('Type')}</th><th>{t('Location')}</th><th>{t('Path')}</th></tr></thead>
                 <tbody>
                   {(files ?? []).map((f, i) => (
                     <tr key={f.path} className={i === sel ? 'selected' : ''} onClick={() => setSel(i)}>
-                      <td>{f.name}</td><td>{f.ext}</td><td>{f.location}</td><td>{f.path}</td>
+                      <td>{f.name}</td><td>{f.ext}</td><td>{f.location === 'User' ? t('User') : t('Bundled')}</td><td>{f.path}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -376,12 +374,12 @@ export function styleDialog(env: {
             </div>
           </div>
           <div className='dlg-buttons'>
-            <button type='button' onClick={() => { void env.importFile().then(reload) }}>Import style file…</button>
+            <button type='button' onClick={() => { void env.importFile().then(reload) }}>{t('Import style file…')}</button>
             <button type='button' disabled={!cur || cur.location !== 'User'}
-              onClick={() => { if (cur) void env.remove(cur).then(reload) }}>Remove</button>
-            <button type='button' onClick={() => { void env.openFolder() }}>Open user folder</button>
+              onClick={() => { if (cur) void env.remove(cur).then(reload) }}>{t('Remove')}</button>
+            <button type='button' onClick={() => { void env.openFolder() }}>{t('Open user folder')}</button>
             <span style={{ flex: 1 }} />
-            <button type='button' onClick={() => close(null)}>Close</button>
+            <button type='button' onClick={() => close(null)}>{t('Close')}</button>
           </div>
         </div>
       )
@@ -405,7 +403,7 @@ export function askCrossRef(labels: CrossRefEntry[],
   resolve: (e: CrossRefEntry) => string = e => e.label,
   // A reference being edited: what it refers to, and how.
   initial?: CrossRefChoice): Promise<CrossRefChoice | null> {
-  const KIND_NAME = { section: 'Section', figure: 'Figure', table: 'Table', equation: 'Equation', other: 'Label' }
+  const KIND_NAME = { section: N_('Section'), figure: N_('Figure'), table: N_('Table'), equation: N_('Equation'), other: N_('Label') }
   const keyOf = (e: CrossRefEntry) => e.key ?? e.label
   return openDialog<CrossRefChoice>(close => {
     function Pick() {
@@ -436,32 +434,32 @@ export function askCrossRef(labels: CrossRefEntry[],
       }
       const ok = () => { const l = target(); if (l) close({ label: l, kind }) }
       return (
-        <Frame title={initial ? 'Edit cross-reference' : 'Cross-reference'} className='dlg-xref' close={close as Close<never>} onOk={ok}
-          okText={onInsert ? 'Insert and close' : 'OK'} cancelText={onInsert ? 'Close' : 'Cancel'}
-          extra={onInsert && <button type='button' onClick={() => { const l = target(); if (l) onInsert({ label: l, kind }) }}>Insert</button>}>
-          <label className='dlg-label'>Refer to:</label>
-          <div className='dlg-xref-list' role='listbox' aria-label='Labels'>
+        <Frame title={initial ? N_('Edit cross-reference') : N_('Cross-reference')} className='dlg-xref' close={close as Close<never>} onOk={ok}
+          okText={onInsert ? N_('Insert and close') : N_('OK')} cancelText={onInsert ? N_('Close') : N_('Cancel')}
+          extra={onInsert && <button type='button' onClick={() => { const l = target(); if (l) onInsert({ label: l, kind }) }}>{t('Insert')}</button>}>
+          <label className='dlg-label'>{t('Refer to:')}</label>
+          <div className='dlg-xref-list' role='listbox' aria-label={t('Labels')}>
             {labels.length === 0 && <div className='dlg-xref-empty'>
-              Nothing to refer to yet: no figure, table, numbered equation or heading. A label can be typed below.</div>}
+              {t('Nothing to refer to yet: no figure, table, numbered equation or heading. A label can be typed below.')}</div>}
             {labels.map(l => (
               <div key={keyOf(l)} role='option' aria-selected={keyOf(l) === picked}
                 className={'dlg-xref-row' + (keyOf(l) === picked ? ' on' : '')}
                 onClick={() => choose(keyOf(l))}
                 onDoubleClick={() => { const lab = l.label || resolve(l); l.label = lab; close({ label: lab, kind: l.kind === 'equation' ? 'eqref' : 'ref' }) }}>
-                <span className='dlg-xref-kind'>{l.name ?? KIND_NAME[l.kind]} {l.number}</span>
+                <span className='dlg-xref-kind'>{l.name ?? t(KIND_NAME[l.kind])} {l.number}</span>
                 <span className='dlg-xref-text'>{l.text}</span>
-                <span className='dlg-xref-key'>{l.label || 'label made when chosen'}</span>
+                <span className='dlg-xref-key'>{l.label || t('label made when chosen')}</span>
               </div>
             ))}
           </div>
           <div className='dlg-xref-form'>
-            <label htmlFor='xref-label'>Label:</label>
+            <label htmlFor='xref-label'>{t('Label:')}</label>
             <input id='xref-label' value={label} onChange={e => setLabel(e.target.value)} spellCheck={false} />
-            <label htmlFor='xref-kind'>Show:</label>
+            <label htmlFor='xref-kind'>{t('Show:')}</label>
             <select id='xref-kind' value={kind} onChange={e => setKind(e.target.value as CrossRefChoice['kind'])}>
-              <option value='ref'>Number — \ref (e.g. 2)</option>
-              <option value='eqref'>Equation number — \eqref (e.g. (2))</option>
-              <option value='pageref'>Page number — \pageref</option>
+              <option value='ref'>{t('Number — \\ref (e.g. 2)')}</option>
+              <option value='eqref'>{t('Equation number — \\eqref (e.g. (2))')}</option>
+              <option value='pageref'>{t('Page number — \\pageref')}</option>
             </select>
           </div>
         </Frame>
@@ -488,23 +486,23 @@ export function boxStyleDialog(title: string, color: string, name: string | null
           onOk={() => close({ name: n.trim(), color: c.toUpperCase() })}>
           <div className='dlg-form'>
             {name !== null && <>
-              <label>Name:</label>
-              <input autoFocus value={n} placeholder='e.g. Exercise' onChange={e => setN(e.target.value)} />
+              <label>{t('Name:')}</label>
+              <input autoFocus value={n} placeholder={t('e.g. Exercise')} onChange={e => setN(e.target.value)} />
             </>}
-            <label>Colour:</label>
+            <label>{t('Colour:')}</label>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' }}>
               {BOX_SWATCHES.map(s => (
-                <button key={s} type='button' title={s} aria-label={`Colour ${s}`} onClick={() => setC(s)}
+                <button key={s} type='button' title={s} aria-label={t('Colour {0}', s)} onClick={() => setC(s)}
                   style={{ width: 22, height: 22, padding: 0, background: s, cursor: 'pointer',
                     border: s === c ? '2px solid #000' : '1px solid #999', borderRadius: 3 }} />
               ))}
-              <input type='color' aria-label='Other colour' title='Other colour…' value={c.toLowerCase()}
+              <input type='color' aria-label={t('Other colour')} title={t('Other colour…')} value={c.toLowerCase()}
                 onChange={e => setC(e.target.value.toUpperCase())} style={{ width: 34, height: 24, padding: 0 }} />
             </div>
-            <label>Preview:</label>
+            <label>{t('Preview:')}</label>
             <div style={{ border: `1.5px solid ${c}`, borderRadius: 4, overflow: 'hidden', minWidth: 220 }}>
-              <div style={{ background: c, color: '#fff', fontWeight: 600, padding: '2px 8px' }}>{n.trim() || 'Box'}</div>
-              <div style={{ background: `${c}14`, padding: '4px 8px', fontSize: 12 }}>The text of the box.</div>
+              <div style={{ background: c, color: '#fff', fontWeight: 600, padding: '2px 8px' }}>{n.trim() || t('Box')}</div>
+              <div style={{ background: `${c}14`, padding: '4px 8px', fontSize: 12 }}>{t('The text of the box.')}</div>
             </div>
           </div>
         </Frame>
@@ -521,7 +519,7 @@ export interface FormField {
   options?: string[]; help?: string; rows?: number
 }
 
-export function formDialog(title: string, fields: FormField[], okText = 'OK'): Promise<Record<string, string> | null> {
+export function formDialog(title: string, fields: FormField[], okText: string = N_('OK')): Promise<Record<string, string> | null> {
   return openDialog<Record<string, string>>(close => {
     function Dlg() {
       const [v, setV] = useState<Record<string, string>>(Object.fromEntries(fields.map(f => [f.key, f.value])))
@@ -531,7 +529,7 @@ export function formDialog(title: string, fields: FormField[], okText = 'OK'): P
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 420 }}>
             {fields.map((f, i) => (
               <div key={f.key} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                <label className='dlg-label'>{f.label}</label>
+                <label className='dlg-label'>{t(f.label)}</label>
                 {f.type === 'textarea' || f.type === 'code'
                   ? <textarea autoFocus={i === 0} rows={f.rows ?? 8} value={v[f.key]} spellCheck={f.type !== 'code'}
                     style={f.type === 'code' ? { fontFamily: 'Menlo, Consolas, monospace', fontSize: 12, whiteSpace: 'pre', tabSize: 4 } : undefined}
@@ -540,18 +538,18 @@ export function formDialog(title: string, fields: FormField[], okText = 'OK'): P
                       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); close(v) }
                       if (e.key === 'Tab' && f.type === 'code') {
                         e.preventDefault()
-                        const t = e.currentTarget, a = t.selectionStart, b = t.selectionEnd
-                        set(f.key, t.value.slice(0, a) + '    ' + t.value.slice(b))
-                        requestAnimationFrame(() => { t.selectionStart = t.selectionEnd = a + 4 })
+                        const ta = e.currentTarget, a = ta.selectionStart, b = ta.selectionEnd
+                        set(f.key, ta.value.slice(0, a) + '    ' + ta.value.slice(b))
+                        requestAnimationFrame(() => { ta.selectionStart = ta.selectionEnd = a + 4 })
                       }
                     }} />
                   : f.type === 'select'
                     ? <select autoFocus={i === 0} value={v[f.key]} onChange={e => set(f.key, e.target.value)}>
-                      {(f.options ?? []).map(o => <option key={o} value={o}>{o}</option>)}
+                      {(f.options ?? []).map(o => <option key={o} value={o}>{t(o)}</option>)}
                     </select>
                     : <input autoFocus={i === 0} type={f.type === 'number' ? 'number' : 'text'} value={v[f.key]}
                       onChange={e => set(f.key, e.target.value)} />}
-                {f.help && <div style={{ fontSize: 11, color: '#666' }}>{f.help}</div>}
+                {f.help && <div style={{ fontSize: 11, color: '#666' }}>{t(f.help)}</div>}
               </div>
             ))}
           </div>
@@ -569,15 +567,15 @@ export function iconPickerDialog(icons: [string, string, string][], current = ''
       const [q, setQ] = useState('')
       const shown = icons.filter(([n, label]) => !q || (n + ' ' + label).toLowerCase().includes(q.toLowerCase()))
       return (
-        <Frame title='Insert icon' close={close as Close<never>} className='dlg-ed' onOk={() => { if (shown[0]) close(shown[0][0]) }}>
-          <input autoFocus placeholder='Search icons (phone, mail, star…)' value={q} onChange={e => setQ(e.target.value)} style={{ marginBottom: 6 }} />
+        <Frame title={N_('Insert icon')} close={close as Close<never>} className='dlg-ed' onOk={() => { if (shown[0]) close(shown[0][0]) }}>
+          <input autoFocus placeholder={t('Search icons (phone, mail, star…)')} value={q} onChange={e => setQ(e.target.value)} style={{ marginBottom: 6 }} />
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(8, 58px)', gap: 4, maxHeight: 300, overflowY: 'auto' }}>
             {shown.map(([n, label, ch]) => (
-              <button key={n} type='button' title={label} onClick={() => close(n)}
+              <button key={n} type='button' title={t(label)} onClick={() => close(n)}
                 style={{ height: 52, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2,
                   border: n === current ? '2px solid #2b579a' : '1px solid #ddd', borderRadius: 4, background: '#fff', cursor: 'pointer', padding: 0 }}>
                 <span style={{ fontSize: 20, lineHeight: 1 }}>{ch}</span>
-                <span style={{ fontSize: 9, color: '#555', maxWidth: 54, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>
+                <span style={{ fontSize: 9, color: '#555', maxWidth: 54, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t(label)}</span>
               </button>
             ))}
           </div>
