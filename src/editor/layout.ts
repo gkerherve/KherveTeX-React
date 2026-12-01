@@ -380,7 +380,9 @@ export function parskipFromExtras(extras: string, emPx: number, pt: number): num
 }
 
 export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number[] = [0, 0, 0, 0, 0, 0],
-  pdfBreaks: ReadonlySet<number> = new Set(), pdfPaged = false, pdf: PdfTypography | null = null): DocLayout {
+  pdfBreaks: ReadonlySet<number> = new Set(), pdfPaged = false, pdf: PdfTypography | null = null,
+  // The Continuous tab: no block starts a sheet (each keeps its space before).
+  noPages = false): DocLayout {
   // moderncv's own fonts and colours on its measured sizes (cvView.ts).
   const measured = posterLook(moderncvLook(lookFor(meta.documentclass, meta.body_font_pt), meta), meta, doc)
   const k = pdf ? pdf.bodyPt / measured.body.size : 1
@@ -509,7 +511,7 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
 
   // ---- _title_page_breaks ----
   const titleBreaks = new Set<number>()
-  if (!pdfPaged && !(meta.class_options || '').includes('notitlepage')) {
+  if (!noPages && !pdfPaged && !(meta.class_options || '').includes('notitlepage')) {
     let pg: number | null = null
     for (let i = 0; i < blocks.length; i++) {
       const b = blocks[i]
@@ -611,7 +613,7 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
       // The text after it is a new paragraph: its \parskip too.
       L.bottom = intextPx + parExtra * pt
       // After a page break, on a new sheet, as a paragraph would be.
-      if (geometry.cols <= 1 && isBreakAt(i - 1) && onSheet) L.breakBefore = true
+      if (!noPages && geometry.cols <= 1 && isBreakAt(i - 1) && onSheet) L.breakBefore = true
       continue
     }
     const state = b.state
@@ -670,7 +672,8 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
     // new sheet, as Word's page break does.
     // After a page break, unless nothing was printed on the sheet before it.
     if (geometry.cols <= 1 && isBreakAt(i - 1) && onSheet) startsSheet = true
-    const textBreak = geometry.cols <= 1 && isBreakAt(i - 1) && onSheet
+    if (noPages) startsSheet = false
+    const textBreak = !noPages && geometry.cols <= 1 && isBreakAt(i - 1) && onSheet
     if (state === S.RAW && PAGE_BREAK_RE.test(text)) { L.top = 0; L.bottom = 0 }
     // Figures and tables written by hand count in the numbers of the others.
     if (state === S.RAW && /\\begin\{(?:figure|table)/.test(text)) {
@@ -699,7 +702,7 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
     let level: number | null = state === S.CHAPTER ? 0 : (state >= 1 && state <= 5 ? state : null)
     // report / book serialise Heading 1 as \chapter.
     if (classChapters && level) level -= 1
-    if (level === 0 && text.trim() && i !== 0) {
+    if (level === 0 && text.trim() && i !== 0 && !noPages) {
       L.breakBefore = true
       L.pdfBreak = false
       L.oddPage = openRight

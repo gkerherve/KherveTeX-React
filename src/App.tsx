@@ -7,7 +7,7 @@ import { useCommandState } from './ui/commands'
 import { MenuBar } from './ui/MenuBar'
 import { TitleBar, titleBarShown } from './ui/TitleBar'
 import { useCompileUi } from './app/compile'
-import { appStore, useApp } from './app/store'
+import { appStore, isWritingTab, useApp } from './app/store'
 import { CodeView } from './codeview/CodeView'
 import { EditorPane } from './editor/EditorPane'
 import { editor } from './editor/controller'
@@ -267,9 +267,9 @@ export default function App() {
         <OnlineStrip />
         <div className='workspace'>
           <ProjectSidebar />
-          <div ref={deskRef} className='desk' hidden={tab !== 'visual' || asIs} onClick={() => setContext(null)}
+          <div ref={deskRef} className={'desk' + (tab === 'continuous' ? ' desk-continuous' : '')} hidden={!isWritingTab(tab) || asIs} onClick={() => setContext(null)}
             onScroll={syncPdf}>
-            {beta && (
+            {beta && tab === 'visual' && (
               <div className='beta-strip' role='note'>
                 <span className='beta-tag'>beta</span>
                 <span>
@@ -291,7 +291,7 @@ export default function App() {
             </div>
           </div>
           {tab === 'code' && <div className='code-pane'><CodeView /></div>}
-          {tab === 'visual' && asIs && (
+          {isWritingTab(tab) && asIs && (
             <div className='code-pane asis-pane'>
               <div className='asis-card'>
                 <h3>This .tex is open as LaTeX, exactly as written</h3>

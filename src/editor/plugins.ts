@@ -206,6 +206,8 @@ export interface LayoutPluginState {
   typography: PdfTypography | null
   layout: DocLayout
   decos: DecorationSet
+  // The Continuous tab: laid out with no sheets.
+  continuous: boolean
 }
 
 export const layoutKey = new PluginKey<LayoutPluginState>('kt-layout')
@@ -217,6 +219,7 @@ export interface LayoutMeta {
   // (page, first text) of each compiled PDF page after the first.
   anchors?: readonly PageAnchor[]
   typography?: PdfTypography | null
+  continuous?: boolean
 }
 
 export function charCss(c: CharStyle): string {
@@ -552,11 +555,11 @@ function buildDecorations(doc: PMNode, layout: DocLayout, anchors: readonly Page
 
 export function layoutPlugin(meta: DocMeta): Plugin<LayoutPluginState> {
   const compute = (doc: PMNode, m: DocMeta, off: number[], anchors: readonly PageAnchor[],
-    typography: PdfTypography | null): LayoutPluginState => {
+    typography: PdfTypography | null, continuous = false): LayoutPluginState => {
     setChapterClass(hasChapters(m.documentclass || ''))
-    const layout = layoutDocument(doc, m, off, anchors.length ? pdfPageStartBlocks(doc, anchors) : new Set(),
-      anchors.length > 0, anchors.length ? typography : null)
-    return { meta: m, headingOffset: off, anchors, typography, layout, decos: buildDecorations(doc, layout, anchors, typography) }
+    const layout = layoutDocument(doc, m, off, anchors.length && !continuous ? pdfPageStartBlocks(doc, anchors) : new Set(),
+      anchors.length > 0, anchors.length ? typography : null, continuous)
+    return { meta: m, headingOffset: off, anchors, typography, layout, decos: buildDecorations(doc, layout, anchors, typography), continuous }
   }
   return new Plugin<LayoutPluginState>({
     key: layoutKey,
@@ -566,7 +569,7 @@ export function layoutPlugin(meta: DocMeta): Plugin<LayoutPluginState> {
         const m = tr.getMeta(layoutKey) as LayoutMeta | undefined
         if (!tr.docChanged && !m) return prev
         return compute(tr.doc, m?.meta ?? prev.meta, m?.headingOffset ?? prev.headingOffset,
-          m?.anchors ?? prev.anchors, m?.typography !== undefined ? m.typography : prev.typography)
+          m?.anchors ?? prev.anchors, m?.typography !== undefined ? m.typography : prev.typography, m?.continuous ?? prev.continuous)
       },
     },
     props: {

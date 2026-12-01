@@ -168,6 +168,16 @@ describe('test_class_looks.py', () => {
     expect(L.blocks[2].number).toBe('1.1')
   })
 
+  it('the Continuous tab: no block starts a sheet, and a chapter keeps its space before', () => {
+    const blocks = [M.paragraph([M.text('x')]), M.section(1, [M.text('C')]), M.rawLatex('\\newpage'), M.paragraph([M.text('y')])]
+    const paged = layoutDocument(docToPM(M.document(blocks)), M.docMeta({ documentclass: 'report' }))
+    expect(paged.blocks.map(b => b.breakBefore)).toEqual([false, true, false, true])
+    const flow = layoutDocument(docToPM(M.document(blocks)), M.docMeta({ documentclass: 'report' }), undefined, new Set(), false, null, true)
+    expect(flow.blocks.map(b => b.breakBefore)).toEqual([false, false, false, false])
+    expect(flow.blocks[1].top).toBeGreaterThan(0)
+    expect(flow.blocks[1].above.map(l => l.text)).toContain('Chapter 1')
+  })
+
   it('theorems are numbered within sections; proofs are not', () => {
     const L = lay([M.section(1, [M.text('S')]), M.theorem('lemma', 'Zorn', [M.text('t')]),
       M.theorem('proof', '', [M.text('p')]), M.theorem('theorem', '', [M.text('u')])])

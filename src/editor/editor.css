@@ -904,6 +904,8 @@ body.kt-moving .kt-pb-line { pointer-events: none; }
 
 /* Draw tab: ink over the pages; it takes the pointer only while a pen or
    the eraser is chosen. */
+/* Continuous: one long sheet - the pen strokes belong to pages. */
+.kt-continuous .kt-ink { display: none; }
 .kt-ink { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; z-index: 3; }
 .kt-ink.drawing, .kt-ink.erasing { pointer-events: auto; touch-action: none; }
 .kt-ink.drawing { cursor: crosshair; }

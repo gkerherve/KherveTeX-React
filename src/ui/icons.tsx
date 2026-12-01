@@ -1322,6 +1322,13 @@ export function PageView(p: IconProps) {
     {[15, 17.5].map(y => <g key={y}>{L(7.5, y, 16.5, y, INK, 1)}</g>)}</Svg>
 }
 
+// Continuous: a sheet with no top or bottom, its lines running on.
+export function ContinuousView(p: IconProps) {
+  return <Svg {...p}>{R(5, 0.5, 14, 23, { fill: PAPER, color: PAPER })}
+    {L(5, 0.5, 5, 23.5, INK, 1.2)}{L(19, 0.5, 19, 23.5, INK, 1.2)}
+    {[3.5, 7, 10.5, 14, 17.5, 21].map((y, i) => <g key={y}>{L(7.5, y, i === 2 ? 13 : 16.5, y, i < 3 ? BLUE : INK, 1.1)}</g>)}</Svg>
+}
+
 export function ConsoleView(p: IconProps) {
   return <Svg {...p}>{R(2.5, 4, 19, 16, { fill: '#1e1e1e', r: 1.5 })}
     {P([[6, 9], [9, 12], [6, 15]], { color: '#7ec27e', closed: false })}
@@ -2112,7 +2119,7 @@ export const ICONS: Record<string, (p: IconProps) => ReactElement> = {
   equation_numbered: EquationNumbered, equation_delete: EquationDelete,
   page_size: PageSize, page_margins: PageMargins, paper_thumb: PaperThumb, margin_thumb: MarginThumb,
   orientation: Orientation, space_before: SpaceBefore, space_after: SpaceAfter,
-  page_view: PageView, console_view: ConsoleView, pdf_detach: PdfDetach,
+  page_view: PageView, continuous_view: ContinuousView, console_view: ConsoleView, pdf_detach: PdfDetach,
   theorem: Theorem, callout: Callout, move_up: MoveUp, move_down: MoveDown, caption: Caption, table_style_icon: TableStyleIcon, fancy_table: FancyTableIcon, element: ElementIcon, design_preview: DesignPreview, office: OfficeIcon,
   table_merge: TableMerge, table_split: TableSplit, sort_icon: SortIcon,
   shading_icon: ShadingIcon, header_row: HeaderRow,

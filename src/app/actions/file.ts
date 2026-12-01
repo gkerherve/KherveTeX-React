@@ -28,7 +28,7 @@ import { hasAction, registerActions, runAction } from '../actions'
 import {
   compileUi, docStem, fullCompile, resolvedSourceDir, setImportSourceDir, showCachedPdf, shutdownCompiles,
 } from '../compile'
-import { appStore, replaceDoc, type LayoutMode } from '../store'
+import { appStore, isWritingTab, replaceDoc, type LayoutMode } from '../store'
 import { setCommandChecked } from '../../ui/commands'
 import { GALLERY } from '../../ui/ribbonModel'
 import { showWelcomeDialog } from '../../ui/WelcomeDialog'
@@ -1056,7 +1056,7 @@ export async function startFileService(): Promise<boolean> {
       // Pictures (a file from Finder, the screenshot thumbnail) go into the
       // document where they were dropped; documents open.
       const pictures = ev.payload.paths.filter(isImageName)
-      if (pictures.length && appStore().get().tab === 'visual') {
+      if (pictures.length && isWritingTab(appStore().get().tab)) {
         void import('../pictures.ts').then(m => m.insertPicturePaths(pictures, m.positionAt(x, y)))
       }
       void openDropped(ev.payload.paths)

@@ -434,7 +434,7 @@ export class EditorController implements ViewHost {
       if (!tr.getMeta(NO_EXPORT)) this.queueExport()
       // A poster's columns follow its text too (its blocks placed freely:
       // one column).
-      if (metaChanged || (tr.docChanged && (this.layout.geometry.cols > 1) !== this.flowEl.classList.contains('kt-cols'))) this.applyGeometry()
+      if (metaChanged || (tr.docChanged && (this.layout.geometry.cols > 1 && !this.continuous) !== this.flowEl.classList.contains('kt-cols'))) this.applyGeometry()
       // Typing: the page breaks (a measure of the whole document, 0.1 s
       // or more in a long chapter) wait until the writing pauses.
       this.schedulePages(tr.docChanged && !metaChanged ? 900 : 0)
@@ -571,6 +571,23 @@ export class EditorController implements ViewHost {
     } catch { return null }
   }
 
+  // The Continuous tab: the same document with no pages - no page breaks,
+  // headers or footers, one column, the footnotes at the end - as Word's
+  // Draft view. Lines keep the PDF's width; the PDF beside it shows the
+  // pages.
+  continuous = false
+  setContinuous(on: boolean): void {
+    if (on === this.continuous || this.destroyed) return
+    this.continuous = on
+    this.root.classList.toggle('kt-continuous', on)
+    this.view.dispatch(this.view.state.tr.setMeta(layoutKey, { continuous: on }).setMeta('addToHistory', false).setMeta(NO_EXPORT, true))
+    this.applyGeometry()
+    if (on && pagesKey.getState(this.view.state)!.spacers.length) {
+      this.view.dispatch(this.view.state.tr.setMeta(pagesKey, []).setMeta('addToHistory', false))
+    }
+    this.schedulePages(0)
+  }
+
   // set_meta: page size, class, fonts, margins... changed.
   // View ▸ Fix page layout: every page and column break dropped and the
   // pages laid out again from the start.
@@ -664,6 +681,14 @@ export class EditorController implements ViewHost {
   pdfSpotAt(clientY: number): { page: number; frac: number } | null {
     const H = this.layout.geometry.heightPx
     if (!H || !this.flowEl.isConnected) return null
+    if (this.continuous) {
+      const y = (clientY - this.flowEl.getBoundingClientRect().top) / this.zoom()
+      const tops = this.pageTops()
+      let i = 0
+      while (i + 1 < tops.length && tops[i + 1].y <= y) i++
+      const end = tops[i + 1]?.y ?? Math.max(tops[i].y + H, y)
+      return { page: tops[i].page + this.pdfOffset, frac: Math.max(0, Math.min(1, (y - tops[i].y) / Math.max(1, end - tops[i].y))) }
+    }
     const y = (clientY - this.flowEl.getBoundingClientRect().top) / this.zoom()
     const k = Math.max(0, Math.min(this.sheets - 1, Math.floor(y / H)))
     const label = this.labels[k] ?? String(k + 1)
@@ -679,6 +704,13 @@ export class EditorController implements ViewHost {
   spotClientY(page: number, frac: number): number | null {
     const H = this.layout.geometry.heightPx
     if (!H || !this.flowEl.isConnected) return null
+    if (this.continuous) {
+      const tops = this.pageTops()
+      const i = tops.findIndex(t => t.page + this.pdfOffset === page)
+      if (i < 0) return null
+      const end = tops[i + 1]?.y ?? tops[i].y + H
+      return this.flowEl.getBoundingClientRect().top + (tops[i].y + frac * (end - tops[i].y)) * this.zoom()
+    }
     let k = -1
     for (let i = 0; i < this.sheets; i++) {
       const label = this.labels[i] ?? String(i + 1)
@@ -973,7 +1005,7 @@ export class EditorController implements ViewHost {
     f.setProperty('--kt-float-lag', `${sp.floatLinePx - snapLine(sp.floatLinePx)}`)
     f.setProperty('--kt-capskip', `${sp.capSkipPx}px`)
     // Columns: one balanced run of CSS columns, the title spanning them.
-    this.flowEl.classList.toggle('kt-cols', g.cols > 1)
+    this.flowEl.classList.toggle('kt-cols', g.cols > 1 && !this.continuous)
     f.setProperty('--kt-cols', String(g.cols))
     f.setProperty('--kt-colgap', `${g.colGapPx}px`)
     const full = g.widthPx - g.leftPx - g.rightPx
@@ -1092,6 +1124,13 @@ export class EditorController implements ViewHost {
     if (this.destroyed || !this.view.dom.isConnected) return
     const geo = this.layout.geometry
     const old = pagesKey.getState(this.view.state)!.spacers
+    if (this.continuous) {
+      if (old.length) { this.view.dispatch(this.view.state.tr.setMeta(pagesKey, []).setMeta('addToHistory', false)); return }
+      this.sheets = 1
+      this.paintContinuous(geo)
+      this.review.schedule()
+      return
+    }
     // Chapters folded away: the page no longer matches the PDF's pages, so
     // the breaks are worked out from the page alone.
     const folded = foldedChapters(this.view.state)
@@ -1142,12 +1181,84 @@ export class EditorController implements ViewHost {
     return Math.max(1, Math.ceil((bottom + geo.bottomPx * 0.5) / geo.heightPx))
   }
 
+  // The Continuous tab: one long sheet, as tall as the text and the
+  // footnotes listed after it.
+  private paintContinuous(geo: PageGeometry): void {
+    const z = this.zoom() || 1
+    const top = this.flowEl.getBoundingClientRect().top
+    let bottom = geo.topPx
+    for (const el of this.view.dom.children) {
+      const r = el.getBoundingClientRect()
+      if (r.height > 1) bottom = Math.max(bottom, (r.bottom - top) / z)
+    }
+    const L = this.layout
+    const small = L.bodyChar.sizePx * 0.8
+    const sideNotes = /^tufte/i.test(this.meta.documentclass || '')
+    const notes = sideNotes ? [] : this.footnoteBoxes({ ...geo, cols: 1 })
+    let fn = 0
+    for (const el of this.flowEl.querySelectorAll<HTMLElement>('.kt-footnote')) {
+      fn += 1
+      const mark = el.querySelector('.kt-footnote-mark')
+      if (mark) mark.textContent = String(fn)
+      const side = el.querySelector<HTMLElement>('.kt-footnote-text')
+      if (side) side.dataset.n = String(fn)
+    }
+    const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    const out: string[] = []
+    let y = bottom + small * 2
+    if (notes.length) {
+      out.push(`<div class="kt-fn-rule" style="left:${geo.leftPx}px;top:${y}px;width:${geo.widthPx * 0.3}px"></div>`)
+      notes.forEach((b, i) => {
+        out.push(`<div class="kt-fn" style="left:${geo.leftPx}px;right:${geo.rightPx}px;top:${y + 4}px;white-space:normal;`
+          + `font-family:${L.bodyChar.family};font-size:${small}px;line-height:${small * 1.407}px">`
+          + `<sup style="font-size:${small * 0.75}px">${i + 1}</sup> ${esc(b.text)}</div>`)
+        y += b.height
+      })
+      y += small * 2
+    }
+    const total = Math.max(geo.heightPx * 0.5, (notes.length ? y : bottom) + geo.bottomPx)
+    this.root.style.height = `${total}px`
+    this.flowEl.style.minHeight = `${total}px`
+    const bg = posterBackground(this.meta) || this.meta.design?.page_color || ''
+    this.sheetsEl.innerHTML = `<div class="kt-sheet" style="top:0;height:${total - 1}px;border-color:${SHEET_EDGE}${bg ? `;background:${bg}` : ''}"></div>`
+    this.labels = ['1']
+    this.overlayEl.innerHTML = out.join('')
+  }
+
+  // Continuous: where each PDF page starts in the text (layout px from
+  // the top of the flow), in order down the text.
+  private pageTops(): { page: number; y: number }[] {
+    const anchors = layoutKey.getState(this.view.state)!.anchors
+    const z = this.zoom() || 1
+    const top0 = this.flowEl.getBoundingClientRect().top
+    const out: { page: number; y: number }[] = [{ page: 1, y: 0 }]
+    for (const t of anchorTargets(this.view.state.doc, anchors)) {
+      try {
+        const leaf = this.view.state.doc.nodeAt(t.pos)
+        const dom = leaf && !leaf.isTextblock ? this.view.nodeDOM(t.pos) : null
+        const top = dom instanceof HTMLElement ? dom.getBoundingClientRect().top
+          : this.view.coordsAtPos(Math.min(t.pos + 1 + t.offset, this.view.state.doc.content.size)).top
+        out.push({ page: t.page, y: (top - top0) / z })
+      } catch { /* not on the page */ }
+    }
+    // In page order, each further down than the one before: a start
+    // matched out of place (a list drawn elsewhere) is left out.
+    out.sort((a, b) => a.page - b.page || a.y - b.y)
+    const kept: { page: number; y: number }[] = []
+    for (const p of out) {
+      const last = kept[kept.length - 1]
+      if (!last || (p.page > last.page && p.y > last.y)) kept.push(p)
+    }
+    return kept
+  }
+
   pageGapPx(): number {
     return Math.max(6, Math.round(this.layout.geometry.heightPx * 0.011))
   }
 
   // _paint_sheets, _paint_furniture and _paint_footnotes.
   private paint(geo: PageGeometry): void {
+    if (this.continuous) { this.paintContinuous(geo); return }
     const H = geo.heightPx
     const n = this.sheets
     const total = n * H
@@ -1192,7 +1303,16 @@ export class EditorController implements ViewHost {
 
   // The status bar's "Page 3 of 12": the sheet in view (a third of the way
   // down the window) and how many there are.
-  pageInfo(): { at: number; of: number } {
+  pageInfo(): { at: number; of: number } | null {
+    // Continuous: the PDF page the text in view is on.
+    if (this.continuous) {
+      if (!this.pdfPages) return null
+      let sc: HTMLElement | null = this.root.parentElement
+      while (sc && !(sc.scrollHeight > sc.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement
+      const r = sc?.getBoundingClientRect()
+      const spot = this.pdfSpotAt(r ? r.top + Math.min(r.height / 3, 220) : this.flowEl.getBoundingClientRect().top)
+      return spot ? { at: Math.min(this.pdfPages, spot.page - this.pdfOffset), of: this.pdfPages } : null
+    }
     const of = Math.max(1, this.sheets)
     let sc: HTMLElement | null = this.root.parentElement
     while (sc && !(sc.scrollHeight > sc.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement
@@ -1232,6 +1352,7 @@ export class EditorController implements ViewHost {
   }
 
   private paintOverlay(geo: PageGeometry, sheets: number): void {
+    if (this.continuous) { this.paintContinuous(geo); return }
     const H = geo.heightPx
     const L = this.layout
     const look = L.look

@@ -571,6 +571,7 @@ const cmds: Command[] = [
 
   // View
   { id: 'view_formatted', text: 'Show &Visual tab', shortcut: 'Ctrl+1' },
+  { id: 'view_continuous', text: 'Show C&ontinuous tab' },
   { id: 'view_latex', text: 'Show &Code tab', shortcut: 'Ctrl+2' },
   { id: 'view_pdf', text: 'Show &PDF', shortcut: 'Ctrl+3' },
   { id: 'view_console', text: 'Show Co&nsole', shortcut: 'Ctrl+6' },
@@ -1101,6 +1102,7 @@ const cmds: Command[] = [
 
   // View tab: the Visual / Code / Console pages and where the PDF lives.
   { id: 'page_visual', text: 'Visual', icon: 'page_view', checkable: true, group: 'page', checked: true },
+  { id: 'page_continuous', text: 'Continuous', icon: 'continuous_view', checkable: true, group: 'page' },
   { id: 'page_code', text: 'Code', icon: 'code', checkable: true, group: 'page' },
   { id: 'page_console', text: 'Console', icon: 'console_view', checkable: true, group: 'page' },
   { id: 'pdf_panel', text: 'PDF', icon: 'export_pdf', checkable: true, checked: true },
@@ -1160,7 +1162,7 @@ export const CORNER_LEFT: (string | null)[] = [
   'new', 'open', 'save', 'print', null, 'undo', 'redo',
 ]
 export const CORNER_RIGHT: (string | null)[] = [
-  'page_visual', 'page_code', 'page_console', null, 'compile_now', 'auto_compile', null, 'help_menu', 'settings',
+  'page_visual', 'page_continuous', 'page_code', 'page_console', null, 'compile_now', 'auto_compile', null, 'help_menu', 'settings',
 ]
 // Corner buttons that show their name, like Word's Share button.
 export const CORNER_LABELLED = new Set<string>([])
@@ -1251,7 +1253,7 @@ export const RIBBON_TABS: RibbonTab[] = [
     { label: 'Close', large: ['hf_close'] },
   ] },
   { name: 'View', groups: [
-    { label: 'Views', large: ['page_visual', 'page_code', 'page_console'] },
+    { label: 'Views', large: ['page_visual', 'page_continuous', 'page_code', 'page_console'] },
     { label: 'PDF', large: ['pdf_panel', 'pdf_detach'] },
     { label: 'Zoom', large: ['fit_page_width'] },
     { label: 'Pages', large: ['repaginate'] },

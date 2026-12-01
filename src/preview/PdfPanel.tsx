@@ -2,7 +2,7 @@
 // from the store, at the status bar's zoom, or fitting the panel's width.
 import { editorApi } from '../app/editorApi'
 import { useCompileUi } from '../app/compile'
-import { appStore, useApp } from '../app/store'
+import { appStore, isWritingTab, useApp } from '../app/store'
 import { codeViewApi } from '../codeview/codeViewApi'
 import { PdfView, type ShowIn } from './PdfView'
 
@@ -11,7 +11,7 @@ import { PdfView, type ShowIn } from './PdfView'
 export const showInFromPdf: ShowIn = (target, snippet) => {
   if (target === 'visual') {
     if (snippet) editorApi()?.revealText(snippet)
-    appStore().set({ tab: 'visual' })
+    if (!isWritingTab(appStore().get().tab)) appStore().set({ tab: 'visual' })
   } else {
     appStore().set({ tab: 'code' })
     // The Code view mounts with the tab; search once it is there.

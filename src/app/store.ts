@@ -6,7 +6,10 @@ import { useSyncExternalStore } from 'react'
 import type { Document as KDocument, Project } from '../core/model'
 
 export type LayoutMode = 'side' | 'window' | 'visual' | 'page'
-export type MainTab = 'visual' | 'code' | 'console'
+export type MainTab = 'visual' | 'continuous' | 'code' | 'console'
+// The tabs that show the editor: the page (Visual) or the same text with
+// no pages (Continuous).
+export const isWritingTab = (t: MainTab) => t === 'visual' || t === 'continuous'
 
 export interface CompileState {
   running: boolean

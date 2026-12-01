@@ -97,6 +97,7 @@ export const TIPS: Record<string, Tip> = {
   act_check_updates: { title: 'Check for Updates', what: 'Looks for a newer kTeX and offers to install it.', latex: '' },
   act_about: { title: 'About kTeX', what: 'Version, licence and credits.', latex: '' },
   act_page_visual: { title: 'Visual', what: 'The page as it will print, where you write — like Word\'s Print Layout view.', latex: '' },
+  act_page_continuous: { title: 'Continuous', what: 'The same document with no pages: no page breaks, headers or footers, one column, the footnotes at the end - like Word\'s Draft view. Write here without page breaks getting in the way; the PDF beside it shows the pages.', latex: 'Display only; nothing changes in the PDF.' },
   act_page_code: { title: 'Code', what: 'The LaTeX source kTeX generates from your document. Edits there flow back into the page.', latex: '' },
   act_page_console: { title: 'Console', what: 'The compiler\'s log: warnings and errors from the last PDF build.', latex: '' },
   act_pdf_panel: { title: 'PDF preview', what: 'Shows the compiled PDF beside the page, refreshed as you type. Turn it off to write with the page alone.', latex: '' },

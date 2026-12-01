@@ -9,9 +9,11 @@ const layout = (mode: LayoutMode) => () => {
 
 registerActions({
   view_formatted: () => appStore().set({ tab: 'visual' }),
+  view_continuous: () => appStore().set({ tab: 'continuous' }),
   view_latex: () => appStore().set({ tab: 'code' }),
   view_console: () => appStore().set({ tab: 'console' }),
   page_visual: () => appStore().set({ tab: 'visual' }),
+  page_continuous: () => appStore().set({ tab: 'continuous' }),
   page_code: () => appStore().set({ tab: 'code' }),
   page_console: () => appStore().set({ tab: 'console' }),
   visual_only: layout('visual'),
@@ -25,7 +27,7 @@ if (typeof window !== 'undefined') {
   setTimeout(() => {
     const sync = () => {
       const tab = appStore().get().tab
-      for (const t of ['visual', 'code', 'console']) {
+      for (const t of ['visual', 'continuous', 'code', 'console']) {
         if (isCommandChecked(`page_${t}`) !== (tab === t)) setCommandChecked(`page_${t}`, tab === t)
       }
     }
