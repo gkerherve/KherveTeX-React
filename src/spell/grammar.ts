@@ -124,7 +124,15 @@ export class GrammarChecker {
   private factory: EngineFactory
   constructor(factory: EngineFactory = harperEngine) { this.factory = factory }
 
-  isEnabled(): boolean { return this.enabled }
+  isEnabled(): boolean { return this.enabled && !this.suspended }
+
+  // The document is not in English (Review ▸ Language): nothing checked.
+  private suspended = false
+  setSuspended(on: boolean): void {
+    if (on === this.suspended) return
+    this.suspended = on
+    this.changed()
+  }
   // The engine failed to load (no WebAssembly...): no grammar check.
   isAvailable(): boolean { return !this.failed }
 
@@ -166,7 +174,7 @@ export class GrammarChecker {
 
   // The issues of a paragraph already checked; null while it waits.
   issues(text: string): GrammarIssue[] | null {
-    if (!this.enabled || this.failed) return []
+    if (!this.isEnabled() || this.failed) return []
     const found = this.cache.get(text)
     if (!found) return /\p{L}/u.test(text) ? null : []
     return this.ignored.size ? found.filter(i => !this.ignored.has(ruleKey(i))) : found
@@ -175,7 +183,7 @@ export class GrammarChecker {
   // Check these paragraphs (those not checked yet), in the background;
   // listeners hear when results come in.
   request(texts: Iterable<string>): void {
-    if (!this.enabled || this.failed) return
+    if (!this.isEnabled() || this.failed) return
     for (const t of texts) {
       if (this.cache.has(t) || this.queued.has(t) || !/\p{L}/u.test(t)) continue
       this.queued.add(t)

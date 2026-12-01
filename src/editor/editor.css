@@ -345,6 +345,7 @@ body.kt-latex-source .kt-inline-raw-shown > .kt-raw-source {
 }
 .kt-figure-missing { font-family: Consolas, 'Courier New', monospace; font-size: 13.33px; color: #999999; }
 .kt-figure-caption { font-style: normal; color: inherit; }
+.kt-fig-word::before { content: var(--kt-figword, 'Figure'); }
 .kt-fig-word::after { content: var(--kt-floatno, ''); }  /* as the PDF prints it; \textit parts in italics */
 /* The label is a tag in the box's corner, not a row: a row made every
    figure 31 px taller than the PDF's, and a full page with a figure ran
@@ -1359,3 +1360,11 @@ body.kt-moving .kt-tbl-grip, body.kt-moving .kt-tbl-close { display: none !impor
 .kt-ref-bar button:hover { border-color: #1F6FB5; color: #1F6FB5; }
 .kt-ref-bar button.kt-ref-bar-x { width: 22px; padding: 0; font: 15px/18px Arial, sans-serif; color: #555; }
 .kt-ref-bar button.kt-ref-bar-x:hover { background: #fde7e7; color: #b71c1c; border-color: #e0a0a0; }
+
+/* References ▸ Abbreviation (abbreviations.ts): \ac{key} shows what LaTeX
+   prints there, in the text's own font; the list as acro sets it. */
+.kt-inline-raw[data-acro] { font: inherit; color: inherit; background: none; text-decoration: underline dotted rgba(43, 108, 216, .55); text-underline-offset: 3px; }
+.kt-inline-raw[data-acro] > * { display: none; }
+.kt-inline-raw[data-acro]::before { content: attr(data-acro); }
+.kt-acro-row { display: grid; grid-template-columns: minmax(4em, max-content) 1fr; gap: 0 1.2em; line-height: 1.55; }
+.kt-acro-none { color: #888; font-style: italic; }

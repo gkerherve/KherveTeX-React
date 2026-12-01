@@ -60,7 +60,9 @@ import { setRibbonWidgets } from './ribbonState.ts'
 import { SPELL_CURRENT, SPELL_REFRESH, spellCurrentPlugin, spellPlugin } from './spell.ts'
 import { grammarItems, misspellings, replaceWord } from './spellList.ts'
 import { GRAMMAR_REFRESH, grammarPlugin } from './grammar.ts'
-import { grammarChecker, spellHighlighter } from '../spell/shared.ts'
+import { abbreviationsPlugin } from './abbreviations.ts'
+import { grammarChecker, setDocumentDialect, spellHighlighter } from '../spell/shared.ts'
+import { documentLanguage } from '../core/languages.ts'
 import { cellEditPlugin, nodeViews, type ViewHost } from './views.ts'
 import { tocBlock } from './toc.ts'
 import { resetReviewColumn, ReviewMargin } from './reviewMargin.ts'
@@ -397,7 +399,7 @@ export class EditorController implements ViewHost {
     return [
       layoutPlugin(meta), widgetGuardPlugin(), runInHitPlugin(), chaptersPlugin(), ncFoldPlugin(), boxStartPlugin(), selectionLookPlugin(),
       rawLookPlugin(st => layoutKey.getState(st)?.meta ?? meta, () => { try { return this.bodyPx() } catch { return 16 } }),
-      bibliographyPlugin(), moderncvPlugin(), ...posterPlugin(), pageBreakPlugin(), spaceMarksPlugin(), pagesPlugin(), cellEditPlugin(), spellPlugin(), grammarPlugin(), spellCurrentPlugin(),
+      bibliographyPlugin(), moderncvPlugin(), ...posterPlugin(), pageBreakPlugin(), spaceMarksPlugin(), pagesPlugin(), cellEditPlugin(), spellPlugin(), grammarPlugin(), abbreviationsPlugin(), spellCurrentPlugin(),
       autoBibliographyPlugin(() => extraBib, () => { void runAction('manage_references') }),
       ...editorKeymaps({ run: id => { void runAction(id); return true } }),
       history(), tableEditing(), gapCursor(), dropCursor(), trackPlugin(), autocorrectPlugin(), blockMoverPlugin(), inlineRefBarPlugin(), caretPlugin(),
@@ -973,6 +975,15 @@ export class EditorController implements ViewHost {
     st.setProperty('--kt-body-pt', String(this.meta.body_font_pt || 12))
     // Layout ▸ Hyphenation ▸ None: no word broken at a line end, as the PDF.
     this.root.classList.toggle('kt-nohyphen', this.meta.hyphenation === false)
+    // Review ▸ Language: the page's words ("Abbildung 1:"), its hyphenation
+    // (the lang), right to left for Urdu, and the English checked (none for
+    // another language).
+    const lang = documentLanguage(this.meta)
+    st.setProperty('--kt-figword', JSON.stringify(lang?.names.figure ?? 'Figure'))
+    if (lang) this.flowEl.lang = lang.locale
+    else this.flowEl.removeAttribute('lang')
+    this.flowEl.dir = lang?.rtl ? 'rtl' : 'ltr'
+    setDocumentDialect(lang ? (lang.english ?? 'other') : null)
     // Review ▸ Track Changes and the markup shown (All, Simple, None, Original).
     setTracking(!!this.meta.track_changes)
     for (const k of ['simple', 'none', 'original']) this.root.classList.toggle(`kt-markup-${k}`, this.meta.markup === k)

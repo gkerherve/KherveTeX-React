@@ -8,6 +8,7 @@ import type { Node as PMNode } from 'prosemirror-model'
 import { NodeSelection, Plugin, PluginKey, TextSelection, type EditorState } from 'prosemirror-state'
 import type { EditorView } from 'prosemirror-view'
 import { pageOf, tocBlock, tocEntries, tocWidget } from './toc.ts'
+import { PRINT_RE } from '../core/abbreviations.ts'
 import { rawPlacement, rawPlacementButton } from './placement.ts'
 import { parseWidget } from '../core/widgets.ts'
 import { deleteBlockAt, selectBlockAt, updateWidget } from './widgetCommands.ts'
@@ -420,7 +421,7 @@ function buildDecorations(doc: PMNode, layout: DocLayout, anchors: readonly Page
       if (node.type.name === 'figure' && L.floatNumber) attrs.style += `--kt-floatno:" ${L.floatNumber}";`
       if (node.type.name === 'table') {
         tables += 1
-        if (node.attrs.caption) attrs['data-caption'] = `Table ${L.floatNumber ?? tables}: ${captionText(node.attrs.caption)}`
+        if (node.attrs.caption) attrs['data-caption'] = `${layout.names.table} ${L.floatNumber ?? tables}: ${captionText(node.attrs.caption)}`
         for (const c of tableCellStyles(node)) {
           const cell = node.nodeAt(c.offset - 1)
           if (cell) decos.push(Decoration.node(pos + c.offset, pos + c.offset + cell.nodeSize, { style: c.style }))
@@ -494,7 +495,7 @@ function buildDecorations(doc: PMNode, layout: DocLayout, anchors: readonly Page
       // _code_block_format / _bibliography_block_format / _raw_block_format.
       const t = node.textContent
       attrs.class = parseWidget(t) ? 'kt-raw-widget' : t.includes('\\begin{lstlisting}') || t.includes('\\begin{verbatim}') ? 'kt-raw-code'
-        : t.includes('\\begin{thebibliography}') ? 'kt-raw-bib' : tocBlock(t) ? 'kt-raw-toc' : /^\s*\\(?:newpage|clearpage|pagebreak|cleardoublepage)\s*$/.test(t) ? 'kt-raw-pagebreak' : ''
+        : t.includes('\\begin{thebibliography}') ? 'kt-raw-bib' : tocBlock(t) || PRINT_RE.test(t) ? 'kt-raw-toc' : /^\s*\\(?:newpage|clearpage|pagebreak|cleardoublepage)\s*$/.test(t) ? 'kt-raw-pagebreak' : ''
     }
     // A run-in heading (\paragraph): the next paragraph is pulled up onto
     // its line and would take the clicks on its words.

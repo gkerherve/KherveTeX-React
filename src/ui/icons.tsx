@@ -508,6 +508,20 @@ export function SpellCheck(p: IconProps) {
       { color: BLUE, closed: false, lw: 2 })}</Svg>
 }
 
+// Abbreviation: "XPS" over a short line, as it stands for something longer.
+export function AbbreviationIcon(p: IconProps) {
+  return <Svg {...p}>{T([0, 3, 24, 11], 'XPS', { size: 9, bold: true, color: BLUE })}{L(3, 17, 21, 17, INK, 1)}{L(3, 20.5, 15, 20.5, INK, 1)}</Svg>
+}
+// List of abbreviations: rows of short forms and what they stand for.
+export function AbbreviationListIcon(p: IconProps) {
+  return <Svg {...p}>{[5, 11, 17].map(y => <g key={y}>{L(3, y, 8, y, BLUE, 2)}{L(10, y, 21, y, INK, 1)}</g>)}</Svg>
+}
+
+// The document's language: "A" and "文" side by side.
+export function DocLanguageIcon(p: IconProps) {
+  return <Svg {...p}>{T([1, 3, 12, 13], 'A', { size: 11, bold: true })}{T([11, 8, 12, 14], '文', { size: 10, color: BLUE })}</Svg>
+}
+
 // Thesaurus: an open book.
 export function ThesaurusIcon(p: IconProps) {
   return <Svg {...p}>{P([[12, 6], [7, 4], [2.5, 4.5], [2.5, 19], [7, 18.5], [12, 20.5], [17, 18.5], [21.5, 19], [21.5, 4.5], [17, 4], [12, 6]], { fill: PAPER })}
@@ -2102,7 +2116,7 @@ export const ICONS: Record<string, (p: IconProps) => ReactElement> = {
   numbered_list: NumberedList, align_left: AlignLeft,
   align_center: AlignCenter, align_right: AlignRight,
   align_justify: AlignJustify, formatting_marks: FormattingMarks,
-  gallery_more: GalleryMore, spell_check: SpellCheck, grammar_check: GrammarCheck, thesaurus: ThesaurusIcon, spelling_list: SpellingList, comment: Comment,
+  gallery_more: GalleryMore, spell_check: SpellCheck, grammar_check: GrammarCheck, thesaurus: ThesaurusIcon, doc_language: DocLanguageIcon, abbreviation: AbbreviationIcon, abbreviation_list: AbbreviationListIcon, spelling_list: SpellingList, comment: Comment,
   accept_change: AcceptChange, reject_change: RejectChange,
   prev_comment: PrevComment, next_comment: NextComment, history: History,
   commit: Commit, overleaf_send: OverleafSend, overleaf_get: OverleafGet,

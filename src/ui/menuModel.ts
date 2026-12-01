@@ -4,6 +4,7 @@
 import { BETA_DETAIL, isBetaExample } from './pageBeta'
 import { CHAPTER_STYLES, PAGE_EDGES, TITLE_STYLES } from '../core/design'
 import { FANCY_COLORS } from '../core/fancyTable'
+import { LANGUAGES } from '../core/languages'
 import { CONSTANTS, PHYSICS } from '../core/sciMath'
 import { CALLOUT_MENU, GALLERY, THEOREM_KINDS, type MenuEntry, type MenuItem } from './ribbonModel'
 
@@ -114,7 +115,9 @@ export const MENU_BAR: MenuBarMenu[] = [
     'manage_styles',
   ] },
   { text: '&Tools', items: [
-    'spell_check', 'spelling_list', 'thesaurus', 'check_citations',
+    'spell_check', 'grammar_check', 'spelling_list', 'thesaurus',
+    { text: '&Language', items: ['lang:none', '-', ...LANGUAGES.map(l => `lang:${l.id}`)] },
+    'check_citations',
     { text: '&Comments && Highlights', items: ['comment', 'accept_comment', 'reject_comment',
       'prev_comment', 'next_comment', '-', 'highlight', 'remove_highlight'] },
     '-',

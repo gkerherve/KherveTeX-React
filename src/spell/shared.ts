@@ -71,3 +71,27 @@ export function grammarChecker(): GrammarChecker {
   }
   return grammar
 }
+
+// Which English the page is checked in: the document's own (Review ▸
+// Language) when it is an English, else Preferences ▸ Spelling & Grammar.
+// A document in another language is not checked: the dictionary and the
+// grammar checker are English.
+let preferred: GrammarDialect = 'british'
+let ofDocument: GrammarDialect | 'other' | null = null
+function applyDialect(): void {
+  const off = ofDocument === 'other'
+  spellHighlighter().setSuspended(off)
+  grammarChecker().setSuspended(off)
+  const d = ofDocument && ofDocument !== 'other' ? ofDocument : preferred
+  grammarChecker().setDialect(d)
+  setSpellingDialect(d)
+}
+export function setPreferredDialect(d: GrammarDialect): void {
+  preferred = d
+  applyDialect()
+}
+export function setDocumentDialect(d: GrammarDialect | 'other' | null): void {
+  if (d === ofDocument) return
+  ofDocument = d
+  applyDialect()
+}

@@ -105,7 +105,17 @@ export class SpellHighlighter {
 
   private changed(): void { for (const l of this.listeners) l() }
 
-  isEnabled(): boolean { return this.enabled && this.checker !== null }
+  isEnabled(): boolean { return this.enabled && !this.suspended && this.checker !== null }
+
+  // The document is in a language the dictionary is not (Review ▸
+  // Language): nothing flagged, whatever the switch says.
+  private suspended = false
+  setSuspended(on: boolean): void {
+    if (on === this.suspended) return
+    this.suspended = on
+    this.unknownCache.clear()
+    this.changed()
+  }
 
   setEnabled(on: boolean): void {
     if (on === this.enabled) return

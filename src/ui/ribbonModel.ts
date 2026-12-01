@@ -2,6 +2,7 @@
 // QAction of _build_actions / _build_context_actions becomes a Command
 // (ids are the Python attribute names without "act_"), and _build_ribbon
 // becomes RIBBON_TABS. `&` marks the menu mnemonic, as in Qt.
+import { LANGUAGES } from '../core/languages.ts'
 import type { OfficeKind } from '../core/office.ts'
 import { ADMIN_TAB, OFFICE_AUTO_TABS, OFFICE_COMMANDS, OFFICE_CONTEXT_TABS, SCIENCE_FIELDS } from './officeRibbon.ts'
 import { CHAPTER_STYLES, PAGE_EDGES, TITLE_STYLES } from '../core/design.ts'
@@ -556,7 +557,8 @@ const cmds: Command[] = [
   ...['12pt', '14pt', '17pt', '20pt', '25pt'].map((z): Command => ({ id: `poster_size_${z}`, text: z, checkable: true, group: 'postersize' })),
   { id: 'poster_institute', text: 'Institute', icon: 'element', iconArg: 'poster_institute', tooltip: 'The line under the authors: department, university, place' },
   // Layout ▸ Book: packages a book is set with.
-  { id: 'book_microtype', text: 'Fine typesetting', checkable: true, checkbox: true, tooltip: 'microtype: finer justification, fewer hyphens and gaps' },
+  { id: 'book_microtype', text: 'Fine typesetting', checkable: true, checkbox: true,
+    tooltip: 'microtype, off unless ticked (this document only): finer justification, fewer hyphens and gaps, punctuation hanging slightly into the margin. The page here may break a line or two differently from the PDF' },
   { id: 'book_emptypage', text: 'Blank pages blank', checkable: true, checkbox: true, tooltip: 'emptypage: no header or page number on the blank page before a chapter' },
   { id: 'book_chapter_style', text: 'Chapter style', icon: 'office', iconArg: 'chapstyle', popup: 'instant',
     tooltip: 'fncychap: ready-made chapter openings (Sonny, Lenny, Glenn...)',
@@ -594,6 +596,18 @@ const cmds: Command[] = [
   { id: 'submission_check', text: 'Check before submitting', icon: 'element', iconArg: 'checklist' },
   { id: 'grammar_check', text: 'Check &grammar', icon: 'grammar_check', checkable: true, checked: true,
     tooltip: 'Underlines grammar and punctuation slips in blue, as Word does (Harper, on this computer: your text never leaves it). Right-click one for its fixes' },
+  // References ▸ Abbreviations (core/abbreviations.ts, acro).
+  { id: 'abbreviation', text: 'Abbreviation', icon: 'abbreviation',
+    tooltip: 'Put an abbreviation in the text, or add one: LaTeX writes it in full the first time, “X-ray photoelectron spectroscopy (XPS)”, and “XPS” after (acro)' },
+  { id: 'abbreviation_list', text: 'List of abbreviations', icon: 'abbreviation_list',
+    tooltip: 'The abbreviations used in the document, sorted, with what each stands for, under its own title (\\printacronyms)' },
+  // Review ▸ Language: the document's language (core/languages.ts).
+  { id: 'doc_language', text: 'Language', icon: 'doc_language', popup: 'instant',
+    tooltip: 'The language the document is written in: LaTeX sets its words (Figure, Chapter, Contents...), its date, its hyphenation and its quotation marks in it (babel, csquotes). Chinese, Hindi and Urdu need XeLaTeX: the desktop app has it; on Overleaf, set the compiler to XeLaTeX',
+    menu: [{ text: 'Not set (the class\'s English)', command: 'lang:none', checkable: true }, '-',
+      ...LANGUAGES.map(l => ({ text: l.native === l.label ? l.label : `${l.label} - ${l.native}`, command: `lang:${l.id}`, checkable: true }))] },
+  { id: 'lang:none', text: 'Not set (the class\'s English)', checkable: true },
+  ...LANGUAGES.map(l => ({ id: `lang:${l.id}`, text: l.native === l.label ? l.label : `${l.label} - ${l.native}`, checkable: true })),
   { id: 'thesaurus', text: '&Thesaurus', icon: 'thesaurus', shortcut: 'Shift+F7', checkable: true,
     tooltip: 'Synonyms and opposites of the word at the caret, in a window of its own; double-click one to put it in the text' },
   { id: 'spelling_list', text: 'Spelling &list', icon: 'spelling_list', shortcut: 'F7', checkable: true },
@@ -1235,7 +1249,7 @@ export const RIBBON_TABS: RibbonTab[] = [
   ] },
   { name: 'Design', groups: [
     { label: 'Document Formatting', large: ['design_themes', { widget: 'stylesets' }, 'title_page', 'chapter_titles', 'page_edge'] },
-    { label: 'Formatting', large: ['design_colors', 'design_fonts'], rows: [['para_spacing'], ['set_default']], text: true },
+    { label: 'Formatting', large: ['design_colors', 'design_fonts'], rows: [['para_spacing'], ['set_default'], ['book_microtype']], text: true },
     { label: 'Page Background', large: ['watermark', 'page_color', 'page_borders'] },
     { label: 'Document type', large: [{ widget: 'classes' }] },
   ] },
@@ -1270,9 +1284,11 @@ export const RIBBON_TABS: RibbonTab[] = [
     { label: 'Import', rows: [['refs_bib', 'refs_zotero', 'refs_mendeley'], ['refs_import', 'refs_kherveref', 'refs_endnote']], text: true },
     { label: 'Footnotes', large: ['footnote'] },
     { label: 'Captions', large: ['caption', 'crossref', 'captions'] },
+    { label: 'Abbreviations', large: ['abbreviation', 'abbreviation_list'] },
   ] },
   { name: 'Review', groups: [
     { label: 'Proofing', large: ['spell_check', 'grammar_check', 'spelling_list', 'thesaurus', 'submission_check'] },
+    { label: 'Language', large: ['doc_language'] },
     { label: 'Comments', large: ['comment'], rows: [['prev_change'], ['next_change']], text: true },
     { label: 'Tracking', large: ['track_changes'], rows: [['markup_view'], ['markup_options']], text: true },
     { label: 'Changes', large: ['accept_comment', 'reject_comment', 'review_log'] },

@@ -2,6 +2,7 @@
 // pure functions, one serializer per node type, no I/O. The output must stay
 // byte-identical to the Python app's (tests/serializer.parity.test.ts).
 
+import { languageById, writeLanguage } from './languages.ts'
 import { skippedNumbering } from './numbering.ts'
 import { parseWidget, rawTexts, widgetPreamble } from './widgets.ts'
 import { MERGE_MARK, mergeFields, mergeRows, type MailMergeData } from './office.ts'
@@ -462,6 +463,11 @@ function theoremPreamble(doc: Document): string {
 // A package line; an entry "[Lenny]fncychap" carries its options.
 export function usePackage(p: string): string {
   const m = /^\[([^\]]*)\](.+)$/.exec(p)
+  // Review ▸ Language: "[french]babel" is the whole block (languages.ts).
+  if (m && m[2] === 'babel') {
+    const lang = languageById(m[1].trim())
+    if (lang && lang.id === m[1].trim()) return writeLanguage(lang)
+  }
   return m ? `\\usepackage[${m[1]}]{${m[2]}}` : `\\usepackage{${p}}`
 }
 
@@ -1694,6 +1700,8 @@ export function serializeDocument(doc: Document): string {
   }
   const [paraPkgs, paraDefs] = paraFormatPreamble(doc)
   for (const p of paraPkgs) if (!pkgList.includes(p) && !m.preamble_extras.includes(`{${p}}`)) pkgList.push(p)
+  // References ▸ Abbreviation: acro, before its \DeclareAcronym lines (in the extras).
+  if (/\\DeclareAcronym\b/.test(m.preamble_extras || '') && !pkgList.includes('acro') && !m.preamble_extras.includes('{acro}')) pkgList.push('acro')
   const fontPkgs = fontMarkPackages(doc)
   if (fontPkgs.includes('xcolor') && !pkgList.includes('xcolor')) pkgList.push('xcolor')
   for (const p of tablePackages(doc)) {
@@ -2245,6 +2253,7 @@ export function serializeProjectMaster(proj: Project, chapterDocs: Document[] | 
   let packages = geometry ? strip(geometry + '\n' + pkgLines) : pkgLines
   if (widgetDefs) packages += '\n' + widgetDefs
   if (preambleExtras) packages += '\n' + preambleExtras
+  if (/\\DeclareAcronym\b/.test(m.preamble_extras || '') && !pkgList.includes('acro') && !m.preamble_extras.includes('{acro}')) { pkgList.push('acro'); packages += '\n\\usepackage{acro}' }
   if (m.preamble_extras && strip(m.preamble_extras)) packages += '\n' + languageGuarded(strip(m.preamble_extras))
   // Chapters are body-only, so packages and macros a chapter added to its
   // own settings must be hoisted into the master or it won't build.

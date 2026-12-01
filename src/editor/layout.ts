@@ -5,6 +5,7 @@
 // of QTextBlock formats. Pixel values are at 100 % zoom; App scales the
 // whole page.
 import { formatDate } from '../core/dateFormat.ts'
+import { docNames, documentLanguage, translatedLabel, type DocNames } from '../core/languages.ts'
 import type { PdfTypography } from '../app/pageAnchors.ts'
 import type { Node as PMNode } from 'prosemirror-model'
 import { CALLOUT_KINDS, classSupportsChapter, isCallout, THEOREM_KINDS, type DocMeta } from '../core/model.ts'
@@ -219,6 +220,8 @@ export interface DocLayout {
   // The reference list LaTeX prints at the end (\bibliography): its
   // title and the title's look.
   bibTitle: { title: string; titleChar: CharStyle }
+  // The words the page prints, in the document's language (languages.ts).
+  names: DocNames
   // A table of contents (list of figures, tables) as LaTeX sets it: its
   // title an unnumbered chapter (or section) title, its entries on the
   // body's line spacing, a chapter's entry 1em lower.
@@ -230,7 +233,7 @@ export interface DocLayout {
   spacing: { linePx: number; floatLinePx: number; intextPx: number; capSkipPx: number }
 }
 
-export interface TocLook { titleChar: CharStyle; titleTop: number; titleBelow: number; rowPx: number; rowGap: number; chapterGap: number }
+export interface TocLook { titleChar: CharStyle; titleTop: number; titleBelow: number; rowPx: number; rowGap: number; chapterGap: number; titles?: Record<string, string> }
 
 interface LBlock {
   node: PMNode
@@ -383,6 +386,8 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
   pdfBreaks: ReadonlySet<number> = new Set(), pdfPaged = false, pdf: PdfTypography | null = null,
   // The Continuous tab: no block starts a sheet (each keeps its space before).
   noPages = false): DocLayout {
+  // The words the page prints, in the document's language.
+  const names = docNames(meta)
   // moderncv's own fonts and colours on its measured sizes (cvView.ts).
   const measured = posterLook(moderncvLook(lookFor(meta.documentclass, meta.body_font_pt), meta), meta, doc)
   const k = pdf ? pdf.bodyPt / measured.body.size : 1
@@ -468,7 +473,9 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
   }
 
   const blocks = collect(doc)
-  const labelEntry = (spec: LabelSpec | StyleSpec, text: string, upPx: number, centred: boolean): PaintedLabel => {
+  const labelEntry = (spec: LabelSpec | StyleSpec, text0: string, upPx: number, centred: boolean): PaintedLabel => {
+    // In the document's language, as babel prints the class's words.
+    const text = translatedLabel(text0, names)
     const f = screenFont(spec.font)
     const color = spec.color ?? '#000000'
     return {
@@ -657,7 +664,7 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
     // Only because the PDF starts a page here (not a break in the text).
     const pdfOnly = startsSheet && !titleBreaks.has(i)
     if (state === S.RAW && BIB_ENV_RE.test(text)) {
-      L.bib = { title: classChapters ? 'Bibliography' : 'References', titleChar: styleChar('h1'), bodyChar }
+      L.bib = { title: classChapters ? names.bibliography : names.references, titleChar: styleChar('h1'), bodyChar }
       // \bibname is a \chapter*: a new page, unless the PDF says otherwise.
       if (classChapters && i !== 0 && !pdfPaged) { startsSheet = true; L.oddPage = openRight }
     }
@@ -725,7 +732,7 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
       if ((level <= 1 || state <= 2) && text.trim()) {
         heads.push({
           pos: b.pos, isChapter: level === 0,
-          text: (level === 0 ? `${chapterWord} ${chapterNumber}. ` : number ? `${number} ` : '') + text.trim(),
+          text: (level === 0 ? `${appendix ? names.appendix : names.chapter} ${chapterNumber}. ` : number ? `${translatedLabel(number, names)} ` : '') + text.trim(),
           level: Math.max(1, state >= 1 && state <= 5 ? state : 1),
           title: text.trim(), number: level !== 0 ? number.replace(/\.+$/, '') : chapterNumber,
         })
@@ -778,7 +785,7 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
     if (i === dateLine && look.date) {
       const d = look.date
       const now = TODAY()
-      const t = formatDate(meta.date_format ?? '', now, !!d.day_first)
+      const t = formatDate(meta.date_format ?? '', now, !!d.day_first, documentLanguage(meta))
       labels.push({ ...labelEntry(d as unknown as LabelSpec, t, -d.gap * pt, d.centred ?? true), date: true })
       // Across the columns the date must sit inside the title block: the
       // gap before the first body block would push down only its column.
@@ -787,7 +794,7 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
     L.above = labels
     const onOwnLine = key === 'h1' && !!look.chapter_label && /^(?:Chapter|Appendix) /.test(number)
     if (!onOwnLine && number) {
-      L.number = number
+      L.number = translatedLabel(number, names)
       L.numberStyle = 'heading'
       const gap = look[key ?? 'h1']?.num_gap
       const c = L.char ?? bodyChar
@@ -921,11 +928,13 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
     // Each entry is a paragraph: the line, and the \\parskip between paragraphs.
     rowPx: bodyLinePx, rowGap: indentMode ? (body.parskip || 0) * pt : extrasParskip ?? 0.8 * emPx,
     chapterGap: classChapters ? body.size * pt : 0,
+    titles: { tableofcontents: names.contents, listoffigures: names.listfigure, listoftables: names.listtable },
   }
   return {
     look, geometry, blocks: out, heads, bodyChar, fields, toc,
     spacing: { linePx: bodyLinePx, floatLinePx: body.leading * pt, intextPx, capSkipPx: 10 * pt },
-    bibTitle: { title: classChapters ? 'Bibliography' : 'References', titleChar: styleChar('h1') },
+    bibTitle: { title: classChapters ? names.bibliography : names.references, titleChar: styleChar('h1') },
+    names,
   }
 
   // ---------- helpers that close over the layout state ----------
@@ -1086,7 +1095,7 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
       const indent = (spec?.first_indent ?? 0) * pt
       entry.left = indent
       L.runIn = entry
-      L.indent = indent + textWidth(label.text + ' ', {
+      L.indent = indent + textWidth(entry.text + ' ', {
         family: entry.family, sizePx: entry.sizePx, bold: entry.bold, italic: entry.italic,
       })
       return

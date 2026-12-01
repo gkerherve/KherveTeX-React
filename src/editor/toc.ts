@@ -97,6 +97,8 @@ export function pageOf(pos: number, starts: { page: number; pos: number }[]): nu
 export interface TocStyle {
   titleChar: { family: string; sizePx: number; bold: boolean; italic: boolean; color: string }
   titleTop: number; titleBelow: number; rowPx: number; rowGap: number; chapterGap: number
+  // Its title in the document's language ("Table des matières").
+  titles?: Partial<Record<TocKind, string>>
 }
 
 export function tocWidget(kind: TocKind, entries: TocEntry[], pages: (number | string | null)[],
@@ -106,7 +108,7 @@ export function tocWidget(kind: TocKind, entries: TocEntry[], pages: (number | s
   box.contentEditable = 'false'
   const h = document.createElement('div')
   h.className = 'kt-toc-title'
-  h.textContent = TOC_TITLES[kind]
+  h.textContent = look?.titles?.[kind] ?? TOC_TITLES[kind]
   if (look) {
     const c = look.titleChar
     Object.assign(h.style, {

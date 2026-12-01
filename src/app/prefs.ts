@@ -5,7 +5,7 @@
 import { setSetting, setting } from '../platform/settings'
 import { spellOptions } from '../spell/spellcheck.ts'
 import type { GrammarDialect } from '../spell/grammar.ts'
-import { grammarChecker, setSpellingDialect } from '../spell/shared.ts'
+import { grammarChecker, setPreferredDialect } from '../spell/shared.ts'
 
 export const PREFS_EVENT = 'kt-prefs-changed'
 
@@ -75,8 +75,7 @@ export function applyPrefs(): void {
   spellOptions.ignoreUpper = pref('spell/ignore_upper')
   spellOptions.flagRepeated = pref('spell/flag_repeated')
   grammarChecker().setEnabled(pref('grammar/check'))
-  grammarChecker().setDialect(pref('grammar/dialect'))
-  setSpellingDialect(pref('grammar/dialect'))
+  setPreferredDialect(pref('grammar/dialect'))
   document.body.classList.toggle('kt-larger-controls', pref('access/larger_controls'))
   startAutosave()
 }

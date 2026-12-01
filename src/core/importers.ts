@@ -10,6 +10,7 @@ import * as M from './model.ts'
 import type { Block, Document, Inline, Mark, Table, Text } from './model.ts'
 import { DEFAULT_PACKAGES } from './model.ts'
 import { KT_UNICODE_BLOCK, REVIEW_PREAMBLE, REVIEW_PREAMBLE_V1, escapeText } from './serializer.ts'
+import { LANGUAGE_BLOCK, languageById } from './languages.ts'
 import {
   capitalize, isAlpha, lstrip, pyFloatParse, pyIntParse, pyRe, pyRound, reEscape, reFindall,
   reFullmatch, reMatch, reSearch, reSplit, reSub, rstrip, splitlines, strip,
@@ -1553,6 +1554,21 @@ export function importTex(texSource: string, baseDir: string | null = null, fs: 
   // The characters each engine is given (serializer's withUnicodeFallbacks):
   // written again on export.
   texSource = texSource.replace(KT_UNICODE_BLOCK, '')
+  // Review ▸ Language: kTeX's block (languages.ts) or a plain
+  // \usepackage[<one language kTeX knows>]{babel} is the document's
+  // language, kept in its package list (the block is written again).
+  let language: string | null = null
+  const langBlock = LANGUAGE_BLOCK.exec(texSource)
+  if (langBlock && languageById(langBlock[1])) {
+    language = languageById(langBlock[1])!.id
+    texSource = texSource.replace(LANGUAGE_BLOCK, '')
+  } else {
+    const plain = /^\\usepackage\[\s*([A-Za-z]+)\s*\]\{babel\}[ \t]*\n/m.exec(texSource)
+    if (plain && languageById(plain[1])?.id === plain[1]) {
+      language = plain[1]
+      texSource = texSource.replace(plain[0], '').replace(/^\\usepackage(?:\[[^\]]*\])?\{csquotes\}[ \t]*\n/m, '')
+    }
+  }
   // Callout boxes' definitions: the serializer writes them again for the boxes in use.
   texSource = texSource.replace(/^\\(?:definecolor\{k(?:[A-Z][a-z]+Box|Box)C[0-9A-F]*\}|newtcolorbox\{k[A-Z][a-z]+Box\}).*\n?/gm, '')
   // Strip line comments first — Elsevier templates use `%%` ruled
@@ -1577,6 +1593,7 @@ export function importTex(texSource: string, baseDir: string | null = null, fs: 
   // Only collect option-less packages into the model — packages with
   // options (\usepackage[utf8]{inputenc}) are kept in preamble_extras.
   const packages = reFindall(PACKAGE_BARE_RE, texSource).filter((p) => p !== 'geometry' && p !== 'setspace')
+  if (language) packages.push(`[${language}]babel`)
 
   let pageSize = 'A4'
   const margins: Record<string, number> = { top: 2.5, bottom: 2.5, left: 2.5, right: 2.5 }
