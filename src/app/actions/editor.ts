@@ -3,6 +3,7 @@
 // find, character formats, alignment, paragraph styles, lists, links,
 // footnotes, cross-references, raw LaTeX blocks, theorems, highlights and
 // comments.
+import { EDIT_INLINE_REF, type EditInlineRef } from '../../editor/inlineRefBar'
 import './letter.ts'
 import './exam.ts'
 import './poster.ts'
@@ -175,7 +176,14 @@ async function editFootnote(): Promise<void> {
   })
 }
 
-async function insertCrossref(): Promise<void> {
+// A reference clicked on the page (Edit… or a double-click): the dialog on
+// what it refers to; what is chosen replaces it (it is selected).
+if (typeof window !== 'undefined') window.addEventListener(EDIT_INLINE_REF, e => {
+  const d = (e as CustomEvent<EditInlineRef>).detail
+  if (d?.type === 'crossref') void insertCrossref({ label: String(d.attrs.label ?? ''), kind: (d.attrs.kind ?? 'ref') as M.CrossRef['kind'] })
+})
+
+async function insertCrossref(edit?: { label: string, kind: M.CrossRef['kind'] }): Promise<void> {
   const put = (c: { label: string, kind: M.CrossRef['kind'] }) => { run(C.insertInlines([M.crossRef(c.label, c.kind)])) }
   // Every figure, table, numbered equation and heading, labelled or not
   // (one without a label gets one when it is picked), then the labels
@@ -191,7 +199,8 @@ async function insertCrossref(): Promise<void> {
     const r = refs.find(x => `#${x.index}` === e.key)
     return r ? ensureLabel(r) : e.label
   }
-  const r = await askCrossRef(entries, put, resolve)
+  // Editing: one reference, replaced (no Insert-and-keep-open).
+  const r = await askCrossRef(entries, edit ? undefined : put, resolve, edit)
   if (r) put(r)
 }
 
@@ -402,7 +411,7 @@ const actions: Record<string, Handler> = {
   link: insertLink,
   footnote: insertFootnote,
   footnote_edit: editFootnote,
-  crossref: insertCrossref,
+  crossref: () => insertCrossref(),
   // References ▸ Captions & labels.
   captions: async () => {
     const { askCaptions } = await import('../../ui/dialogs/CaptionManager.tsx')

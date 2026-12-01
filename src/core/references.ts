@@ -338,9 +338,14 @@ export class ReferenceResolver {
     return '[' + shown.join(', ') + ']'
   }
 
+  // The numbers the page view shows (its layout: a project's chapter, an
+  // appendix's letter), when the editor has them: they win over the
+  // document's own count, which knows nothing of the chapter it is in.
+  shown: Map<string, string> | null = null
+
   refText(label: string, kind = 'ref'): string {
     if (kind === 'pageref') return 'p. ?'
-    const number = this.labels.get(label) ?? '??'
+    const number = this.shown?.get(label) ?? this.labels.get(label) ?? '??'
     return kind === 'eqref' ? `(${number})` : number
   }
 }

@@ -138,8 +138,9 @@ const nodes: Record<string, NodeSpec> = {
   },
   math_inline: inlineAtom({ latex: { default: '' } }, 'span', 'kt-math-inline'),
   footnote: inlineAtom({ children: { default: [] } }, 'span', 'kt-footnote'),
-  citation: inlineAtom({ keys: { default: [] }, style: { default: 'cite' } }, 'span', 'kt-citation'),
-  crossref: inlineAtom({ label: { default: '' }, kind: { default: 'ref' } }, 'span', 'kt-crossref'),
+  // Dragged to another place in the text like a word (inlineRefBar.ts).
+  citation: { ...inlineAtom({ keys: { default: [] }, style: { default: 'cite' } }, 'span', 'kt-citation'), draggable: true },
+  crossref: { ...inlineAtom({ label: { default: '' }, kind: { default: 'ref' } }, 'span', 'kt-crossref'), draggable: true },
   inline_raw: inlineAtom({ latex: { default: '' } }, 'span', 'kt-inline-raw'),
   // A model inline the marks cannot carry (an empty link, say), kept as is.
   inline_json: inlineAtom({ node: { default: null } }, 'span', 'kt-inline-json'),

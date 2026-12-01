@@ -402,15 +402,18 @@ export type CrossRefEntry = import('../../core/labels').LabelEntry & { key?: str
 
 export function askCrossRef(labels: CrossRefEntry[],
   onInsert?: (c: CrossRefChoice) => void,
-  resolve: (e: CrossRefEntry) => string = e => e.label): Promise<CrossRefChoice | null> {
+  resolve: (e: CrossRefEntry) => string = e => e.label,
+  // A reference being edited: what it refers to, and how.
+  initial?: CrossRefChoice): Promise<CrossRefChoice | null> {
   const KIND_NAME = { section: 'Section', figure: 'Figure', table: 'Table', equation: 'Equation', other: 'Label' }
   const keyOf = (e: CrossRefEntry) => e.key ?? e.label
   return openDialog<CrossRefChoice>(close => {
     function Pick() {
-      const [picked, setPicked] = useState(labels[0] ? keyOf(labels[0]) : '')
-      const [typed, setTyped] = useState(labels[0]?.label ?? '')
+      const first = initial ? labels.find(l => l.label === initial.label) : labels[0]
+      const [picked, setPicked] = useState(first ? keyOf(first) : '')
+      const [typed, setTyped] = useState(initial?.label ?? first?.label ?? '')
       const entry = labels.find(l => keyOf(l) === picked)
-      const [kind, setKind] = useState<CrossRefChoice['kind']>(entry?.kind === 'equation' ? 'eqref' : 'ref')
+      const [kind, setKind] = useState<CrossRefChoice['kind']>(initial?.kind ?? (entry?.kind === 'equation' ? 'eqref' : 'ref'))
       const label = typed
       const setLabel = (l: string) => { setTyped(l); setPicked('') }
       const choose = (k: string) => {
@@ -433,7 +436,7 @@ export function askCrossRef(labels: CrossRefEntry[],
       }
       const ok = () => { const l = target(); if (l) close({ label: l, kind }) }
       return (
-        <Frame title='Cross-reference' className='dlg-xref' close={close as Close<never>} onOk={ok}
+        <Frame title={initial ? 'Edit cross-reference' : 'Cross-reference'} className='dlg-xref' close={close as Close<never>} onOk={ok}
           okText={onInsert ? 'Insert and close' : 'OK'} cancelText={onInsert ? 'Close' : 'Cancel'}
           extra={onInsert && <button type='button' onClick={() => { const l = target(); if (l) onInsert({ label: l, kind }) }}>Insert</button>}>
           <label className='dlg-label'>Refer to:</label>

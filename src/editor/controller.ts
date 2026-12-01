@@ -25,6 +25,7 @@ import { tableEditing } from 'prosemirror-tables'
 import { EditorView } from 'prosemirror-view'
 import { runAction } from '../app/actions.ts'
 import { blockMoverPlugin } from './blockMover.ts'
+import { inlineRefBarPlugin } from './inlineRefBar.ts'
 import { pageBreakPlugin } from './pageBreakView.ts'
 import { spaceMarksPlugin } from './spaceMarks.ts'
 import { caretPlugin } from './caret.ts'
@@ -393,7 +394,7 @@ export class EditorController implements ViewHost {
       bibliographyPlugin(), moderncvPlugin(), ...posterPlugin(), pageBreakPlugin(), spaceMarksPlugin(), pagesPlugin(), cellEditPlugin(), spellPlugin(), spellCurrentPlugin(),
       autoBibliographyPlugin(() => extraBib, () => { void runAction('manage_references') }),
       ...editorKeymaps({ run: id => { void runAction(id); return true } }),
-      history(), tableEditing(), gapCursor(), dropCursor(), trackPlugin(), autocorrectPlugin(), blockMoverPlugin(), caretPlugin(),
+      history(), tableEditing(), gapCursor(), dropCursor(), trackPlugin(), autocorrectPlugin(), blockMoverPlugin(), inlineRefBarPlugin(), caretPlugin(),
     ]
   }
 
@@ -720,6 +721,8 @@ export class EditorController implements ViewHost {
     while (off.length < 6) off.push(0)
     this.view.dispatch(this.view.state.tr.setMeta(layoutKey, { headingOffset: off })
       .setMeta('addToHistory', false).setMeta(NO_EXPORT, true))
+    // The references show the new chapter's numbers.
+    for (const a of this.atoms) a.render()
   }
 
   private refreshResolverNow = (): void => {
@@ -734,7 +737,37 @@ export class EditorController implements ViewHost {
   // ---------- ViewHost ----------
 
   resolver(): ReferenceResolver {
+    // A reference shows the number its target has on the page (2.3 in a
+    // project's second chapter, not 3).
+    const layout = this.view ? layoutKey.getState(this.view.state)?.layout : undefined
+    if (layout && (this.shownFrom !== this.resolverCache || this.shownLayout !== layout)) {
+      this.shownFrom = this.resolverCache
+      this.shownLayout = layout
+      this.resolverCache.shown = this.labelNumbers()
+    }
     return this.resolverCache
+  }
+  private shownFrom: ReferenceResolver | null = null
+  private shownLayout: unknown = null
+
+  // Each label's number as the page view prints it.
+  private labelNumbers(): Map<string, string> {
+    const out = new Map<string, string>()
+    const st = layoutKey.getState(this.view.state)
+    if (!st) return out
+    const at = new Map<number, (typeof st.layout.blocks)[number]>()
+    for (const L of st.layout.blocks) at.set(L.pos, L)
+    this.view.state.doc.forEach((node, pos) => {
+      const label = node.attrs.label as string | null | undefined
+      const L = at.get(pos)
+      if (!label || !L) return
+      let n = ''
+      if (node.type.name === 'math_block') n = (L.equationNumber || '').replace(/^\(|\)$/g, '')
+      else if (node.type.name === 'figure' || node.type.name === 'table') n = L.floatNumber ?? ''
+      else n = /(?:[A-Z]|\d+)(?:\.\d+)*(?=\.?\s*$)/.exec(L.number || '')?.[0] ?? ''
+      if (n) out.set(label, n)
+    })
+    return out
   }
 
   bodyPx(): number {

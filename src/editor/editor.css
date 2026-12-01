@@ -1339,3 +1339,17 @@ body.kt-moving .kt-tbl-grip, body.kt-moving .kt-tbl-close { display: none !impor
 .kt-float-anchor { display: block; position: relative; height: 0; overflow: visible; left: -24px; top: -6px; width: 14px;
   font-size: 12px; line-height: 12px; color: #2b579a; opacity: .45; cursor: help; user-select: none; }
 .kt-float-anchor:hover { opacity: .9; }
+
+/* A clicked citation or cross-reference: Edit, Go to, × (inlineRefBar.ts). */
+.kt-citation, .kt-crossref { cursor: pointer; border-radius: 2px; }
+.ProseMirror-selectednode.kt-citation, .ProseMirror-selectednode.kt-crossref { outline: 2px solid #1F6FB5; outline-offset: 1px; }
+.kt-ref-bar { position: fixed; z-index: 45; display: flex; align-items: center; gap: 4px; padding: 3px 4px 3px 8px;
+  background: #fff; border: 1px solid #c8c8c8; border-radius: 5px; box-shadow: 0 2px 8px rgba(0, 0, 0, .14);
+  font: 12px -apple-system, "Segoe UI", system-ui, sans-serif; color: #333; white-space: nowrap; }
+.kt-ref-bar[hidden] { display: none; }
+.kt-ref-bar-what { color: #5b6472; margin-right: 4px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+.kt-ref-bar button { height: 22px; padding: 0 8px; border: 1px solid #c8c8c8; border-radius: 3px; background: #fff; color: #222;
+  font: inherit; cursor: pointer; }
+.kt-ref-bar button:hover { border-color: #1F6FB5; color: #1F6FB5; }
+.kt-ref-bar button.kt-ref-bar-x { width: 22px; padding: 0; font: 15px/18px Arial, sans-serif; color: #555; }
+.kt-ref-bar button.kt-ref-bar-x:hover { background: #fde7e7; color: #b71c1c; border-color: #e0a0a0; }

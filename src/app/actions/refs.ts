@@ -19,6 +19,7 @@ import { readKherverefSettings, type SettingsValues } from '../../platform/kherv
 import { information, messageBox, question, warning } from '../../platform/MessageBox'
 import { ZOTERO_HELP, zoteroLibrary, zoteroPick, zoteroState } from '../../core/zotero'
 import { askCitation } from '../../ui/dialogs/CitationPicker'
+import { EDIT_INLINE_REF, type EditInlineRef } from '../../editor/inlineRefBar'
 import { askBibliography, askInsertReference } from '../../ui/dialogs/BibliographyDialog'
 import { askReferences, type ImportKind } from '../../ui/dialogs/ReferenceManager'
 import { parseTheBibliography, writeTheBibliography } from '../../core/bibliography'
@@ -150,11 +151,11 @@ function sourceDir(): string | null {
   return path ? dirname(path) : null
 }
 
-async function insertCitation(): Promise<void> {
+async function insertCitation(edit?: { keys: string[]; style: string }): Promise<void> {
   await reloadKherverefSettings()
   const doc = appStore().get().doc
   const meta = doc.meta
-  const dlg = await askCitation(meta.ref_library, bundledBib, { fs: refsFs(), chooseFolder })
+  const dlg = await askCitation(meta.ref_library, bundledBib, { fs: refsFs(), chooseFolder }, edit?.style, edit?.keys)
   if (!dlg) return
   if (dlg.library && dlg.library !== meta.ref_library) {
     // editor.meta() is the document's own meta, changed in place.
@@ -166,6 +167,13 @@ async function insertCitation(): Promise<void> {
   if (keys.length) editorApi()?.insertInline(citation(keys, dlg.style as Citation['style']))
   await refreshKherverefBib(appStore().get().doc)
 }
+
+// A citation clicked on the page (Edit… or a double-click): the picker on
+// what it cites; what is chosen replaces it (it is selected).
+if (typeof window !== 'undefined') window.addEventListener(EDIT_INLINE_REF, e => {
+  const d = (e as CustomEvent<EditInlineRef>).detail
+  if (d?.type === 'citation') void insertCitation({ keys: (d.attrs.keys as string[]) ?? [], style: String(d.attrs.style ?? 'cite') })
+})
 
 async function checkCitations(): Promise<void> {
   await reloadKherverefSettings()

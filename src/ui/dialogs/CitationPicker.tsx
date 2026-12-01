@@ -49,14 +49,17 @@ async function libraryChanged(items: PickerItem[], index: number, library: strin
   return { items, index, entries: r.entries, library: r.library ?? library }
 }
 
-function CitationPicker({ start, bundled, style: style0, env, close }: {
-  start: Loaded; bundled: string; style: string; env: PickerEnv; close: Close<CitationChoice>
+function CitationPicker({ start, bundled, style: style0, env, close, keys0 = [] }: {
+  start: Loaded; bundled: string; style: string; env: PickerEnv; close: Close<CitationChoice>; keys0?: string[]
 }) {
   const [lib, setLib] = useState<Loaded>(start)
   const [query, setQuery] = useState('')
-  const [manual, setManual] = useState('')
+  // A citation being edited: its keys selected (those not in the library
+  // typed in the box below the list).
+  const rows0 = useMemo(() => pickerRows(start.entries, ''), [start.entries])
+  const [manual, setManual] = useState(() => keys0.filter(k => !rows0.some(r => r[0] === k)).join(', '))
   const [style, setStyle] = useState(STYLES.some(([c]) => c === style0) ? style0 : STYLES[0][0])
-  const [selected, setSelected] = useState<number[]>([])
+  const [selected, setSelected] = useState<number[]>(() => rows0.map((r, i) => (keys0.includes(r[0]) ? i : -1)).filter(i => i >= 0))
   const [message, setMessage] = useState<string | null>(null)
   const anchor = useRef(0)
   const busy = useRef(false)
@@ -103,7 +106,7 @@ function CitationPicker({ start, bundled, style: style0, env, close }: {
   return (
     <form className="dlg dlg-cite" role="dialog" aria-label="Insert citation"
       onSubmit={(e) => { e.preventDefault(); accept() }}>
-      <div className="dlg-title">Insert citation</div>
+      <div className="dlg-title">{keys0.length ? 'Edit citation' : 'Insert citation'}</div>
       <div className="dlg-body">
         <div className="dlg-cite-form">
           <label htmlFor="cite-lib">Library</label>
@@ -144,7 +147,7 @@ function CitationPicker({ start, bundled, style: style0, env, close }: {
       </div>
       <div className="dlg-buttons dlg-cite-buttons">
         <span className="dlg-cite-hint">{PICKER_HINT}</span>
-        <button type="submit">Insert</button>
+        <button type="submit">{keys0.length ? 'OK' : 'Insert'}</button>
         <button type="button" onClick={() => close(null)}>Cancel</button>
       </div>
     </form>
@@ -154,10 +157,10 @@ function CitationPicker({ start, bundled, style: style0, env, close }: {
 // CitationPicker(current_library, bundled_bib, style).exec(): the chosen
 // keys, style and library, or null when cancelled.
 export async function askCitation(currentLibrary: string, bundledBib: string, env: PickerEnv,
-  style = 'cite'): Promise<CitationChoice | null> {
+  style = 'cite', keys: string[] = []): Promise<CitationChoice | null> {
   const { items, index } = await pickerLibraries(currentLibrary, bundledBib, env.fs)
   const start = await libraryChanged(items, index, '', bundledBib, env)
   return openDialog<CitationChoice>((close) => (
-    <CitationPicker start={start} bundled={bundledBib} style={style} env={env} close={close} />
+    <CitationPicker start={start} bundled={bundledBib} style={style} env={env} close={close} keys0={keys} />
   ))
 }
