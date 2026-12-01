@@ -124,6 +124,21 @@ describe('merged into the document open in kTeX', () => {
     expect(JSON.stringify(m.doc)).not.toMatch(/"(ins|del):/)
   })
 
+  it('with their edits as tracked changes (an option, off by default): an edit only they made is marked with their name', () => {
+    const [i, para] = paragraphAt(doc, tex)
+    const theirTex = tex.replace(para, para + ' Theirs.')
+    const off = mergeFromOverleaf(base, doc, theirTex, opt)
+    expect(JSON.stringify(off.doc)).not.toMatch(/"(ins|del):/)
+    const on = mergeFromOverleaf(base, doc, theirTex, { ...opt, asChanges: true })
+    expect(on.report.tracked).toBe(1)
+    expect(textOf(on.doc.children[i], 'reject')).toBe(textOf(doc.children[i]))
+    expect(textOf(on.doc.children[i], 'accept')).toBe(`${textOf(doc.children[i])} Theirs.`)
+    const marks = (on.doc.children[i] as M.Paragraph).children.flatMap(n => (n.type === 'Text' ? n.marks : []))
+    expect(marks).toContain('ins:Ann%20Lee|2026-11-30T10:00:00')
+    // Paragraphs they did not touch carry no marks.
+    expect(on.doc.children.filter((_, k) => k !== i).some(b => /"(ins|del):/.test(JSON.stringify(b)))).toBe(false)
+  })
+
   it('the same paragraph changed on both sides: yours, with theirs on it as tracked changes', () => {
     const [i, para] = paragraphAt(doc, tex)
     const ours = edit(doc, i, 'My version of it.')

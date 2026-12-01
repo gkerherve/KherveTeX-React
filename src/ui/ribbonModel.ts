@@ -607,6 +607,8 @@ const cmds: Command[] = [
     tooltip: 'A zip to upload as a new Overleaf project (works on a free plan). Their edits come back with Get changes from an Overleaf .zip' },
   { id: 'overleaf_zip_get', text: 'Get changes from an Overleaf .&zip…', icon: 'overleaf_get',
     tooltip: "On a free Overleaf plan: download the project from Overleaf (Menu ▸ Download ▸ Source), and what co-authors changed comes into this document" },
+  { id: 'overleaf_review', text: 'Their edits as &tracked changes', checkable: true,
+    tooltip: "Off unless you tick it (this document only): each edit co-authors make on Overleaf comes in as a tracked change under their name, to accept or reject one by one, so you see who wrote what. Off, their edits come straight into the text; a paragraph you both changed is tracked either way" },
   { id: 'overleaf_open', text: '&Open in Overleaf',
     tooltip: 'Open the linked Overleaf project in your browser' },
   { id: 'overleaf_link', text: '&Link to Overleaf project…',
@@ -1278,7 +1280,7 @@ export const RIBBON_TABS: RibbonTab[] = [
     { label: 'Output', large: ['export_pdf', 'print_preview'] },
     // Overleaf: where the LaTeX goes to be shared and compiled.
     { label: 'Overleaf', large: ['overleaf_sync', 'overleaf_send', 'overleaf_get', 'overleaf_zip'],
-      rows: [['overleaf_open'], ['overleaf_link'], ['overleaf_zip_get']], text: true },
+      rows: [['overleaf_open', 'overleaf_link'], ['overleaf_zip_get'], ['overleaf_review']], text: true },
     { label: 'Versions', large: ['commit_now', 'history'] },
     { label: 'Cloud', large: ['github'] },
   ] },

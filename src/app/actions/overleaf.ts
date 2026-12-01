@@ -37,6 +37,7 @@ import { masterChanges, mergeChapterFromOverleaf, projectBaseFromJson, projectBa
   type ChapterSource, type ProjectBase } from '../../core/overleafProject'
 import { chapterStem } from '../../core/serializer'
 import { onAfterSave, save, showMessage } from './file'
+import { setCommandChecked } from '../../ui/commands'
 import { latexPackageExtras, refreshKherverefBib } from './refs'
 
 // The Overleaf git token, for this run only: never written to disk.
@@ -126,6 +127,23 @@ export function overleafAutoSyncOn(): boolean {
 }
 function setAutoSync(on: boolean): void {
   host().setSettingValue(autoKey(), on ? 'on' : 'off')
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(PREFS_EVENT))
+}
+
+// Co-authors' edits as tracked changes under their names, to accept or
+// reject one by one (who wrote what): the open document's own choice, off
+// unless asked for. Off, an edit only they made comes in as plain text; a
+// paragraph you both changed is tracked either way.
+const reviewKey = () => `${overleafLinkKey()}#review`
+export function overleafReviewTheirs(): boolean {
+  try {
+    return host().settingValue(reviewKey()) === 'on'
+  } catch {
+    return false
+  }
+}
+export function setOverleafReviewTheirs(on: boolean): void {
+  host().setSettingValue(reviewKey(), on ? 'on' : 'off')
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(PREFS_EVENT))
 }
 
@@ -294,8 +312,10 @@ onAfterSave(async (folder, name) => {
   if (!link) return
   const path = join(folder, name)
   if (!h.settingValue(overleaf.linkKey(path, null))) h.setSettingValue(overleaf.linkKey(path, null), link)
-  const auto = h.settingValue(`${was}#autosync`)
-  if (auto && h.settingValue(`${overleaf.linkKey(path, null)}#autosync`) === null) h.setSettingValue(`${overleaf.linkKey(path, null)}#autosync`, auto)
+  for (const k of ['#autosync', '#review']) {
+    const v = h.settingValue(`${was}${k}`)
+    if (v && h.settingValue(`${overleaf.linkKey(path, null)}${k}`) === null) h.setSettingValue(`${overleaf.linkKey(path, null)}${k}`, v)
+  }
   h.setSettingValue(was, '')
 })
 
@@ -362,7 +382,8 @@ async function bringIn(link: string, folder: string, main: MainFile, base: Base,
     return (await gitIo.fs.exists(abs)) ? gitIo.fs.read(abs) : null
   }
   const m = await mergeOverleafVersion(base, appStore().get().doc, main.tex,
-    { author: authors.length ? authors.join(' & ') : 'Overleaf', time: nowIso() }, folder, cloneFs, readOurs, readTheirs)
+    { author: authors.length ? authors.join(' & ') : 'Overleaf', time: nowIso(), asChanges: overleafReviewTheirs() },
+    folder, cloneFs, readOurs, readTheirs)
   const files = await placePictures(m.files, folder)
   const doc = figuresByPath(m.doc, files)
   await keepingPlace(() => replaceDoc(doc, { dirty: true }))
@@ -468,7 +489,7 @@ async function projectBringIn(link: string, folder: string, base: ProjectBase & 
   const sources = await projectSources()
   const authors = await whoChanged(gitIo, folder, base)
   const who = authors.length ? names(authors) : 'your Overleaf co-authors'
-  const opt = { author: authors.length ? authors.join(' & ') : 'Overleaf', time: nowIso() }
+  const opt = { author: authors.length ? authors.join(' & ') : 'Overleaf', time: nowIso(), asChanges: overleafReviewTheirs() }
   const cloneFs = await overleaf.cloneImportFs(folder, gitIo)
   const readTheirs = async (f: string) => {
     const abs = isAbsolute(f) ? f : join(folder, f)
@@ -929,7 +950,29 @@ async function overleafLink(): Promise<void> {
   if (ask) appStore().set({ status: `Linked to Overleaf ${projectLabel(ask[0])}` })
 }
 
+// The ribbon's tick follows the open document (each has its own choice).
+if (typeof window !== 'undefined') {
+  let last = ''
+  const check = () => {
+    const k = (() => { try { return reviewKey() } catch { return '' } })()
+    if (k === last) return
+    last = k
+    setCommandChecked('overleaf_review', overleafReviewTheirs())
+  }
+  const start = (tries = 0) => {
+    try { appStore().subscribe(check); check() } catch { if (tries < 50) setTimeout(() => start(tries + 1), 20) }
+  }
+  start()
+  window.addEventListener(PREFS_EVENT, () => setCommandChecked('overleaf_review', overleafReviewTheirs()))
+}
+
 registerActions({
+  overleaf_review: (on?: unknown) => {
+    const v = typeof on === 'boolean' ? on : !overleafReviewTheirs()
+    setOverleafReviewTheirs(v)
+    appStore().set({ status: v ? 'Co-authors’ Overleaf edits will come in as tracked changes under their names (this document only).'
+      : 'Co-authors’ Overleaf edits will come straight into the text (a paragraph you both changed is still tracked).' })
+  },
   overleaf_send: () => overleafSend(),
   overleaf_sync: () => overleafSync(),
   overleaf_auto_sync: toggleAutoSync,

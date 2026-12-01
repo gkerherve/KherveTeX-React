@@ -6,7 +6,7 @@ import { OPTIONAL_TABS } from '../officeRibbon.ts'
 import { useEffect, useState, type ReactNode } from 'react'
 import type { LayoutMode } from '../../app/store'
 import { runAction } from '../../app/actions'
-import { overleafAutoSyncOn, overleafLinked } from '../../app/actions/overleaf'
+import { overleafAutoSyncOn, overleafLinked, overleafReviewTheirs, setOverleafReviewTheirs } from '../../app/actions/overleaf'
 import { AUTOCORRECT_LIST, pref, prefsChanged, setPref, type TrackLook } from '../../app/prefs'
 import { platform } from '../../platform/index'
 import { setSetting, setting } from '../../platform/settings'
@@ -285,7 +285,8 @@ function OverleafPrefs() {
   const [on, setOn] = useState(overleafAutoSyncOn())
   const [every, setEvery] = usePref('overleaf/sync_minutes')
   const [linked, setLinked] = useState(overleafLinked())
-  const run = async (id: string) => { await runAction(id); setLinked(overleafLinked()); setOn(overleafAutoSyncOn()) }
+  const [review, setReview] = useState(overleafReviewTheirs())
+  const run = async (id: string) => { await runAction(id); setLinked(overleafLinked()); setOn(overleafAutoSyncOn()); setReview(overleafReviewTheirs()) }
   return (
     <Group title='Overleaf'>
       <Check label='AutoSync this document with Overleaf' value={on} onChange={v => { if (v !== on) void run('overleaf_auto_sync') }}
@@ -293,6 +294,9 @@ function OverleafPrefs() {
       <label className='pf-row'><span className='pf-row-label'>Sync every:</span>
         <input type='number' min={1} max={60} value={every || 1} disabled={!on} style={{ width: 60 }}
           onChange={e => setEvery(Math.max(1, Math.min(60, Number(e.target.value) || 1)))} /> minutes</label>
+      <Check label='Bring co-authors’ edits in as tracked changes' value={review}
+        onChange={v => { setOverleafReviewTheirs(v); setReview(v) }}
+        note='For the open document only. Each edit made on Overleaf comes in under the name of whoever made it, to accept or reject one by one (Review ▸ Next), so you see who wrote what. Off, their edits come straight into the text; a paragraph you both changed shows theirs as tracked changes either way.' />
       <div className='pf-row'><span className='pf-row-label'>Project:</span>
         <span>{linked ? linked.label : 'not linked yet'}</span>
         <button type='button' onClick={() => { void run('overleaf_link') }}>{linked ? 'Change…' : 'Link…'}</button>
