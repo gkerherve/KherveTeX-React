@@ -6,6 +6,7 @@ import { OPTIONAL_TABS } from '../officeRibbon.ts'
 import { useEffect, useState, type ReactNode } from 'react'
 import type { LayoutMode } from '../../app/store'
 import { runAction } from '../../app/actions'
+import { DIALECTS } from '../../spell/grammar'
 import { overleafAutoSyncOn, overleafLinked, overleafReviewTheirs, setOverleafReviewTheirs } from '../../app/actions/overleaf'
 import { AUTOCORRECT_LIST, pref, prefsChanged, setPref, type TrackLook } from '../../app/prefs'
 import { platform } from '../../platform/index'
@@ -225,7 +226,9 @@ function Spelling() {
   const [spell, setSpell] = useCommandToggle('spell_check')
   const [upper, setUpper] = usePref('spell/ignore_upper')
   const [rep, setRep] = usePref('spell/flag_repeated')
-  return (
+  const [grammar, setGrammar] = usePref('grammar/check')
+  const [dialect, setDialect] = usePref('grammar/dialect')
+  return (<>
     <Group title='Spelling'>
       <Check label='Check spelling as you type' value={spell} onChange={setSpell} />
       <Check label='Ignore words in UPPERCASE' value={upper} onChange={setUpper} />
@@ -234,7 +237,12 @@ function Spelling() {
         <button type='button' onClick={() => { void runAction('spelling_list') }}>Spelling list…</button>
       </div>
     </Group>
-  )
+    <Group title='Grammar'>
+      <Check label='Check grammar as you type' value={grammar} onChange={setGrammar}
+        note='Grammar and punctuation slips get a blue double underline; right-click one for its fixes. Checked on this computer by Harper: your text never leaves it. English only; long sentences are not flagged.' />
+      <Choice label='English:' value={dialect} options={DIALECTS} onChange={setDialect} />
+    </Group>
+  </>)
 }
 
 function AutoCorrect() {

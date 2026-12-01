@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react'
-import { spellHighlighter } from '../../spell/shared'
+import { grammarChecker, spellHighlighter } from '../../spell/shared'
+import { PREFS_EVENT, pref, setPref } from '../prefs'
+import { loadSettings } from '../../platform/settings'
 import { setCommandChecked } from '../../ui/commands'
 import { registerActions } from '../actions'
 import { editorApi } from '../editorApi'
@@ -17,7 +19,7 @@ export const spellingPanel = new SpellingPanelModel(() => {
     ? { misspellings: () => api.misspellings!(), selectRange: (a, b) => api.selectRange!(a, b),
         replaceRange: (a, b, w, t) => api.replaceRange!(a, b, w, t) }
     : null
-}, spellHighlighter)
+}, spellHighlighter, grammarChecker)
 
 export function setSpellingDock(on: boolean): void {
   if (dockVisible !== on) {
@@ -36,8 +38,18 @@ export function useSpellingDock(): boolean {
   }, () => dockVisible)
 }
 
+// The Check grammar button follows the preference (Preferences ▸
+// Spelling & Grammar changes it too).
+if (typeof window !== 'undefined') {
+  const sync = () => setCommandChecked('grammar_check', pref('grammar/check'))
+  window.addEventListener(PREFS_EVENT, sync)
+  void loadSettings().then(() => setTimeout(sync, 0))
+}
+
 registerActions({
   // View ▸ Check spelling, as MainWindow._toggle_spell_check.
   spell_check: on => spellHighlighter().setEnabled(on !== false),
+  // Review ▸ Check grammar: a preference (kept), as Word's.
+  grammar_check: on => setPref('grammar/check', on === undefined ? !pref('grammar/check') : on !== false),
   spelling_list: on => setSpellingDock(on === undefined ? !dockVisible : Boolean(on)),
 })

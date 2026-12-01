@@ -58,8 +58,9 @@ import { isFreePoster, posterBackground, posterClass, posterPlugin } from './pos
 import { showContextMenu } from './contextMenu.ts'
 import { setRibbonWidgets } from './ribbonState.ts'
 import { SPELL_CURRENT, SPELL_REFRESH, spellCurrentPlugin, spellPlugin } from './spell.ts'
-import { misspellings, replaceWord } from './spellList.ts'
-import { spellHighlighter } from '../spell/shared.ts'
+import { grammarItems, misspellings, replaceWord } from './spellList.ts'
+import { GRAMMAR_REFRESH, grammarPlugin } from './grammar.ts'
+import { grammarChecker, spellHighlighter } from '../spell/shared.ts'
 import { cellEditPlugin, nodeViews, type ViewHost } from './views.ts'
 import { tocBlock } from './toc.ts'
 import { resetReviewColumn, ReviewMargin } from './reviewMargin.ts'
@@ -137,6 +138,7 @@ export class EditorController implements ViewHost {
   private serial: number
   private unsub: () => void
   private unsubSpell: () => void
+  private unsubGrammar: () => void = () => {}
   private resolverCache: ReferenceResolver
   private resolverTimer = 0
   private pageTimer = 0
@@ -350,6 +352,9 @@ export class EditorController implements ViewHost {
     this.unsubSpell = spellHighlighter().onChange(() => {
       if (!this.destroyed) this.view.dispatch(this.view.state.tr.setMeta(SPELL_REFRESH, true).setMeta('addToHistory', false))
     })
+    this.unsubGrammar = grammarChecker().onChange(() => {
+      if (!this.destroyed) this.view.dispatch(this.view.state.tr.setMeta(GRAMMAR_REFRESH, true).setMeta('addToHistory', false))
+    })
     document.fonts?.addEventListener?.('loadingdone', this.onFonts)
     window.addEventListener(FIGURE_UPDATED_EVENT, this.onFigureUpdated)
     window.addEventListener('focus', this.onWindowFocus)
@@ -372,6 +377,7 @@ export class EditorController implements ViewHost {
     this.flushExport()
     this.unsub()
     this.unsubSpell()
+    this.unsubGrammar()
     bibListeners.delete(this.refreshResolverNow)
     document.fonts?.removeEventListener?.('loadingdone', this.onFonts)
     window.removeEventListener(FIGURE_UPDATED_EVENT, this.onFigureUpdated)
@@ -391,7 +397,7 @@ export class EditorController implements ViewHost {
     return [
       layoutPlugin(meta), widgetGuardPlugin(), runInHitPlugin(), chaptersPlugin(), ncFoldPlugin(), boxStartPlugin(), selectionLookPlugin(),
       rawLookPlugin(st => layoutKey.getState(st)?.meta ?? meta, () => { try { return this.bodyPx() } catch { return 16 } }),
-      bibliographyPlugin(), moderncvPlugin(), ...posterPlugin(), pageBreakPlugin(), spaceMarksPlugin(), pagesPlugin(), cellEditPlugin(), spellPlugin(), spellCurrentPlugin(),
+      bibliographyPlugin(), moderncvPlugin(), ...posterPlugin(), pageBreakPlugin(), spaceMarksPlugin(), pagesPlugin(), cellEditPlugin(), spellPlugin(), grammarPlugin(), spellCurrentPlugin(),
       autoBibliographyPlugin(() => extraBib, () => { void runAction('manage_references') }),
       ...editorKeymaps({ run: id => { void runAction(id); return true } }),
       history(), tableEditing(), gapCursor(), dropCursor(), trackPlugin(), autocorrectPlugin(), blockMoverPlugin(), inlineRefBarPlugin(), caretPlugin(),
@@ -1723,7 +1729,8 @@ export class EditorController implements ViewHost {
       replaceAll: (find, repl, opts) => C.replaceAll(find, repl, opts, this.view.state, tr => this.view.dispatch(tr)),
       revealText: snippet => this.revealText(snippet),
       focus: () => this.view.focus(),
-      misspellings: () => misspellings(this.view.state.doc, spellHighlighter()),
+      misspellings: () => [...misspellings(this.view.state.doc, spellHighlighter()), ...grammarItems(this.view.state.doc, grammarChecker())]
+        .sort((a, b) => a.start - b.start || a.end - b.end),
       selectRange: (start, end) => {
         const doc = this.view.state.doc
         const at = (n: number) => Math.max(0, Math.min(n, doc.content.size))

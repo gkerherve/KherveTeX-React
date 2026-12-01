@@ -1,7 +1,7 @@
 {
   "name": "khervetex",
   "private": true,
-  "version": "661.0.0",
+  "version": "662.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -19,6 +19,7 @@
     "@tauri-apps/plugin-updater": "^2.14.1",
     "@xmldom/xmldom": "^0.9.12",
     "fflate": "^0.8.2",
+    "harper.js": "^3.2.0",
     "pdfjs-dist": "^6.5.438",
     "prosemirror-commands": "^1.7.2",
     "prosemirror-dropcursor": "^1.8.4",

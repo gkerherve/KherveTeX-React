@@ -13,6 +13,7 @@
 // edit while the panel is open. It lists the document in the editor (in a
 // project, the open document).
 import type { Misspelling } from '../editor/spellList.ts'
+import type { GrammarChecker } from '../spell/grammar.ts'
 import type { SpellHighlighter } from '../spell/spellcheck.ts'
 
 // What the panel needs of the editor (EditorApi's spelling part).
@@ -27,18 +28,24 @@ type Key = string
 // One mistake, as Ignore remembers it: the word and the text around it,
 // which an edit elsewhere in the document leaves as it is.
 function key(m: Misspelling): Key {
-  return JSON.stringify([m.word, m.before, m.after])
+  return JSON.stringify([m.word, m.before, m.after, m.grammar?.message ?? ''])
 }
 
-export function summary(n: number): string {
-  if (n === 0) return 'No spelling mistakes found.'
-  return `${n} spelling mistake${n !== 1 ? 's' : ''}`
+export function summary(n: number, grammar = 0): string {
+  if (n === 0 && grammar === 0) return 'No spelling mistakes found.'
+  const parts: string[] = []
+  if (n) parts.push(`${n} spelling mistake${n !== 1 ? 's' : ''}`)
+  if (grammar) parts.push(`${grammar} grammar issue${grammar !== 1 ? 's' : ''}`)
+  return parts.join(', ')
 }
 
 export class SpellingPanelModel {
   items: Misspelling[] = []
   current = -1
   suggestions: string[] = []
+  // What each suggestion puts in the mistake's place (a grammar fix may
+  // delete it, or add after it).
+  replacements: string[] = []
   // The suggestion picked (index in suggestions), -1 for none.
   chosenIndex = -1
   summaryText = ''
@@ -49,10 +56,17 @@ export class SpellingPanelModel {
 
   private editor: () => SpellingEditor | null
   private sh: () => SpellHighlighter
+  private gc: (() => GrammarChecker) | null
 
-  constructor(editor: () => SpellingEditor | null, sh: () => SpellHighlighter) {
+  constructor(editor: () => SpellingEditor | null, sh: () => SpellHighlighter, gc: (() => GrammarChecker) | null = null) {
     this.editor = editor
     this.sh = sh
+    this.gc = gc
+  }
+
+  // The mistake selected is a grammar finding.
+  isGrammar(): boolean {
+    return !!this.items[this.current]?.grammar
   }
 
   subscribe = (l: () => void): (() => void) => {
@@ -87,7 +101,8 @@ export class SpellingPanelModel {
     if (keep !== null) row = this.items.findIndex(m => key(m) === keep)
     if (row < 0 && select !== null && this.items.length) row = Math.min(Math.max(select, 0), this.items.length - 1)
     this.setCurrent(row, false)
-    this.summaryText = sh.isAvailable() ? summary(this.items.length) : 'The spelling dictionary is not available.'
+    const g = this.items.filter(m => m.grammar).length
+    this.summaryText = sh.isAvailable() ? summary(this.items.length - g, g) : 'The spelling dictionary is not available.'
     this.changed()
     if (go) this.goToCurrent()
   }
@@ -121,7 +136,13 @@ export class SpellingPanelModel {
 
   private fillSuggestions(): void {
     const m = this.items[this.current]
-    this.suggestions = m ? this.sh().suggestions(m.word) : []
+    if (m?.grammar) {
+      this.suggestions = m.grammar.suggestions.map(s => s.label)
+      this.replacements = m.grammar.suggestions.map(s => s.text)
+    } else {
+      this.suggestions = m ? this.sh().suggestions(m.word) : []
+      this.replacements = this.suggestions
+    }
     this.chosenIndex = this.suggestions.length ? 0 : -1
   }
 
@@ -132,8 +153,8 @@ export class SpellingPanelModel {
   change(): void {
     const i = this.current
     const m = this.items[i]
-    const repl = this.chosen()
-    if (!m || repl === null) return
+    const repl = this.chosen() === null ? null : this.replacements[this.chosenIndex]
+    if (!m || repl === null || repl === undefined) return
     this.editor()?.replaceRange(m.start, m.end, m.word, repl)
     this.afterFix(i)
   }
@@ -143,11 +164,11 @@ export class SpellingPanelModel {
     const i = this.current
     const m = this.items[i]
     const repl = this.chosen()
-    if (!m || repl === null) return
+    if (!m || repl === null || m.grammar) return
     const ed = this.editor()
     // From the end, so the earlier positions stay right.
     for (const o of [...this.items].reverse()) {
-      if (o.word === m.word) ed?.replaceRange(o.start, o.end, m.word, repl)
+      if (o.word === m.word && !o.grammar) ed?.replaceRange(o.start, o.end, m.word, repl)
     }
     this.afterFix(i)
   }
@@ -162,13 +183,14 @@ export class SpellingPanelModel {
   ignoreAll(): void {
     const m = this.items[this.current]
     if (!m) return
-    this.sh().ignoreWord(m.word)
+    if (m.grammar) this.gc?.().ignore(m.grammar)
+    else this.sh().ignoreWord(m.word)
     this.afterFix(this.current)
   }
 
   addToDictionary(): void {
     const m = this.items[this.current]
-    if (!m) return
+    if (!m || m.grammar) return
     this.sh().addToDictionary(m.word)
     this.afterFix(this.current)
   }

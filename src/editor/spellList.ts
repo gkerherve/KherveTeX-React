@@ -4,6 +4,7 @@
 import type { Node as PMNode } from 'prosemirror-model'
 import type { EditorState, Transaction } from 'prosemirror-state'
 import { contextAround, type SpellHighlighter } from '../spell/spellcheck.ts'
+import type { GrammarChecker, GrammarIssue } from '../spell/grammar.ts'
 
 // A text block's text with the document position of each character;
 // inline objects read as U+FFFC, which no word contains.
@@ -30,6 +31,8 @@ export interface Misspelling {
   word: string
   before: string
   after: string
+  // A grammar finding (grammar.ts), not a spelling mistake.
+  grammar?: GrammarIssue
 }
 
 // Every unknown word of the document's prose, in order
@@ -57,6 +60,39 @@ export function replaceWord(state: EditorState, start: number, end: number, word
   text: string): Transaction | null {
   const doc = state.doc
   if (start < 0 || end > doc.content.size || doc.textBetween(start, end, '\n', '\uFFFC') !== word) return null
-  const marks = doc.resolve(start).marksAcross(doc.resolve(end)) ?? []
+  if (!text) return state.tr.delete(start, end)
+  const marks = (start < end ? doc.resolve(start).marksAcross(doc.resolve(end)) : doc.resolve(start).marks()) ?? []
   return state.tr.replaceWith(start, end, state.schema.text(text, marks))
+}
+
+// Each text block of the prose, with its text and each character's place.
+export function eachBlock(doc: PMNode, f: (text: string, pos: number[]) => void): void {
+  doc.descendants((node, p) => {
+    if (!node.isTextblock) return true
+    if (node.type.spec.code) return false
+    const { text, pos } = blockChars(node, p + 1)
+    f(text, pos)
+    return false
+  })
+}
+
+export const issueSpan = (pos: number[], i: GrammarIssue): [number, number] | null => {
+  if (i.end <= i.start || i.end > pos.length) return null
+  return [pos[i.start], pos[i.end - 1] + 1]
+}
+
+// Every finding of the document's prose, as the Spelling & Grammar panel
+// lists them (with the spelling mistakes).
+export function grammarItems(doc: PMNode, gc: GrammarChecker): Misspelling[] {
+  const out: Misspelling[] = []
+  if (!gc.isEnabled()) return out
+  eachBlock(doc, (text, pos) => {
+    for (const i of gc.issues(text) ?? []) {
+      const s = issueSpan(pos, i)
+      if (!s) continue
+      const [before, after] = contextAround(text, i.start, i.end)
+      out.push({ start: s[0], end: s[1], word: i.problem, before, after, grammar: i })
+    }
+  })
+  return out
 }

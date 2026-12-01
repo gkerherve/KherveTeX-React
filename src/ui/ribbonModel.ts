@@ -592,6 +592,8 @@ const cmds: Command[] = [
   { id: 'theme_dark', text: 'Dark', checkable: true, group: 'theme' },
   { id: 'spell_check', text: 'Check &spelling', icon: 'spell_check', checkable: true, checked: true },
   { id: 'submission_check', text: 'Check before submitting', icon: 'element', iconArg: 'checklist' },
+  { id: 'grammar_check', text: 'Check &grammar', icon: 'grammar_check', checkable: true, checked: true,
+    tooltip: 'Underlines grammar and punctuation slips in blue, as Word does (Harper, on this computer: your text never leaves it). Right-click one for its fixes' },
   { id: 'spelling_list', text: 'Spelling &list', icon: 'spelling_list', shortcut: 'F7', checkable: true },
 
   // Git
@@ -1268,7 +1270,7 @@ export const RIBBON_TABS: RibbonTab[] = [
     { label: 'Captions', large: ['caption', 'crossref', 'captions'] },
   ] },
   { name: 'Review', groups: [
-    { label: 'Proofing', large: ['spell_check', 'spelling_list', 'submission_check'] },
+    { label: 'Proofing', large: ['spell_check', 'grammar_check', 'spelling_list', 'submission_check'] },
     { label: 'Comments', large: ['comment'], rows: [['prev_change'], ['next_change']], text: true },
     { label: 'Tracking', large: ['track_changes'], rows: [['markup_view'], ['markup_options']], text: true },
     { label: 'Changes', large: ['accept_comment', 'reject_comment', 'review_log'] },

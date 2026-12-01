@@ -508,6 +508,12 @@ export function SpellCheck(p: IconProps) {
       { color: BLUE, closed: false, lw: 2 })}</Svg>
 }
 
+// Grammar: a word with Word's blue double underline.
+export function GrammarCheck(p: IconProps) {
+  return <Svg {...p}>{T([0, 2, 24, 13], 'Abc', { size: 9, bold: true })}
+    {L(4, 17, 20, 17, BLUE, 1.3)}{L(4, 20, 20, 20, BLUE, 1.3)}</Svg>
+}
+
 // The Spelling panel: a word underlined in red, then the list of the
 // others.
 export function SpellingList(p: IconProps) {
@@ -2089,7 +2095,7 @@ export const ICONS: Record<string, (p: IconProps) => ReactElement> = {
   numbered_list: NumberedList, align_left: AlignLeft,
   align_center: AlignCenter, align_right: AlignRight,
   align_justify: AlignJustify, formatting_marks: FormattingMarks,
-  gallery_more: GalleryMore, spell_check: SpellCheck, spelling_list: SpellingList, comment: Comment,
+  gallery_more: GalleryMore, spell_check: SpellCheck, grammar_check: GrammarCheck, spelling_list: SpellingList, comment: Comment,
   accept_change: AcceptChange, reject_change: RejectChange,
   prev_comment: PrevComment, next_comment: NextComment, history: History,
   commit: Commit, overleaf_send: OverleafSend, overleaf_get: OverleafGet,

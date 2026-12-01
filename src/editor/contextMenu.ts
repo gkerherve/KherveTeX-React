@@ -4,7 +4,10 @@
 import { TextSelection } from 'prosemirror-state'
 import { runAction } from '../app/actions.ts'
 import { DATE_FORMATS } from '../core/dateFormat.ts'
-import { spellHighlighter } from '../spell/shared.ts'
+import { grammarChecker, spellHighlighter } from '../spell/shared.ts'
+import { grammarAt } from './grammar.ts'
+import { shownMessage } from '../spell/grammar.ts'
+import { replaceWord } from './spellList.ts'
 import * as C from './commands.ts'
 import * as M from '../core/model.ts'
 import { cellDisplayText, cellPictures, displayToCellLatex, isStructuredCell } from './convert.ts'
@@ -118,6 +121,19 @@ export function showContextMenu(ed: EditorController, e: MouseEvent): boolean {
       }
       entries.push('-', { text: `Add “${text}” to dictionary`, run: () => sh.addToDictionary(text) }, '-')
     }
+  }
+
+  // Grammar (grammar.ts): what Harper says, its fixes, and Ignore.
+  const g = at && !entries.length ? grammarAt(state, at.pos) : null
+  if (g) {
+    entries.push({ text: `${g.issue.title}: ${shownMessage(g.issue.message)}`, disabled: true })
+    for (const s of g.issue.suggestions.slice(0, 6)) {
+      entries.push({ text: s.label, run: () => {
+        const tr = replaceWord(view.state, g.from, g.to, g.issue.problem, s.text)
+        if (tr) view.dispatch(tr)
+      } })
+    }
+    entries.push({ text: 'Ignore', run: () => grammarChecker().ignore(g.issue) }, '-')
   }
 
   const mb = C.currentMathBlock(state)

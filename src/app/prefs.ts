@@ -4,6 +4,8 @@
 // PREFS_EVENT so the ribbon, the editor and the window pick it up.
 import { setSetting, setting } from '../platform/settings'
 import { spellOptions } from '../spell/spellcheck.ts'
+import type { GrammarDialect } from '../spell/grammar.ts'
+import { grammarChecker } from '../spell/shared.ts'
 
 export const PREFS_EVENT = 'kt-prefs-changed'
 
@@ -30,6 +32,9 @@ export const PREF_DEFAULTS = {
   // Spelling & Grammar
   'spell/ignore_upper': true,
   'spell/flag_repeated': true,
+  // Grammar (Harper, on this computer) and the English it checks.
+  'grammar/check': true,
+  'grammar/dialect': 'british' as GrammarDialect,
   // AutoCorrect
   'autocorrect/replace': true,
   'autocorrect/capitalise': false,
@@ -69,6 +74,8 @@ export function prefsChanged(): void {
 export function applyPrefs(): void {
   spellOptions.ignoreUpper = pref('spell/ignore_upper')
   spellOptions.flagRepeated = pref('spell/flag_repeated')
+  grammarChecker().setEnabled(pref('grammar/check'))
+  grammarChecker().setDialect(pref('grammar/dialect'))
   document.body.classList.toggle('kt-larger-controls', pref('access/larger_controls'))
   startAutosave()
 }

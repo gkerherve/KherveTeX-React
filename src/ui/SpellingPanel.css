@@ -165,3 +165,7 @@
 .sp-buttons button:hover:not(:disabled) { background: var(--hover-blue); }
 .sp-buttons button:active:not(:disabled) { background: var(--pressed-blue); }
 .sp-buttons button:disabled { color: var(--text-muted); opacity: 0.6; }
+
+/* A grammar finding: blue, as its underline on the page. */
+.sp-row.grammar .sp-word, .sp-row.grammar .sp-mistake { color: #2b6cd8; }
+.sp-message { margin: 6px 0 2px; font-size: 12px; line-height: 1.35; color: #333; }
