@@ -42,9 +42,9 @@ function editEvent(view: EditorView, pos: number): void {
 export function inlineRefBarPlugin(): Plugin {
   return new Plugin({
     props: {
-      handleDoubleClickOn(view, pos, node) {
+      handleDoubleClickOn(view, _pos, node, nodePos) {
         if (!isRef(node) || !view.editable) return false
-        editEvent(view, pos)
+        editEvent(view, nodePos)
         return true
       },
     },

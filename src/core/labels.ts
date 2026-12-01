@@ -73,6 +73,8 @@ export interface Referable {
   label: string | null
   // A figure's or table's caption (LaTeX), null for what has none.
   caption: string | null
+  // A heading the page prints as a chapter (a report's Heading 1).
+  chapter?: boolean
 }
 
 const TMP = '__kt_ref_'

@@ -753,19 +753,41 @@ export class EditorController implements ViewHost {
   // Each label's number as the page view prints it.
   private labelNumbers(): Map<string, string> {
     const out = new Map<string, string>()
+    const numbers = this.pageNumbers()
+    this.view.state.doc.forEach((node, _pos, i) => {
+      const label = node.attrs.label as string | null | undefined
+      if (label && numbers[i]) out.set(label, numbers[i])
+    })
+    return out
+  }
+
+  // The number each top-level block has on the page (an equation's 2.1, a
+  // table's 3.1, a heading's 2.2), by its index; '' for the others. The
+  // Cross-reference and Captions & labels dialogs list these.
+  // The top-level blocks the page prints as chapters, by index.
+  pageChapters(): Set<number> {
     const st = layoutKey.getState(this.view.state)
+    const out = new Set<number>()
+    if (!st) return out
+    const at = new Set(st.layout.heads.filter(h => h.isChapter).map(h => h.pos))
+    this.view.state.doc.forEach((_n, pos, i) => { if (at.has(pos)) out.add(i) })
+    return out
+  }
+
+  pageNumbers(): string[] {
+    const st = layoutKey.getState(this.view.state)
+    const out: string[] = []
     if (!st) return out
     const at = new Map<number, (typeof st.layout.blocks)[number]>()
     for (const L of st.layout.blocks) at.set(L.pos, L)
     this.view.state.doc.forEach((node, pos) => {
-      const label = node.attrs.label as string | null | undefined
       const L = at.get(pos)
-      if (!label || !L) return
       let n = ''
-      if (node.type.name === 'math_block') n = (L.equationNumber || '').replace(/^\(|\)$/g, '')
+      if (!L) n = ''
+      else if (node.type.name === 'math_block') n = (L.equationNumber || '').replace(/^\(|\)$/g, '')
       else if (node.type.name === 'figure' || node.type.name === 'table') n = L.floatNumber ?? ''
       else n = /(?:[A-Z]|\d+)(?:\.\d+)*(?=\.?\s*$)/.exec(L.number || '')?.[0] ?? ''
-      if (n) out.set(label, n)
+      out.push(n)
     })
     return out
   }

@@ -191,7 +191,7 @@ async function insertCrossref(edit?: { label: string, kind: M.CrossRef['kind'] }
   const { currentReferables, ensureLabel } = await import('../captions.ts')
   const refs = currentReferables()
   const entries: CrossRefEntry[] = refs.map(r => ({
-    key: `#${r.index}`, label: r.label ?? '', kind: r.kind, number: r.number, text: r.text,
+    key: `#${r.index}`, label: r.label ?? '', kind: r.kind, number: r.number, text: r.text, ...(r.chapter ? { name: 'Chapter' } : {}),
   }))
   const have = new Set(entries.map(e => e.label).filter(Boolean))
   for (const l of documentLabels(appStore().get().doc)) if (!have.has(l.label)) entries.push(l)

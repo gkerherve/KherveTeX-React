@@ -19,7 +19,14 @@ function liveDoc() {
 
 export function currentReferables(): Referable[] {
   const doc = liveDoc()
-  return doc ? referables(doc) : []
+  if (!doc) return []
+  // Numbered as the page shows them (Equation 2.1 in a report's second
+  // chapter, not 1): the document's own count knows no chapters there.
+  const page = editor()?.pageNumbers() ?? []
+  const chapters = editor()?.pageChapters() ?? new Set<number>()
+  return referables(doc).map(r => ({
+    ...r, number: page[r.index] || r.number, ...(chapters.has(r.index) ? { chapter: true } : {}),
+  }))
 }
 
 // The top-level node at `index`: its position and node.

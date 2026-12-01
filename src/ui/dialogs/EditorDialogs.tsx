@@ -398,7 +398,7 @@ export interface CrossRefChoice { label: string; kind: 'ref' | 'eqref' | 'pagere
 // open, so the user can type on and insert another; OK inserts and closes.
 // An entry may have no label yet (a figure with a caption only): `key`
 // tells the rows apart, and `resolve` gives it a label when it is picked.
-export type CrossRefEntry = import('../../core/labels').LabelEntry & { key?: string }
+export type CrossRefEntry = import('../../core/labels').LabelEntry & { key?: string; name?: string }
 
 export function askCrossRef(labels: CrossRefEntry[],
   onInsert?: (c: CrossRefChoice) => void,
@@ -448,7 +448,7 @@ export function askCrossRef(labels: CrossRefEntry[],
                 className={'dlg-xref-row' + (keyOf(l) === picked ? ' on' : '')}
                 onClick={() => choose(keyOf(l))}
                 onDoubleClick={() => { const lab = l.label || resolve(l); l.label = lab; close({ label: lab, kind: l.kind === 'equation' ? 'eqref' : 'ref' }) }}>
-                <span className='dlg-xref-kind'>{KIND_NAME[l.kind]} {l.number}</span>
+                <span className='dlg-xref-kind'>{l.name ?? KIND_NAME[l.kind]} {l.number}</span>
                 <span className='dlg-xref-text'>{l.text}</span>
                 <span className='dlg-xref-key'>{l.label || 'label made when chosen'}</span>
               </div>
