@@ -23,6 +23,11 @@ describe('review comments in LaTeX', () => {
     expect(tex.indexOf('{changes}')).toBeLessThan(tex.indexOf('\\sethighlightmarkup'))
     expect(tex).not.toContain('todonotes')
     expect(tex).not.toContain('kcomment{')
+    // Every note is a margin note (they stack): one in a table, a box or a
+    // footnote waits for the next place one can go, none is drawn over the
+    // column where it might cover another.
+    expect(tex).toContain('\\AddToHook{env/table/after}{\\kRevFlush}')
+    expect(tex).not.toContain('remember picture')
   })
 
   it('sets up the review column for a comment inside a list item', () => {

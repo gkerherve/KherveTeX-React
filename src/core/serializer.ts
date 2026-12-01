@@ -1185,6 +1185,7 @@ export const REVIEW_PREAMBLE = String.raw`\usepackage{xcolor}
 \definecolor{kRevLine}{HTML}{F5A623}
 \newcounter{kcomment}
 \newif\ifkRevInline
+\newif\ifkRevInFoot
 \newlength\kRevPaneW \setlength\kRevPaneW{6.2cm}
 \makeatletter
 \AtBeginDocument{\@mparswitchfalse
@@ -1192,30 +1193,48 @@ export const REVIEW_PREAMBLE = String.raw`\usepackage{xcolor}
   \ifdefined\pdfpagewidth\setlength\pdfpagewidth{\paperwidth}\fi
   \setlength\marginparsep{\dimexpr\paperwidth-\kRevPaneW-1in-\hoffset-\oddsidemargin-\textwidth+0.45cm\relax}%
   \setlength\marginparwidth{\dimexpr\kRevPaneW-0.9cm\relax}%
-  \let\kRev@fn\@footnotetext\long\def\@footnotetext#1{\kRev@fn{\kRevInlinetrue#1}}}
-% In a float (a table, a figure) or a box, where \marginpar cannot go.
-\def\kRevWhere{\ifinner\kRevInlinetrue\fi\ifnum\@floatpenalty<\z@\kRevInlinetrue\fi\ifdefined\@captype\kRevInlinetrue\fi
-  \edef\kRev@in{\noexpand\in@{,\@currenvir,}{,document,itemize,enumerate,description,quote,quotation,center,flushleft,flushright,multicols,}}%
+  \let\kRev@fn\@footnotetext\long\def\@footnotetext#1{\kRev@fn{\kRevInFoottrue#1}\kRevFlush}}
+% Where \marginpar cannot go: a float (a table, a figure), a box (a
+% \parbox, a table cell, a column of multicols: narrower than the column),
+% a footnote, an environment other than the text's own.
+\def\kRevWhere{\ifinner\kRevInlinetrue\fi\ifkRevInFoot\kRevInlinetrue\fi
+  \ifnum\@floatpenalty<\z@\kRevInlinetrue\fi\ifdefined\@captype\kRevInlinetrue\fi
+  \ifdim\hsize<\dimexpr\columnwidth-1pt\relax\kRevInlinetrue\fi
+  \edef\kRev@in{\noexpand\in@{,\@currenvir,}{,document,itemize,enumerate,description,quote,quotation,center,flushleft,flushright,}}%
   \kRev@in\ifin@\else\kRevInlinetrue\fi}
+% Its notes wait there, numbered, for the next place a \marginpar can go
+% (after the table, the box, the footnote's mark): every note is then one
+% of LaTeX's margin notes, which stack and never overlap.
+\gdef\kRev@pending{}
+\def\kRevDefer{\xdef\kRev@pending{\unexpanded\expandafter{\kRev@pending}\noexpand\kRevPut{\thekcomment}%
+  {\unexpanded\expandafter{\kRev@who}}{\unexpanded\expandafter{\kRev@what}}}}
+% A comment's marker, and its note (the changes package's comment text and
+% author id), the note's text and author name taken now: the package's own
+% macros for them are gone by the time a waiting note is put.
+\def\kRevComment#1#2{\refstepcounter{kcomment}\,\raisebox{0.6ex}{\kRevBadge}%
+  \protected@edef\kRev@what{#1}%
+  \protected@edef\kRev@who{\ifcsname Changes@AuthorName#2\endcsname\csname Changes@AuthorName#2\endcsname\fi}%
+  \ifx\kRev@who\@empty\protected@edef\kRev@who{#2}\fi
+  {\kRevWhere\ifkRevInline\kRevDefer\else\kRevPut{\thekcomment}{\kRev@who}{\kRev@what}\fi}}
+\def\kRevFlush{\ifx\kRev@pending\@empty\else{\kRevInlinefalse\kRevWhere\ifkRevInline\else
+  \global\let\kRev@todo\kRev@pending\global\let\kRev@pending\@empty\kRev@todo\fi}\fi}
+\AddToHook{env/table/after}{\kRevFlush}
+\AddToHook{env/figure/after}{\kRevFlush}
+\@ifl@t@r\fmtversion{2021/06/01}{\AddToHook{para/begin}{\kRevFlush}}{}
+\AtEndDocument{\kRevFlush}
 \makeatother
 \AddToHook{shipout/background}{\put(\dimexpr\paperwidth-\kRevPaneW\relax,-\paperheight){\color{kRevPane}\rule{\kRevPaneW}{\paperheight}}%
   \put(\dimexpr\paperwidth-\kRevPaneW\relax,-\paperheight){\color{black!12}\rule{0.4pt}{\paperheight}}}
-\newcommand\kRevBadge{\tikz[baseline=-0.6ex]\node[circle,fill=kRevBar,text=white,inner sep=0.8pt,minimum size=1.15em,font=\sffamily\bfseries\tiny]{\thekcomment};}
+\newcommand\kRevBadgeN[1]{\tikz[baseline=-0.6ex]\node[circle,fill=kRevBar,text=white,inner sep=0.8pt,minimum size=1.15em,font=\sffamily\bfseries\tiny]{#1};}
+\newcommand\kRevBadge{\kRevBadgeN{\thekcomment}}
 \newcommand\kRevMark[1]{\bgroup\markoverwith{\textcolor{kRevLine}{\rule[-0.45ex]{2pt}{0.9pt}}}\ULon{#1}}
-% In a footnote, a table, a caption or a box there is no \marginpar: the
-% note is drawn in the review column all the same, level with its line.
-\newcommand\kRevNote[3]{{\normalcolor\sffamily\footnotesize{\color{kRevBar}\vrule width 1.8pt}\hspace{6pt}%
-  \parbox[t]{\dimexpr\kRevPaneW-0.9cm-9pt}{\raggedright\kRevBadge\enspace{\bfseries #1}\hfill{\scriptsize\color{black!45}#2}\par\vspace{2pt}#3}}}
-\newcommand\kRevComment[2]{\refstepcounter{kcomment}\,\raisebox{0.6ex}{\kRevBadge}%
-  {\kRevWhere\ifkRevInline\begin{tikzpicture}[remember picture,overlay]%
-  \node[anchor=north west,inner sep=0pt] at ([xshift=-\kRevPaneW+0.45cm]current page.east |- 0,0.75em) {\kRevNote{#2}{}{#1}};%
-  \end{tikzpicture}\else
-  \marginpar{\normalcolor\sffamily\footnotesize{\color{kRevBar}\vrule width 1.8pt}\hspace{6pt}%
-  \parbox[t]{\dimexpr\marginparwidth-9pt}{\raggedright\kRevBadge\enspace{\bfseries #2}\par\vspace{2pt}#1}}\fi}}
+% A note in the review column: its number, author and text.
+\newcommand\kRevPut[3]{\marginpar{\normalcolor\sffamily\footnotesize{\color{kRevBar}\vrule width 1.8pt}\hspace{6pt}%
+  \parbox[t]{\dimexpr\marginparwidth-9pt}{\raggedright\kRevBadgeN{#1}\enspace{\bfseries #2}\par\vspace{2pt}#3}}}
 % The changes package's \highlight[id=X, comment={note}]{text} and
 % \comment[id=X]{note} draw in it.
 \sethighlightmarkup{\kRevMark{#1}}
-\setcommentmarkup{\kRevComment{#1}{#3}}
+\setcommentmarkup{\kRevComment{#1}{#2}}
 \fi`
 // The review column as kTeX wrote it before v653 (\kcomment): taken out
 // of a .tex kTeX made then, as the one above is.
