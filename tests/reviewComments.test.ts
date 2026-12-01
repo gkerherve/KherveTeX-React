@@ -28,6 +28,9 @@ describe('review comments in LaTeX', () => {
     // column where it might cover another.
     expect(tex).toContain('\\AddToHook{env/table/after}{\\kRevFlush}')
     expect(tex).not.toContain('remember picture')
+    // A page's notes that do not fit go on to the next page's column.
+    expect(tex).toContain('\\IfFileExists{zref-savepos.sty}{\\usepackage{zref-savepos}}')
+    expect(tex).toContain('from the page before')
   })
 
   it('sets up the review column for a comment inside a list item', () => {

@@ -1179,6 +1179,11 @@ export function commentDate(ts: string): string {
 export const REVIEW_PREAMBLE = String.raw`\usepackage{xcolor}
 \usepackage[normalem]{ulem}
 \usepackage{tikz}
+% Where each note ends, to carry a page's overflow on (an engine without
+% zref, the browser's, keeps them all on their page).
+\IfFileExists{zref-savepos.sty}{\usepackage{zref-savepos}}{}
+\providecommand\zsavepos[1]{}
+\providecommand\zifrefundefined[3]{#2}
 \ifdefined\kRevComment\else
 \definecolor{kRevBar}{HTML}{C8650A}
 \definecolor{kRevPane}{HTML}{F3F4F6}
@@ -1215,22 +1220,43 @@ export const REVIEW_PREAMBLE = String.raw`\usepackage{xcolor}
   \protected@edef\kRev@what{#1}%
   \protected@edef\kRev@who{\ifcsname Changes@AuthorName#2\endcsname\csname Changes@AuthorName#2\endcsname\fi}%
   \ifx\kRev@who\@empty\protected@edef\kRev@who{#2}\fi
-  {\kRevWhere\ifkRevInline\kRevDefer\else\kRevPut{\thekcomment}{\kRev@who}{\kRev@what}\fi}}
+  \kRevDefer\kRevFlush}
 \def\kRevFlush{\ifx\kRev@pending\@empty\else{\kRevInlinefalse\kRevWhere\ifkRevInline\else
-  \global\let\kRev@todo\kRev@pending\global\let\kRev@pending\@empty\kRev@todo\fi}\fi}
+  \global\let\kRev@todo\kRev@pending\global\let\kRev@pending\@empty\kRev@todo\fi}\fi\kRev@flushnext}
+% A page holds so many notes: one that ran past the foot of the text on the
+% last run (its place is kept in the .aux) goes to the top of the next
+% page's column, and stays there on the runs after (\kRevMoved).
+\newcount\kRev@shipped \newcount\kRev@nextat
+\AddToHook{shipout/after}{\global\advance\kRev@shipped\@ne}
+\def\kRevMoved#1{\expandafter\gdef\csname kRev@moved@#1\endcsname{}}
+\gdef\kRev@next{}
+\def\kRev@foot{\dimexpr\paperheight-1in-\voffset-\topmargin-\headheight-\headsep-\textheight\relax}
+\def\kRevPut#1#2#3{\ifcsname kRev@moved@#1\endcsname\kRev@tonext{#1}{#2}{#3}\else
+  \zifrefundefined{kRev@#1}{\kRev@put{#1}{#2}{#3}{}}{\ifdim\zposy{kRev@#1}sp<\kRev@foot
+    \kRev@tonext{#1}{#2}{#3}\else\kRev@put{#1}{#2}{#3}{}\fi}\fi}
+\def\kRev@tonext#1#2#3{\immediate\write\@auxout{\string\kRevMoved{#1}}%
+  \ifx\kRev@next\@empty\global\kRev@nextat\kRev@shipped\fi
+  \xdef\kRev@next{\unexpanded\expandafter{\kRev@next}\noexpand\kRev@put{#1}{\unexpanded{#2}}{\unexpanded{#3}}{1}}}
+\def\kRev@flushnext{\ifx\kRev@next\@empty\else\ifnum\kRev@shipped>\kRev@nextat{\kRevInlinefalse\kRevWhere\ifkRevInline\else
+  \global\let\kRev@todo\kRev@next\global\let\kRev@next\@empty\kRev@todo\fi}\fi\fi}
 \AddToHook{env/table/after}{\kRevFlush}
 \AddToHook{env/figure/after}{\kRevFlush}
 \@ifl@t@r\fmtversion{2021/06/01}{\AddToHook{para/begin}{\kRevFlush}}{}
-\AtEndDocument{\kRevFlush}
+% The last page's notes that did not fit: a page of their own.
+\AtEndDocument{\kRevFlush\ifx\kRev@next\@empty\else\clearpage\null\global\kRev@nextat\m@ne\kRevFlush\fi}
 \makeatother
 \AddToHook{shipout/background}{\put(\dimexpr\paperwidth-\kRevPaneW\relax,-\paperheight){\color{kRevPane}\rule{\kRevPaneW}{\paperheight}}%
   \put(\dimexpr\paperwidth-\kRevPaneW\relax,-\paperheight){\color{black!12}\rule{0.4pt}{\paperheight}}}
 \newcommand\kRevBadgeN[1]{\tikz[baseline=-0.6ex]\node[circle,fill=kRevBar,text=white,inner sep=0.8pt,minimum size=1.15em,font=\sffamily\bfseries\tiny]{#1};}
 \newcommand\kRevBadge{\kRevBadgeN{\thekcomment}}
 \newcommand\kRevMark[1]{\bgroup\markoverwith{\textcolor{kRevLine}{\rule[-0.45ex]{2pt}{0.9pt}}}\ULon{#1}}
-% A note in the review column: its number, author and text.
-\newcommand\kRevPut[3]{\marginpar{\normalcolor\sffamily\footnotesize{\color{kRevBar}\vrule width 1.8pt}\hspace{6pt}%
-  \parbox[t]{\dimexpr\marginparwidth-9pt}{\raggedright\kRevBadgeN{#1}\enspace{\bfseries #2}\par\vspace{2pt}#3}}}
+% A note in the review column: its number, author and text (and, carried
+% over, the page it comes from); where it ends is kept for the next run.
+\makeatletter
+\newcommand\kRev@put[4]{\marginpar{\normalcolor\sffamily\footnotesize{\color{kRevBar}\vrule width 1.8pt}\hspace{6pt}%
+  \parbox[t]{\dimexpr\marginparwidth-9pt}{\raggedright\kRevBadgeN{#1}\enspace{\bfseries #2}%
+  \ifx\relax#4\relax\else\par{\scriptsize\color{black!45}from the page before}\fi\par\vspace{2pt}#3\zsavepos{kRev@#1}}}}
+\makeatother
 % The changes package's \highlight[id=X, comment={note}]{text} and
 % \comment[id=X]{note} draw in it.
 \sethighlightmarkup{\kRevMark{#1}}
