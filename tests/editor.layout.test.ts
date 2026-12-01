@@ -178,6 +178,19 @@ describe('test_class_looks.py', () => {
     expect(flow.blocks[1].above.map(l => l.text)).toContain('Chapter 1')
   })
 
+  it('elegantbook: each kind counted within the chapter, the boxed ones in their colour', () => {
+    const L = lay([M.section(1, [M.text('C')]), M.theorem('theorem', 'Kalman', [M.text('t')]), M.theorem('lemma', '', [M.text('l')]),
+      M.theorem('definition', '', [M.text('d')]), M.theorem('theorem', '', [M.text('u')]), M.theorem('proof', '', [M.text('p')])],
+      { documentclass: 'elegantbook' })
+    expect(L.blocks.slice(1).map(b => b.number)).toEqual(['Theorem 1.1 (Kalman)', 'Lemma 1.1', 'Definition 1.1', 'Theorem 1.2', 'Proof'])
+    expect(L.blocks.slice(1).map(b => b.numberStyle)).toEqual(['ebox', 'ebox', 'ebox', 'ebox', 'ebrun'])
+    expect(L.blocks[1].elegant).toMatchObject({ boxed: true, color: '#FF8618', suit: '♡', italic: true })
+    expect(L.blocks[3].elegant).toMatchObject({ color: '#00A652', suit: '♣' })
+    // mode=simple: coloured labels, no boxes.
+    const S = lay([M.section(1, [M.text('C')]), M.theorem('theorem', '', [M.text('t')])], { documentclass: 'elegantbook', class_options: 'simple' })
+    expect(S.blocks[1].numberStyle).toBe('ebrun')
+  })
+
   it('theorems are numbered within sections; proofs are not', () => {
     const L = lay([M.section(1, [M.text('S')]), M.theorem('lemma', 'Zorn', [M.text('t')]),
       M.theorem('proof', '', [M.text('p')]), M.theorem('theorem', '', [M.text('u')])])

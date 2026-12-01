@@ -394,12 +394,13 @@ function buildDecorations(doc: PMNode, layout: DocLayout, anchors: readonly Page
     const tops: { node: PMNode; pos: number }[] = []
     doc.forEach((node, pos) => tops.push({ node, pos }))
     tops.forEach(({ node, pos }, i) => {
-      if (node.type.name !== 'theorem' || !isCallout(node.attrs.kind)) return
+      const eb = byPos.get(pos)?.elegant
+      if (node.type.name !== 'theorem' || (!isCallout(node.attrs.kind) && !eb?.boxed)) return
       const next = tops[i + 1]?.node
       const last = !next || next.type.name !== 'theorem' || next.attrs.start || next.attrs.kind !== node.attrs.kind
       const prev = tops[i - 1]?.node
       const first = node.attrs.start || !prev || prev.type.name !== 'theorem' || prev.attrs.kind !== node.attrs.kind
-      callout.set(pos, { first, last, color: '#' + calloutColor(node.attrs.kind, node.attrs.color) })
+      callout.set(pos, { first, last, color: eb?.boxed ? eb.color : '#' + calloutColor(node.attrs.kind, node.attrs.color) })
     })
   }
   let tables = 0
@@ -450,9 +451,20 @@ function buildDecorations(doc: PMNode, layout: DocLayout, anchors: readonly Page
     }
     // A theorem, lemma, proposition or corollary is italic in the PDF
     // (plain style); definitions, examples, remarks and proofs upright.
-    if (node.type.name === 'theorem' && ['theorem', 'lemma', 'proposition', 'corollary'].includes(node.attrs.kind)) style += 'font-style:italic;'
+    if (node.type.name === 'theorem' && (L.elegant ? L.elegant.italic : ['theorem', 'lemma', 'proposition', 'corollary'].includes(node.attrs.kind))) style += 'font-style:italic;'
+    if (L.elegant) style += `--kt-callout:${L.elegant.color};`
     const box = callout.get(pos)
-    if (box) {
+    // elegantbook's tcolorbox (elegantTheorems.ts): a 0.5pt frame, a 5%
+    // tint, rounded corners (arc 1mm), its text 5mm in (left=4mm + boxsep
+    // 1mm), 8pt + 1mm from the top under the title's tab, 3mm at the foot.
+    const eb = L.elegant?.boxed && box ? L.elegant : null
+    if (eb && box) {
+      const c = eb.color, rule = '0.67px solid ' + c
+      style += `background:color-mix(in srgb, ${c} 5%, white);border-left:${rule};border-right:${rule};`
+        + 'padding:0 18.9px;text-indent:0;position:relative;'
+      style += box.first ? `border-top:${rule};border-top-left-radius:3.8px;border-top-right-radius:3.8px;padding-top:14.4px;` : 'margin-top:0;'
+      if (box.last) style += `border-bottom:${rule};border-bottom-left-radius:3.8px;border-bottom-right-radius:3.8px;padding-bottom:11.3px;`
+    } else if (box) {
       // A titled tcolorbox: coloured frame, a light tint of it inside.
       style += `--kt-callout:${box.color};background:color-mix(in srgb, ${box.color} 7%, white);`
         + `border-left:1px solid ${box.color};border-right:1px solid ${box.color};padding:2px 8px;text-indent:0;`
@@ -489,7 +501,8 @@ function buildDecorations(doc: PMNode, layout: DocLayout, anchors: readonly Page
       attrs.class = `kt-numbered kt-num-${L.numberStyle}`
       attrs.style += `--kt-num-gap:${L.numberGap}px;`
     }
-    if (box?.first) attrs.class = `${attrs.class ?? ''} kt-callout-first`.trim()
+    if (box?.first && !eb) attrs.class = `${attrs.class ?? ''} kt-callout-first`.trim()
+    if (eb && box?.last) { attrs.class = `${attrs.class ?? ''} kt-ebox-last`.trim(); attrs['data-suit'] = eb.suit }
     if (node.type.name === 'section') attrs['data-level'] = String(node.attrs.level)
     if (node.type.name === 'raw_latex') {
       // _code_block_format / _bibliography_block_format / _raw_block_format.

@@ -6,6 +6,7 @@
 // whole page.
 import { formatDate } from '../core/dateFormat.ts'
 import { docNames, documentLanguage, translatedLabel, type DocNames } from '../core/languages.ts'
+import { elegantKind, elegantLabel, elegantLook } from './elegantTheorems.ts'
 import type { PdfTypography } from '../app/pageAnchors.ts'
 import type { Node as PMNode } from 'prosemirror-model'
 import { CALLOUT_KINDS, classSupportsChapter, isCallout, THEOREM_KINDS, type DocMeta } from '../core/model.ts'
@@ -163,7 +164,10 @@ export interface BlockLayout {
   // Painted before the first line, as HEADING_NUMBER / THEOREM_LABEL.
   number: string
   numberGap: number
-  numberStyle: 'heading' | 'theorem' | 'proof' | 'callout' | null
+  numberStyle: 'heading' | 'theorem' | 'proof' | 'callout' | 'ebox' | 'ebrun' | null
+  // elegantbook's theorem boxes and coloured labels (elegantTheorems.ts):
+  // every paragraph of a boxed one carries its colour and suit.
+  elegant?: { boxed: boolean; color: string; suit: string; italic: boolean }
   equationNumber: string
   // A captioned figure's or table's number as its caption prints it
   // ("4.2" in a class with chapters, "3" in an article).
@@ -566,6 +570,9 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
   // project's second document was "Chapter 1" again, its sections 1.1.
   const counters = classChapters ? [offset[0] + (offset[1] ?? 0), ...offset.slice(2), 0] : [...offset]
   let eq = 0, thm = 0
+  // elegantbook: each kind its own counter, within the chapter.
+  const elegant = elegantLook(meta)
+  const ebCount = new Map<string, number>()
   // Captioned figures and tables, numbered as \caption does (by chapter
   // where there are chapters).
   let figs = 0, tabs = 0
@@ -803,7 +810,27 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
     }
     applyRunInLabel(L, key, prevState, state)
     if (level !== null && level <= (hasChapters ? 0 : 1)) thm = 0  // \newtheorem{theorem}{...}[section]
-    if (state === S.THEOREM && node.attrs.start && isCallout(node.attrs.kind)) {
+    if (level === 0) ebCount.clear()
+    const ek = elegant && state === S.THEOREM && !isCallout(node.attrs.kind) ? elegantKind(elegant, node.attrs.kind || 'theorem') : null
+    if (ek) L.elegant = { boxed: ek.boxed, color: ek.color, suit: ek.suit, italic: ek.italic }
+    if (ek?.boxed) {
+      // tcolorbox: elegantbook's before skip (8pt), and as much after.
+      const nx = blocks[i + 1]
+      const more = !!nx && !nx.isTable && nx.state === S.THEOREM && !nx.node.attrs.start && nx.node.attrs.kind === node.attrs.kind
+      L.top = node.attrs.start ? 8 * pt : 0
+      L.bottom = more ? 0 : 8 * pt
+    }
+    if (ek && node.attrs.start) {
+      const kind: string = node.attrs.kind || 'theorem'
+      const n = (ebCount.get(kind) ?? 0) + 1
+      ebCount.set(kind, n)
+      const name = THEOREM_KINDS[kind] ?? (kind.charAt(0).toUpperCase() + kind.slice(1).toLowerCase())
+      L.number = elegantLabel(ek, translatedLabel(name, names), `${hasChapters ? counters[0] : counters[1]}.${n}`, node.attrs.title || '')
+      L.numberStyle = ek.boxed ? 'ebox' : 'ebrun'
+      L.numberGap = bodyChar.sizePx * FONT_HEIGHT_EM * 0.4
+    } else if (ek) {
+      // A box's next paragraph: no label of its own.
+    } else if (state === S.THEOREM && node.attrs.start && isCallout(node.attrs.kind)) {
       // A callout box: its title bar, not a theorem number.
       L.number = node.attrs.title || CALLOUT_KINDS[node.attrs.kind].name
       L.numberStyle = 'callout'
