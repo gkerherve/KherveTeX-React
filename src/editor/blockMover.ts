@@ -7,6 +7,7 @@ import type { EditorView } from 'prosemirror-view'
 import { parseWidget } from '../core/widgets.ts'
 import { isCallout } from '../core/model.ts'
 import { isAtomicRaw, parsePosterHead, posterBlockFoot, posterBlockHead } from './atomicRaw.ts'
+import { TOC_TITLES, tocBlock } from './toc.ts'
 
 // A drag started from a block's own handle (a page break's, a poster
 // block's): dispatched on the editor's DOM with the block's position.
@@ -47,7 +48,9 @@ export function blockUnits(state: EditorState): Unit[] {
     // Insert ▸ Elements (checklists, progress bars, timelines...) move too.
     // A page break, an exam's questions or cover.
     const element = node.type.name === 'raw_latex' && isAtomicRaw(node, state)
-    units.push({ from: pos, to: end, movable: box || element || node.type.name === 'table' || node.type.name === 'math_block' })
+    // A table of contents, a list of figures or of tables.
+    const toc = node.type.name === 'raw_latex' && !!tocBlock(node.textContent)
+    units.push({ from: pos, to: end, movable: box || element || toc || node.type.name === 'table' || node.type.name === 'math_block' })
   })
   return units
 }
@@ -77,7 +80,11 @@ export function moveBlocks(state: EditorState, from: number, to: number, target:
 
 function rectOf(view: EditorView, pos: number): DOMRect | null {
   const dom = view.nodeDOM(pos)
-  return dom instanceof HTMLElement ? dom.getBoundingClientRect() : null
+  if (!(dom instanceof HTMLElement)) return null
+  // A table of contents: its LaTeX line is hidden, the list drawn after it.
+  const next = dom.nextElementSibling
+  if (next instanceof HTMLElement && next.classList.contains('kt-toc')) return next.getBoundingClientRect()
+  return dom.getBoundingClientRect()
 }
 
 function scrollerOf(el: HTMLElement): HTMLElement | null {
@@ -119,9 +126,10 @@ export function blockMoverPlugin(): Plugin {
         grip.style.top = `${r.top + 1}px`
         grip.hidden = false
         const n = view.state.doc.nodeAt(u.from)
-        if (n?.type.name === 'theorem' && !isCallout(n.attrs.kind)) {
-          const name = String(n.attrs.kind)
-          close.title = `Remove this ${name} and its text (Undo brings it back)`
+        const toc = n?.type.name === 'raw_latex' ? tocBlock(n.textContent) : null
+        if (toc || (n?.type.name === 'theorem' && !isCallout(n.attrs.kind))) {
+          const name = toc ? (toc.kind === 'tableofcontents' ? 'Table of Contents' : TOC_TITLES[toc.kind]) : `${n!.attrs.kind} and its text`
+          close.title = `Remove this ${name} (Undo brings it back)`
           close.style.left = `${r.right + 6}px`
           close.style.top = `${r.top + 1}px`
           close.hidden = false

@@ -204,6 +204,47 @@ export default function App() {
   const zoomBy = (z: number) => { endFit(); setManualZoom(z) }
   const pdfZoomBy = (z: number) => { endFit(); setPdfManualZoom(z) }
 
+  // Ctrl or Cmd with the mouse wheel (or a trackpad's pinch) zooms what is
+  // under the mouse: the page, or the PDF. The spot under the mouse stays
+  // where it is, as in a browser.
+  const zoomers = useRef({ zoomBy, pdfZoomBy })
+  zoomers.current = { zoomBy, pdfZoomBy }
+  useEffect(() => {
+    const scrollerIn = (from: HTMLElement | null, top: HTMLElement): HTMLElement => {
+      for (let el = from; el && el !== top.parentElement; el = el.parentElement) {
+        const o = getComputedStyle(el).overflowY
+        if ((o === 'auto' || o === 'scroll') && el.scrollHeight > el.clientHeight) return el
+      }
+      return top
+    }
+    const bind = (el: HTMLElement | null, pdf: boolean) => {
+      if (!el) return () => {}
+      const on = (e: WheelEvent) => {
+        if (!e.ctrlKey && !e.metaKey) return
+        e.preventDefault()
+        const was = pdf ? shown.current.pdfZoom : shown.current.zoom
+        const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY
+        const next = Math.min(pdf ? 400 : 300, Math.max(25, was * Math.exp(-dy * 0.0015)))
+        if (Math.abs(next - was) < 0.01) return
+        const sc = pdf ? scrollerIn(e.target as HTMLElement, el) : el
+        const r = sc.getBoundingClientRect()
+        const x = e.clientX - r.left, y = e.clientY - r.top, k = next / was
+        const sx = sc.scrollLeft, sy = sc.scrollTop
+        if (pdf) zoomers.current.pdfZoomBy(next)
+        else zoomers.current.zoomBy(next)
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          sc.scrollTop = (sy + y) * k - y
+          sc.scrollLeft = (sx + x) * k - x
+        }))
+      }
+      el.addEventListener('wheel', on, { passive: false })
+      return () => el.removeEventListener('wheel', on)
+    }
+    const offDesk = bind(deskRef.current, false)
+    const offPdf = bind(pdfRef.current, true)
+    return () => { offDesk(); offPdf() }
+  }, [layout, pdfFolded, tab])
+
   const dragSplitter = (e: PointerEvent<HTMLDivElement>) => {
     const startX = e.clientX
     const start = pdfWidth
