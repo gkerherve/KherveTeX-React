@@ -2,7 +2,8 @@
 import { loadSettings, setSetting, setting } from '../platform/settings.ts'
 import { SpellChecker } from './spellchecker.ts'
 import { SpellHighlighter } from './spellcheck.ts'
-import { GrammarChecker } from './grammar.ts'
+import { GrammarChecker, type GrammarDialect } from './grammar.ts'
+import { gunzipSync, strFromU8 } from 'fflate'
 
 let shared: SpellHighlighter | null = null
 
@@ -23,6 +24,34 @@ export function spellHighlighter(): SpellHighlighter {
     })
   }
   return shared
+}
+
+// Spelling in the English chosen (Preferences ▸ Spelling & Grammar, the
+// same choice as grammar): its forms from en-variants.json.gz, loaded with
+// the dictionary.
+export interface SpellingVariants {
+  accept: Record<string, string[]>
+  flag: Record<string, Record<string, string>>
+}
+let variants: Promise<SpellingVariants | null> | null = null
+let spellDialect: GrammarDialect = 'british'
+
+export function variantsFor(table: SpellingVariants | null, d: GrammarDialect): { accept: string[]; flag: Record<string, string> } | null {
+  return table ? { accept: table.accept[d] ?? [], flag: table.flag[d] ?? {} } : null
+}
+
+export function setSpellingDialect(d: GrammarDialect): void {
+  spellDialect = d
+  if (!variants) {
+    variants = fetch(`${import.meta.env.BASE_URL}dict/en-variants.json.gz`)
+      .then(r => r.arrayBuffer())
+      .then(b => {
+        const u = new Uint8Array(b)
+        return JSON.parse(strFromU8(u[0] === 0x1f && u[1] === 0x8b ? gunzipSync(u) : u)) as SpellingVariants
+      })
+      .catch(e => { console.warn('spelling variants unavailable', e); return null })
+  }
+  void variants.then(t => { if (d === spellDialect) spellHighlighter().setVariants(variantsFor(t, d)) })
 }
 
 // The app's one grammar checker (grammar.ts). On or off and the English

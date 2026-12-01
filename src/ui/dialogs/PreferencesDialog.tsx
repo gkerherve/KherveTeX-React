@@ -230,6 +230,8 @@ function Spelling() {
   const [dialect, setDialect] = usePref('grammar/dialect')
   return (<>
     <Group title='Spelling'>
+      <Choice label='English:' value={dialect} options={DIALECTS} onChange={setDialect} />
+      <div className='pf-note'>For spelling and grammar: British English takes colour, centre, analyse and organise (and organize) and flags color; American English the other way round.</div>
       <Check label='Check spelling as you type' value={spell} onChange={setSpell} />
       <Check label='Ignore words in UPPERCASE' value={upper} onChange={setUpper} />
       <Check label='Flag repeated words ("the the")' value={rep} onChange={setRep} />
@@ -240,7 +242,6 @@ function Spelling() {
     <Group title='Grammar'>
       <Check label='Check grammar as you type' value={grammar} onChange={setGrammar}
         note='Grammar and punctuation slips get a blue double underline; right-click one for its fixes. Checked on this computer by Harper: your text never leaves it. English only; long sentences are not flagged.' />
-      <Choice label='English:' value={dialect} options={DIALECTS} onChange={setDialect} />
     </Group>
   </>)
 }

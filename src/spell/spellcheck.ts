@@ -151,7 +151,22 @@ export class SpellHighlighter {
   // The words the user added to the dictionary, in order.
   addedWords(): string[] { return [...this.added] }
 
+  // The English chosen (Preferences ▸ Spelling & Grammar): the forms it
+  // writes that the dictionary lacks (colour, analyse in British English),
+  // and the dictionary words it writes otherwise, with its form (color ->
+  // colour), from en-variants.json.gz (scripts/make_spelling_variants.mjs).
+  private variantAccept = new Set<string>()
+  private variantFlag = new Map<string, string>()
+  setVariants(v: { accept: Iterable<string>; flag: Record<string, string> } | null): void {
+    this.variantAccept = new Set(v?.accept ?? [])
+    this.variantFlag = new Map(Object.entries(v?.flag ?? {}))
+    this.unknownCache.clear()
+    this.changed()
+  }
+
   private lookup(key: string): boolean {
+    if (this.variantFlag.has(key)) return true
+    if (this.variantAccept.has(key)) return false
     let cached = this.unknownCache.get(key)
     if (cached === undefined) {
       cached = this.checker!.unknown([key]).size > 0
@@ -179,12 +194,16 @@ export class SpellHighlighter {
     if (this.checker === null || !word) return []
     const checker = this.checker!
     const key = stripChars(word.toLowerCase(), STRIP)
+    // A word the English chosen writes otherwise: its form first.
+    const own = this.variantFlag.get(key)
     const cands = checker.candidates(key)
-    if (!cands || !cands.size) return []
-    const ranked = [...cands].sort((a, b) => {
+    if ((!cands || !cands.size) && !own) return []
+    const sorted = [...(cands ?? [])].sort((a, b) => {
       const d = checker.wordUsageFrequency(b) - checker.wordUsageFrequency(a)
       return d !== 0 ? d : a < b ? -1 : a > b ? 1 : 0
     })
+    // Each in the English chosen (colur: colour, not color), once.
+    const ranked = [...new Set([...(own ? [own] : []), ...sorted.map(c => this.variantFlag.get(c) ?? c)])]
     const caseMatch = (w: string) => {
       if (pyIsUpper(word)) return w.toUpperCase()
       if (pyIsUpper(word.slice(0, 1))) return capitalize(w)
