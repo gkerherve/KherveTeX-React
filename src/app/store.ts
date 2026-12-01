@@ -36,7 +36,13 @@ export interface AppState {
   // The gallery example the open document was started from (its label),
   // or null: the page view's beta note (ui/pageBeta.ts) follows it.
   example: string | null
+  // Which document this is, new with every document opened or started
+  // (not with an edit, an Overleaf merge or a reload of the same one): an
+  // Untitled document's Overleaf link is its own, never another's.
+  docId?: string
 }
+
+export const newDocId = (): string => Math.random().toString(36).slice(2, 10) + Date.now().toString(36)
 
 type Listener = () => void
 
@@ -77,7 +83,8 @@ export function useApp<T>(select: (s: AppState) => T): T {
 export function replaceDoc(doc: KDocument, extra: Partial<AppState> = {}): void {
   // A new document (a new path, or none) is no longer the example.
   const fresh = 'path' in extra && !('example' in extra) ? { example: null } : {}
-  appStore().set(s => ({ doc, docSerial: s.docSerial + 1, ...fresh, ...extra }))
+  const another = 'path' in extra ? { docId: newDocId() } : {}
+  appStore().set(s => ({ doc, docSerial: s.docSerial + 1, ...fresh, ...another, ...extra }))
 }
 
 // The visual editor reports an edit: same document identity, now dirty.

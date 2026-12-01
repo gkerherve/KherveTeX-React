@@ -6,7 +6,7 @@ import { OPTIONAL_TABS } from '../officeRibbon.ts'
 import { useEffect, useState, type ReactNode } from 'react'
 import type { LayoutMode } from '../../app/store'
 import { runAction } from '../../app/actions'
-import { overleafLinked } from '../../app/actions/overleaf'
+import { overleafAutoSyncOn, overleafLinked } from '../../app/actions/overleaf'
 import { AUTOCORRECT_LIST, pref, prefsChanged, setPref, type TrackLook } from '../../app/prefs'
 import { platform } from '../../platform/index'
 import { setSetting, setting } from '../../platform/settings'
@@ -282,14 +282,14 @@ function Save() {
 
 // Overleaf: AutoSync (the switch on the title bar) and the linked project.
 function OverleafPrefs() {
-  const [on] = usePref('overleaf/auto_sync')
+  const [on, setOn] = useState(overleafAutoSyncOn())
   const [every, setEvery] = usePref('overleaf/sync_minutes')
   const [linked, setLinked] = useState(overleafLinked())
-  const run = async (id: string) => { await runAction(id); setLinked(overleafLinked()) }
+  const run = async (id: string) => { await runAction(id); setLinked(overleafLinked()); setOn(overleafAutoSyncOn()) }
   return (
     <Group title='Overleaf'>
-      <Check label='AutoSync with Overleaf' value={on} onChange={v => { if (v !== on) void run('overleaf_auto_sync') }}
-        note='Co-authors’ changes on Overleaf (text and pictures) come in, and yours, once saved, go out. While you have unsaved changes it waits for the next save.' />
+      <Check label='AutoSync this document with Overleaf' value={on} onChange={v => { if (v !== on) void run('overleaf_auto_sync') }}
+        note='For the open document only (each document has its own switch and project; the others are never touched). Co-authors’ changes on Overleaf (text and pictures) come in, and yours, once saved, go out. While you have unsaved changes it waits for the next save. A document that shares almost nothing with what was last synced is never sent by itself.' />
       <label className='pf-row'><span className='pf-row-label'>Sync every:</span>
         <input type='number' min={1} max={60} value={every || 1} disabled={!on} style={{ width: 60 }}
           onChange={e => setEvery(Math.max(1, Math.min(60, Number(e.target.value) || 1)))} /> minutes</label>

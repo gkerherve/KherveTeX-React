@@ -288,9 +288,13 @@ export async function receive(link: string, token: string, cacheDir: string,
 
 // MainWindow._overleaf_link_key: where the project link is remembered, per
 // document.
-export function linkKey(currentPath: string | null, projectPath: string | null): string {
+// The setting that holds a document's Overleaf project: its file's, its
+// project's, or (Untitled) this very document's - one Untitled document
+// never shares another's link (a new document or an example opened while
+// an Untitled one was linked synced into that project).
+export function linkKey(currentPath: string | null, projectPath: string | null, untitledId = ''): string {
   const where = currentPath || projectPath
-  return where ? `overleaf/${where}` : 'overleaf/untitled'
+  return where ? `overleaf/${where}` : `overleaf/untitled/${untitledId || 'none'}`
 }
 
 // MainWindow._overleaf_cache's folder name: sha1(link)[:12], under

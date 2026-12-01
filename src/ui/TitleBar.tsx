@@ -6,10 +6,10 @@
 // system's does. Shown in the macOS app only (or with ?titlebar in a
 // browser, to try it).
 import { useEffect, useRef, useState } from 'react'
-import { overleafLinked } from '../app/actions/overleaf'
+import { overleafAutoSyncOn, overleafLinked } from '../app/actions/overleaf'
 import { PREFS_EVENT, pref, setPref } from '../app/prefs'
 import { runAction } from '../app/actions'
-import { appStore } from '../app/store'
+import { appStore, useApp } from '../app/store'
 import { isTauri } from '../platform'
 import { Icon } from './icons'
 import { lookupTip, useTipProps } from './Tooltip'
@@ -38,7 +38,9 @@ export function TitleBar() {
     return () => { mo.disconnect(); window.removeEventListener(PREFS_EVENT, on) }
   }, [])
   const autosave = Number(pref('save/autosave_minutes')) > 0
-  const autosync = !!pref('overleaf/auto_sync')
+  // The open document's own AutoSync: another document opened shows its own.
+  useApp(s => `${s.path}|${s.projectPath}|${s.docId}`)
+  const autosync = overleafAutoSyncOn()
   const toggleAutosave = async () => {
     if (autosave) { setPref('save/autosave_minutes', 0); return }
     // AutoSave needs a file to save to: a new document is saved first.
@@ -77,8 +79,8 @@ export function TitleBar() {
         </button>
         <span className='tb-sep' />
         <button type='button' className={'tb-autosave' + (autosync ? ' on' : '')} role='switch' aria-checked={autosync}
-          title={autosync ? 'Overleaf AutoSync is on: every minute, co-authors\' changes on Overleaf come in and yours (once saved) go out. Click to turn it off.'
-            : 'Overleaf AutoSync is off. Turn it on to keep this document and its Overleaf project the same, every minute (the first time, it asks for the project).'}
+          title={autosync ? 'Overleaf AutoSync is on for this document: every minute, co-authors\' changes on Overleaf come in and yours (once saved) go out. Your other documents are not touched. Click to turn it off.'
+            : 'Overleaf AutoSync is off for this document. Turn it on to keep this document (only this one) and its Overleaf project the same, every minute (the first time, it asks for the project).'}
           onClick={() => { void runAction('overleaf_auto_sync') }}>
           <span className='tb-autosave-label'>Overleaf</span>
           <span className='tb-switch'><i /></span>

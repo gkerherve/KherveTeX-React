@@ -234,7 +234,11 @@ describe('overleaf', () => {
   it('remembers the link per document and caches by sha1 of the link', async () => {
     expect(overleaf.linkKey('/a/b.ktex', '/a/p.ktex')).toBe('overleaf//a/b.ktex')
     expect(overleaf.linkKey(null, '/a/p.ktex')).toBe('overleaf//a/p.ktex')
-    expect(overleaf.linkKey(null, null)).toBe('overleaf/untitled')
+    // An Untitled document's link is its own: two never share one (a new
+    // document or an example opened synced into the last one's project).
+    expect(overleaf.linkKey(null, null, 'a1')).toBe('overleaf/untitled/a1')
+    expect(overleaf.linkKey(null, null, 'b2')).not.toBe(overleaf.linkKey(null, null, 'a1'))
+    expect(overleaf.linkKey(null, null)).toBe('overleaf/untitled/none')
     const link = 'https://www.overleaf.com/project/0123456789abcdef01234567'
     expect(await overleaf.cacheKey(link)).toBe(createHash('sha1').update(link).digest('hex').slice(0, 12))
   })

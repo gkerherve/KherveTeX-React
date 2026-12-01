@@ -4,7 +4,7 @@ import App from './App'
 import { showWelcome, startFileService } from './app/actions/file'
 import { startCompileService } from './app/compile'
 import { scheduleUpdates } from './app/actions/updater'
-import { initStore } from './app/store'
+import { initStore, newDocId } from './app/store'
 import { startMcpIfEnabled } from './mcp/service'
 import { loadSettings, setting } from './platform/settings'
 import { applyPrefs } from './app/prefs'
@@ -36,7 +36,7 @@ if (location.hash === SPLASH_HASH) {
     path: null, dirty: false, project: null, projectPath: null, chapterIndex: 0,
     tab: 'visual', layout: 'side', autoCompile: true,
     compile: { running: false, ok: null, log: '', pdf: null, serial: 0 },
-    status: '', docSerial: 0, example: null,
+    status: '', docSerial: 0, example: null, docId: newDocId(),
   })
 
   createRoot(document.getElementById('root')!).render(

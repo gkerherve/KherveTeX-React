@@ -468,3 +468,22 @@ export function baseFromJson(text: string): (OverleafBase & Record<string, unkno
     return null
   }
 }
+
+// How much of what was last synced the open document still has: the share
+// of the base's paragraphs and headings (20 characters or more) whose text,
+// or its first or last 30 characters, is in it. A document sharing almost
+// nothing is another document, not an edit of this one (an example opened,
+// a new document): AutoSync never sends it (actions/overleaf.ts).
+export function sharedWithBase(base: OverleafBase, ours: Document): number {
+  const textOf = (v: unknown): string => (Array.isArray(v) ? v.map(textOf).join(' ')
+    : v && typeof v === 'object' ? [(v as { text?: unknown }).text, (v as { latex?: unknown }).latex].filter(x => typeof x === 'string').join(' ')
+      + ' ' + textOf((v as { children?: unknown }).children ?? []) + ' ' + textOf((v as { items?: unknown }).items ?? [])
+      : '')
+  const norm = (b: Block) => textOf(b).toLowerCase().replace(/\s+/g, ' ').trim()
+  const theirs = base.doc.children.map(norm).filter(t => t.length >= 20)
+  if (theirs.length < 3) return 1
+  const mine = ours.children.map(norm).filter(t => t.length >= 10)
+  const whole = new Set(mine), heads = new Set(mine.map(t => t.slice(0, 30))), tails = new Set(mine.map(t => t.slice(-30)))
+  const kept = theirs.filter(t => whole.has(t) || heads.has(t.slice(0, 30)) || tails.has(t.slice(-30))).length
+  return kept / theirs.length
+}

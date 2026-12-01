@@ -20,12 +20,12 @@ import { loadSettings, setSetting, setting } from '../../platform/settings'
 import { askOverleaf } from '../../ui/dialogs/OverleafDialog'
 import { registerActions } from '../actions'
 import { appStore, replaceDoc } from '../store'
-import { pref, setPref } from '../prefs'
+import { PREFS_EVENT, pref } from '../prefs'
 import type { Document } from '../../core/model'
 import { describeMerge } from '../../core/docMerge'
 import { importTex } from '../../core/importers'
 import type { MainFile } from '../../core/overleaf'
-import { baseFromJson, baseToJson, changedOnOverleaf, figuresByContent, figuresByPath, mergeOverleafVersion, picturesFor, sentBase,
+import { baseFromJson, baseToJson, changedOnOverleaf, figuresByContent, figuresByPath, mergeOverleafVersion, picturesFor, sentBase, sharedWithBase,
   type OverleafBase } from '../../core/overleafMerge'
 import { strip } from '../../core/py'
 import { names } from '../collab'
@@ -105,7 +105,28 @@ function io(): OverleafIo {
 // as one, by its main document.
 function overleafLinkKey(): string {
   const s = appStore().get()
-  return s.projectPath ? overleaf.linkKey(s.projectPath, null) : overleaf.linkKey(s.path, s.projectPath)
+  return s.projectPath ? overleaf.linkKey(s.projectPath, null) : overleaf.linkKey(s.path, s.projectPath, s.docId)
+}
+
+// AutoSync is the open document's own (the switch on the title bar): on
+// for it, it says nothing of the others. Kept beside its link. A saved
+// document that synced while AutoSync was one switch for all keeps it.
+const autoKey = () => `${overleafLinkKey()}#autosync`
+export function overleafAutoSyncOn(): boolean {
+  try {
+    const h = host()
+    if (!h.settingValue(overleafLinkKey())) return false
+    const v = h.settingValue(autoKey())
+    if (v !== null) return v === 'on'
+    const s = appStore().get()
+    return !!pref('overleaf/auto_sync') && !!(s.path || s.projectPath)
+  } catch {
+    return false
+  }
+}
+function setAutoSync(on: boolean): void {
+  host().setSettingValue(autoKey(), on ? 'on' : 'off')
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(PREFS_EVENT))
 }
 
 // The Git token is one per Overleaf account: remembered in the system
@@ -260,6 +281,22 @@ onAfterSave(async (folder, name) => {
   // A document saved for the first time keeps its Overleaf project.
   const h = host()
   if (!h.settingValue(overleaf.linkKey(path, null))) h.setSettingValue(overleaf.linkKey(path, null), link)
+})
+
+// An Untitled document saved: its link and its AutoSync go with it to its
+// file (they were its own, by its identity).
+onAfterSave(async (folder, name) => {
+  const s = appStore().get()
+  if (s.projectPath) return
+  const h = host()
+  const was = overleaf.linkKey(null, null, s.docId)
+  const link = h.settingValue(was)
+  if (!link) return
+  const path = join(folder, name)
+  if (!h.settingValue(overleaf.linkKey(path, null))) h.setSettingValue(overleaf.linkKey(path, null), link)
+  const auto = h.settingValue(`${was}#autosync`)
+  if (auto && h.settingValue(`${overleaf.linkKey(path, null)}#autosync`) === null) h.setSettingValue(`${overleaf.linkKey(path, null)}#autosync`, auto)
+  h.setSettingValue(was, '')
 })
 
 // The pictures of the open document, read where they are.
@@ -580,7 +617,20 @@ async function overleafSend(auto = false): Promise<void> {
       const folder = await overleaf.openProject(link, token, await overleafCache(link), gitIo)
       const main = await overleaf.readMain(folder, gitIo)
       const base = await loadBase(link)
-      if (main && base && await changedOnOverleaf(base, main.tex, theirReader(folder, gitIo))) {
+      // Another document altogether (not this one, edited): never synced
+      // by itself, and only on a yes by hand.
+      if (base && attempt === 0 && !overwrite && sharedWithBase(base, appStore().get().doc) < 0.25) {
+        stop()
+        if (auto) {
+          appStore().set({ status: `Overleaf AutoSync held: the open document shares almost nothing with ${projectLabel(link)} as last synced. Sync by hand to send it anyway.` })
+          return
+        }
+        overwrite = await question('Send to Overleaf',
+          `The open document shares almost nothing with what was last synced with ${projectLabel(link)}: it looks like another document.\n\n`
+          + 'Send it to that project anyway? Its text would replace the project\'s (Overleaf keeps the old one in its History).')
+        if (!overwrite) return
+      }
+      if (main && base && !overwrite && await changedOnOverleaf(base, main.tex, theirReader(folder, gitIo))) {
         const r = await bringIn(link, folder, main, base, gitIo, true)
         if (r && r.clashes) {
           stop()
@@ -683,7 +733,7 @@ async function overleafGet(): Promise<void> {
 let lastLook = 0
 
 async function look(force = false): Promise<void> {
-  if (!pref('overleaf/auto_sync')) return
+  if (!overleafAutoSyncOn()) return
   if (busy || (typeof document !== 'undefined' && document.hidden)) return
   const every = Math.max(1, Number(pref('overleaf/sync_minutes')) || 1)
   if (!force && Date.now() - lastLook < every * 60_000 - 5_000) return
@@ -753,10 +803,16 @@ async function overleafSync(auto = false): Promise<void> {
 
 // AutoSync on: link (and send) first when the document has no project yet.
 async function toggleAutoSync(): Promise<void> {
-  if (pref('overleaf/auto_sync')) { setPref('overleaf/auto_sync', false); return }
-  setPref('overleaf/auto_sync', true)
-  if (!(await loadBase(host().settingValue(overleafLinkKey()) ?? '').catch(() => null)) && !inProject()) await overleafSync()
-  else void look(true)
+  if (overleafAutoSyncOn()) { setAutoSync(false); return }
+  // Not linked yet: link this document (and sync it) first; on only once
+  // it is.
+  if (!(await loadBase(host().settingValue(overleafLinkKey()) ?? '').catch(() => null)) && !inProject()) {
+    await overleafSync()
+    if (host().settingValue(overleafLinkKey())) setAutoSync(true)
+    return
+  }
+  setAutoSync(true)
+  void look(true)
 }
 
 if (typeof window !== 'undefined') setInterval(() => { void look() }, 60_000)
