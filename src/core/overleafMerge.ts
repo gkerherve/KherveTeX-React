@@ -119,14 +119,20 @@ export interface TheirChanges {
 // The base document with what they changed on Overleaf (their main.tex
 // against the base's) made in it. `baseDir` and `fs` are where the LaTeX's
 // \input files and pictures are (the Overleaf project's folder).
-// LaTeX keeps who made a tracked change, not when: a change read back from
-// their LaTeX takes its time from the same change in this document.
+// LaTeX keeps who made a tracked change or a comment, not when: one read
+// back from their LaTeX takes its time from the same one in this document.
+const plainOf = (v: unknown): string => (Array.isArray(v) ? v.map(plainOf).join('')
+  : v && typeof v === 'object' ? ((v as { text?: string }).text ?? plainOf((v as { children?: unknown }).children ?? [])) : '')
+type CommentLike = { author?: string; note?: string; children?: unknown }
+// The same comment: its author, note and text, or (the note edited) its author and text.
+const commentKeys = (n: CommentLike) => [`C|${n.author}|${n.note}|${plainOf(n.children)}`, `C|${n.author}|${plainOf(n.children)}`]
 function changeTimes(blocks: Block[]): Map<string, string> {
   const times = new Map<string, string>()
   const walk = (v: unknown): void => {
     if (Array.isArray(v)) { v.forEach(walk); return }
     if (!v || typeof v !== 'object') return
-    const n = v as { type?: string; text?: string; marks?: string[] }
+    const n = v as { type?: string; text?: string; marks?: string[]; timestamp?: string }
+    if (n.type === 'Comment' && n.timestamp) for (const k of commentKeys(n as CommentLike)) if (!times.has(k)) times.set(k, n.timestamp)
     if (n.type === 'Text' && n.marks) {
       for (const m of n.marks) {
         const bar = m.indexOf('|')
@@ -143,7 +149,8 @@ function withTimes(block: Block, times: Map<string, string>): Block {
   const fix = (v: unknown): void => {
     if (Array.isArray(v)) { v.forEach(fix); return }
     if (!v || typeof v !== 'object') return
-    const n = v as { type?: string; text?: string; marks?: string[] }
+    const n = v as { type?: string; text?: string; marks?: string[]; timestamp?: string }
+    if (n.type === 'Comment' && !n.timestamp) n.timestamp = commentKeys(n as CommentLike).map(k => times.get(k)).find(Boolean) ?? ''
     if (n.type === 'Text' && n.marks) {
       n.marks = n.marks.map(m => (/^(?:ins|del):[^|]*\|$/.test(m) ? times.get(`${m.slice(0, -1)}|${n.text}`) ?? m : m))
     }

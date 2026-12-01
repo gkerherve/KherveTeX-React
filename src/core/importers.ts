@@ -9,7 +9,7 @@
 import * as M from './model.ts'
 import type { Block, Document, Inline, Mark, Table, Text } from './model.ts'
 import { DEFAULT_PACKAGES } from './model.ts'
-import { KT_UNICODE_BLOCK, REVIEW_PREAMBLE } from './serializer.ts'
+import { KT_UNICODE_BLOCK, REVIEW_PREAMBLE, REVIEW_PREAMBLE_V1, escapeText } from './serializer.ts'
 import {
   capitalize, isAlpha, lstrip, pyFloatParse, pyIntParse, pyRe, pyRound, reEscape, reFindall,
   reFullmatch, reMatch, reSearch, reSplit, reSub, rstrip, splitlines, strip,
@@ -587,6 +587,37 @@ function changeAuthor(opts: string | null): string {
   const id = /(?:^|,)\s*id\s*=\s*([^,]*)/.exec(opts ?? '')?.[1]?.trim() ?? ''
   return changeAuthors.get(id) ?? (id || 'Overleaf')
 }
+// A key's value in a [key=value, ...] option list: {braced} or bare.
+function optValue(opts: string | null, key: string): string {
+  const o = opts ?? ''
+  const m = new RegExp(`(?:^|,)\\s*${key}\\s*=\\s*`).exec(o)
+  if (!m) return ''
+  const at = m.index + m[0].length
+  if (o[at] === '{') return consumeBraced(o, at)[0] ?? ''
+  return (o.slice(at).split(',')[0] ?? '').trim()
+}
+// A note's LaTeX as its text: lines broken by \newline or \par.
+function noteText(t: string): string {
+  return t.split(/\\(?:newline|par)(?![A-Za-z])\s*/).map(line => parseInlines(line)
+    .map(n => (n.type === 'Text' ? n.text : '')).join('')).join('\n')
+}
+// A table cell's \highlight comments as kTeX keeps them in a cell's LaTeX
+// (\kcomment, which the editor reads; serializer.ts writes them out).
+function cellComments(cell: string): string {
+  if (!cell.includes('\\highlight')) return cell
+  let out = '', i = 0
+  for (;;) {
+    const at = cell.indexOf('\\highlight', i)
+    if (at < 0) return out + cell.slice(i)
+    if (/[A-Za-z]/.test(cell[at + 10] ?? '')) { out += cell.slice(i, at + 10); i = at + 10; continue }
+    const [opts, j0] = bracketOpt(cell, at + 10)
+    const [text, j1] = consumeBraced(cell, j0)
+    if (text === null) { out += cell.slice(i, at + 10); i = at + 10; continue }
+    const note = optValue(opts, 'comment').replace(/\\newline\s*/g, '\\par ')
+    out += cell.slice(i, at) + `\\kcomment{${escapeText(changeAuthor(opts))}}{}{${note}}{${text}}`
+    i = j1
+  }
+}
 // An optional [..] argument at i (balanced), or null.
 function bracketOpt(s: string, i: number): [string | null, number] {
   if (s[i] !== '[') return [null, i]
@@ -682,8 +713,17 @@ function matchMacro(s: string, i: number): [Inline | Inline[], number] | null {
     }
     return [flattenSingle(children), end]
   }
+  if (name === 'highlight') {
+    // The changes package's comment on a stretch of text, as kTeX writes
+    // comments: \highlight[id=AnnLee, comment={note}]{text}.
+    const [opts, j0] = bracketOpt(s, after)
+    const [text, j1] = consumeBraced(s, j0)
+    if (text === null) return null
+    const c = M.comment(parseInlines(text), { author: changeAuthor(opts), note: noteText(optValue(opts, 'comment')), timestamp: '' })
+    return [c, j1]
+  }
   if (name === 'kcomment') {
-    // \kcomment[timestamp]{author}{date}{note}{text} (serializer.ts).
+    // kTeX's comments before v653: \kcomment[timestamp]{author}{date}{note}{text}.
     let j = after, ts = ''
     if (s[j] === '[') {
       const close = s.indexOf(']', j)
@@ -698,9 +738,7 @@ function matchMacro(s: string, i: number): [Inline | Inline[], number] | null {
       args.push(arg)
       j = end
     }
-    const plain = (t: string) => t.split('\\par ').map((line) => parseInlines(line)
-      .map((n) => (n.type === 'Text' ? n.text : '')).join('')).join('\n')
-    return [M.comment(parseInlines(args[3]), { author: plain(args[0]), note: plain(args[2]), timestamp: ts }), j]
+    return [M.comment(parseInlines(args[3]), { author: noteText(args[0]), note: noteText(args[2]), timestamp: ts }), j]
   }
   if (name === 'added' || name === 'deleted' || name === 'replaced') {
     // The changes package: \added[id=X]{new}, \deleted[id=X]{old},
@@ -731,8 +769,7 @@ function matchMacro(s: string, i: number): [Inline | Inline[], number] | null {
     const author = name === 'todo'
       ? (/(?:^|,)\s*author\s*=\s*(?:\{([^}]*)\}|([^,]*))/.exec(opts ?? '')?.slice(1).find(x => x !== undefined)?.trim() || 'Overleaf')
       : changeAuthor(opts)
-    const plain = parseInlines(note).map(n => (n.type === 'Text' ? n.text : n.type === 'InlineRaw' ? '' : '')).join('')
-    const c = M.comment([], { author, note: strip(plain), timestamp: '' })
+    const c = M.comment([], { author, note: strip(noteText(note)), timestamp: '' })
     UNANCHORED.add(c)
     return [c, j1]
   }
@@ -1333,7 +1370,7 @@ function parseTabular(alignSpec: string, body: string): Table {
         if (txt || rs > 1) merges.push([r, c, rs, cs])
       }
       if (color) shading[`${r},${c}`] = color
-      out.push(txt)
+      out.push(cellComments(txt))
       for (let k = 0; k < cs - 1; k++) out.push('')
     }
     outRows.push(out)
@@ -1507,7 +1544,12 @@ export function importTex(texSource: string, baseDir: string | null = null, fs: 
   if (opts.keepRemarks) texSource = keepRemarks(texSource)
   // The review column is written back by the serializer while there are
   // comments: never kept as the document's own preamble.
-  texSource = texSource.replace(REVIEW_PREAMBLE, '')
+  texSource = texSource.replace(REVIEW_PREAMBLE, '').replace(REVIEW_PREAMBLE_V1, '')
+  // The changes package as kTeX sets it up (serializer changesPreamble):
+  // written again for the tracked changes and comments in the document, and
+  // twice \definechangesauthor stops the compile. Its authors were read
+  // above (readChangeAuthors).
+  texSource = texSource.replace(/^(?:\\usepackage\[(?:final|markup=underlined,authormarkup=none(?:,authormarkuptext=name,commandnameprefix=ifneeded)?)\]\{changes\}|\\definecolor\{kt(?:inserted|deleted)\}\{HTML\}\{[0-9A-F]{6}\}|\\setaddedmarkup\{(?:#1|\{\\color\{ktinserted\}\\uline\{#1\}\})\}|\\setdeletedmarkup\{(?:|\{\\color\{ktdeleted\}\\sout\{#1\}\})\}|\\definechangesauthor\[name=\{[^}]*\}, color=[^\]]*\]\{[A-Za-z]+\})[ \t]*\n/gm, '')
   // The characters each engine is given (serializer's withUnicodeFallbacks):
   // written again on export.
   texSource = texSource.replace(KT_UNICODE_BLOCK, '')

@@ -8,7 +8,7 @@
 import type { Mark as PMMark, Node as PMNode } from 'prosemirror-model'
 import { TableMap } from 'prosemirror-tables'
 import * as M from '../core/model.ts'
-import { escapeText, serializeInlines } from '../core/serializer.ts'
+import { cellKcomment, escapeText } from '../core/serializer.ts'
 import { schema, TEXT_MARKS, VALUE_MARKS } from './schema.ts'
 
 let gidCounter = 1
@@ -141,8 +141,7 @@ function withCellComments(cell: PMNode, base: string): string {
     let i = out.indexOf(esc, at), sub = esc
     if (i < 0) { i = out.indexOf(w.text, at); sub = w.text }
     if (i < 0) continue
-    const kc = serializeInlines([M.comment([M.text('\u0000')], { note: w.note, author: w.author, timestamp: w.timestamp })])
-    const wrapped = kc.replace('\u0000', sub)
+    const wrapped = cellKcomment(w.author, w.note, w.timestamp, sub)
     out = out.slice(0, i) + wrapped + out.slice(i + sub.length)
     at = i + wrapped.length
   }

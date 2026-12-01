@@ -1,8 +1,8 @@
 // Comments and tracked changes with Overleaf, with a real git: a bare
 // repository stands for the Overleaf project, a clone of it for a co-author
 // on overleaf.com. Overleaf's own Review panel never reaches git, so what
-// travels is the LaTeX: \kcomment, the changes package's \added and
-// \deleted, a co-author's \todo, and their % lines (never wiped out).
+// travels is the LaTeX: the changes package's \highlight (comments), \added
+// and \deleted, a co-author's \todo, and their % lines (never wiped out).
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -147,7 +147,7 @@ describe.skipIf(!hasGit)('comments and tracked changes with Overleaf, with a rea
     const s = start('sent')
     await s.send()
     const tex = texOf(s)
-    expect(tex).toContain(`\\kcomment[${T0}]{Gwil Kerherve}{30 Nov 2026}{Check this number}{the yield}`)
+    expect(tex).toContain('\\highlight[id=GwilKerherve, comment={Check this number}]{the yield}')
     expect(tex).toContain('\\added[id=GwilKerherve]{something}\\deleted[id=GwilKerherve]{old}')
     expect(tex).toContain('\\definechangesauthor[name={Gwil Kerherve}')
     const n = s.commits()
@@ -192,22 +192,22 @@ describe.skipIf(!hasGit)('comments and tracked changes with Overleaf, with a rea
   it('a co-author takes your comment out: the text stays, the comment goes', async () => {
     const s = start('resolve')
     await s.send()
-    s.coAuthor(w => edit(w, t => t.replace(/\\kcomment\[[^\]]*\]\{[^}]*\}\{[^}]*\}\{[^}]*\}\{the yield\}/, 'the yield')))
+    s.coAuthor(w => edit(w, t => t.replace('\\highlight[id=GwilKerherve, comment={Check this number}]{the yield}', 'the yield')))
     await s.send()
     expect(comments(s.ours)).toEqual([])
     expect(plain(inlinesOf(s.ours))).toContain('The first paragraph says the yield was high this year.')
   })
 
-  it('a co-author writes a \\kcomment, even inside your tracked insertion', async () => {
+  it('a co-author writes a \\highlight comment (or a \\kcomment), even inside your tracked insertion', async () => {
     const s = start('theirs')
     await s.send()
     s.coAuthor(w => edit(w, t => t.replace('{something}', '{\\kcomment{Ann Lee}{}{Too vague?}{something}}')
-      .replace('nobody comments on', '\\kcomment{Ann Lee}{}{Really?}{nobody} comments on')))
+      .replace('nobody comments on', '\\highlight[id=GwilKerherve, comment={Really?}]{nobody} comments on')))
     await s.send()
     expect(comments(s.ours).map(c => [c.author, c.note, plain(c.children)])).toEqual([
       ['Gwil Kerherve', 'Check this number', 'the yield'],
       ['Ann Lee', 'Too vague?', 'something'],
-      ['Ann Lee', 'Really?', 'nobody'],
+      ['Gwil Kerherve', 'Really?', 'nobody'],
     ])
     const inside = comments(s.ours)[1].children[0] as M.Text
     expect(inside.marks).toEqual([`ins:Gwil%20Kerherve|${T0}`])

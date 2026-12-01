@@ -125,6 +125,27 @@ let tocUnnumbered = false
 export function changeAuthorId(author: string): string {
   return (author.normalize('NFD').replace(/[^A-Za-z]/g, '') || 'anon').slice(0, 24)
 }
+// A comment as the changes package writes it: \highlight[id=AnnLee,
+// comment={note}]{text}. `note` and `body` are LaTeX already; a new line of
+// the note is \newline (\par may not stand in an option).
+export function commentLatex(author: string, note: string, body: string): string {
+  const n = note.replace(/\\par\s*/g, '\n').replaceAll('\n', '\\newline ')
+  return `\\highlight[id=${changeAuthorId(author)}${n ? `, comment={${n}}` : ''}]{${body}}`
+}
+// \kcomment[timestamp]{author}{date}{note}{text}: how a table cell's LaTeX
+// keeps a comment inside kTeX (the editor reads it there), written out as
+// the changes package's \highlight.
+const CELL_G = String.raw`((?:[^{}]|\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\})*)`
+export const CELL_KCOMMENT_RE = new RegExp(String.raw`\\kcomment(?:\[([^\]]*)\])?\{` + CELL_G + String.raw`\}\{` + CELL_G + String.raw`\}\{` + CELL_G + String.raw`\}\{` + CELL_G + String.raw`\}`, 'g')
+export function cellKcomment(author: string, note: string, timestamp: string, body: string): string {
+  const ts = timestamp.replace(/[\]{}%\\]/g, '')
+  return `\\kcomment${ts ? `[${ts}]` : ''}{${escapeText(author)}}{${commentDate(timestamp)}}` +
+    `{${escapeText(note).replaceAll('\n', '\\par ')}}{${body}}`
+}
+const unescapeName = (t: string) => t.replace(/\\([&%$#_{}])/g, '$1').replace(/\\textbackslash\{\}/g, '\\')
+function cellComments(t: string): string {
+  return t.includes('\\kcomment') ? t.replace(CELL_KCOMMENT_RE, (_m, _ts, author, _date, note, text) => commentLatex(unescapeName(author), note, text)) : t
+}
 function trackMarks(marks: string[], body: string): string {
   const ins = marks.find(m => m.startsWith('ins:'))
   const del = marks.find(m => m.startsWith('del:'))
@@ -201,13 +222,19 @@ function tableChangeAuthors(doc: Document): string[] {
 
 // The changes package and its authors, as the markup shown asks.
 const CHANGE_COLORS = ['blue', 'red!80!black', 'green!50!black', 'orange', 'violet', 'teal']
-function changesPreamble(authors: string[], mode: string): string {
-  if (!authors.length || mode === 'original') return ''
-  const lines = [mode === 'simple' || mode === 'none' ? '\\usepackage[final]{changes}' : '\\usepackage[markup=underlined,authormarkup=none]{changes}']
+function changesPreamble(authors: string[], mode: string, comments = false): string {
+  if (!comments && (!authors.length || mode === 'original')) return ''
+  const plain = mode === 'simple' || mode === 'none' || mode === 'original'
+  // Comments need the package as a draft (final takes them out): the
+  // simple markup's tracked changes are then shown as final shows them.
+  const lines = comments
+    ? ['\\usepackage[markup=underlined,authormarkup=none,authormarkuptext=name,commandnameprefix=ifneeded]{changes}',
+      ...(plain ? ['\\setaddedmarkup{#1}', '\\setdeletedmarkup{}'] : [])]
+    : [plain ? '\\usepackage[final]{changes}' : '\\usepackage[markup=underlined,authormarkup=none]{changes}']
   // As the page shows them: an insertion underlined in blue, a deletion
   // struck through in red, whoever made it (the author's colour, which
   // the package gives both, made the first author's deletions blue).
-  if (mode !== 'simple' && mode !== 'none') {
+  if (!plain) {
     lines.push('\\definecolor{ktinserted}{HTML}{1A5FD0}', '\\definecolor{ktdeleted}{HTML}{C62828}',
       '\\setaddedmarkup{{\\color{ktinserted}\\uline{#1}}}', '\\setdeletedmarkup{{\\color{ktdeleted}\\sout{#1}}}')
   }
@@ -298,15 +325,11 @@ export function serializeInline(node: Inline): string {
       return node.latex
     case 'Highlight':
       return `\\colorbox{hl${capitalize(node.color)}}{${serializeInlines(node.children)}}`
-    case 'Comment': {
-      // \kcomment[timestamp]{author}{date}{note}{text}: a numbered marker
-      // after the text and the note in the review column (reviewPreamble).
-      // The timestamp is for the importer only; the date is what prints.
-      const body = serializeInlines(node.children)
-      const ts = node.timestamp.replace(/[\]{}%\\]/g, '')
-      return `\\kcomment${ts ? `[${ts}]` : ''}{${escapeText(node.author)}}{${commentDate(node.timestamp)}}` +
-        `{${escapeText(node.note).replaceAll('\n', '\\par ')}}{${body}}`
-    }
+    case 'Comment':
+      // The changes package's comment on a stretch of text (as tracked
+      // changes are its \added and \deleted): a numbered marker after the
+      // text and the note in the review column (reviewPreamble).
+      return commentLatex(node.author, escapeText(node.note), serializeInlines(node.children))
   }
   throw new TypeError(`Unknown inline node: ${(node as { type: string }).type}`)
 }
@@ -696,7 +719,7 @@ function mergeMaps(node: Table): [Anchors, Covered] {
 const percent = (t: string) => (t || '').replace(/(?<!\\)%/g, '\\%')
 
 function cellLatex(node: Table, r: number, c: number, raw: string): string {
-  let t = percent(raw)
+  let t = cellComments(percent(raw))
   const color = node.shading[key(r, c)]
   if (node.header && r === 0 && t && !t.includes('\\textbf{')) t = `\\textbf{${t}}`
   if (color) t = `\\cellcolor[HTML]{${lstrip(color, '#').toUpperCase()}}${t}`
@@ -1108,29 +1131,32 @@ function withUrlBreaking(packages: string, ...scanned: string[]): string {
   return packages
 }
 
-// (highlight colours used, has comments), anywhere in the document: list
-// items, quotes, boxes, footnotes and table cells too (a comment the
-// preamble missed printed its \kcomment arguments as raw text).
-function collectReviewUsage(doc: Document): [Set<string>, boolean] {
+// (highlight colours used, has comments, their authors), anywhere in the
+// document: list items, quotes, boxes, footnotes and table cells too (a
+// comment the preamble missed printed its arguments as raw text).
+function collectReviewUsage(doc: Document): [Set<string>, boolean, string[]] {
   const colors = new Set<string>()
   let hasComments = false
+  const authors: string[] = []
+  const author = (a: string) => { if (!authors.includes(a)) authors.push(a) }
   const walk = (v: unknown): void => {
     if (Array.isArray(v)) { for (const x of v) walk(x); return }
     if (!v || typeof v !== 'object') return
     const node = v as { type?: unknown; color?: unknown; rows?: unknown }
     if (node.type === 'Highlight' && typeof node.color === 'string') colors.add(node.color)
-    else if (node.type === 'Comment') hasComments = true
+    else if (node.type === 'Comment') { hasComments = true; author(String((node as { author?: unknown }).author ?? '')) }
     // A table's cells are LaTeX already (an import from Word keeps its
     // highlights there): their \colorbox{hlYellow} needs the colour too.
     if (node.type === 'Table' && Array.isArray(node.rows)) {
       for (const row of node.rows) for (const cell of row) {
         for (const m of String(cell).matchAll(/\\colorbox\{hl([A-Za-z]+)\}/g)) colors.add(m[1].toLowerCase())
+        for (const m of String(cell).matchAll(CELL_KCOMMENT_RE)) { hasComments = true; author(unescapeName(m[2])) }
       }
     }
     for (const x of Object.values(v)) if (x && typeof x === 'object') walk(x)
   }
   walk(doc.children)
-  return [colors, hasComments]
+  return [colors, hasComments, authors]
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -1145,10 +1171,55 @@ export function commentDate(ts: string): string {
 
 // The review column: comments print as numbered markers after the text
 // and notes beside it, in a grey column added to the right of the page.
+// The comments are the changes package's (loaded before it, see
+// changesPreamble); this draws them.
 // The page itself (text block, margins, line and page breaks) is the one
 // without comments; only the paper grows by the column's width. Guarded,
 // so a .tex that already carries it (an import) does not widen twice.
 export const REVIEW_PREAMBLE = String.raw`\usepackage{xcolor}
+\usepackage[normalem]{ulem}
+\usepackage{tikz}
+\ifdefined\kRevComment\else
+\definecolor{kRevBar}{HTML}{C8650A}
+\definecolor{kRevPane}{HTML}{F3F4F6}
+\definecolor{kRevLine}{HTML}{F5A623}
+\newcounter{kcomment}
+\newif\ifkRevInline
+\newlength\kRevPaneW \setlength\kRevPaneW{6.2cm}
+\makeatletter
+\AtBeginDocument{\@mparswitchfalse
+  \addtolength\paperwidth{\kRevPaneW}%
+  \ifdefined\pdfpagewidth\setlength\pdfpagewidth{\paperwidth}\fi
+  \setlength\marginparsep{\dimexpr\paperwidth-\kRevPaneW-1in-\hoffset-\oddsidemargin-\textwidth+0.45cm\relax}%
+  \setlength\marginparwidth{\dimexpr\kRevPaneW-0.9cm\relax}%
+  \let\kRev@fn\@footnotetext\long\def\@footnotetext#1{\kRev@fn{\kRevInlinetrue#1}}}
+% In a float (a table, a figure) or a box, where \marginpar cannot go.
+\def\kRevWhere{\ifinner\kRevInlinetrue\fi\ifnum\@floatpenalty<\z@\kRevInlinetrue\fi\ifdefined\@captype\kRevInlinetrue\fi
+  \edef\kRev@in{\noexpand\in@{,\@currenvir,}{,document,itemize,enumerate,description,quote,quotation,center,flushleft,flushright,multicols,}}%
+  \kRev@in\ifin@\else\kRevInlinetrue\fi}
+\makeatother
+\AddToHook{shipout/background}{\put(\dimexpr\paperwidth-\kRevPaneW\relax,-\paperheight){\color{kRevPane}\rule{\kRevPaneW}{\paperheight}}%
+  \put(\dimexpr\paperwidth-\kRevPaneW\relax,-\paperheight){\color{black!12}\rule{0.4pt}{\paperheight}}}
+\newcommand\kRevBadge{\tikz[baseline=-0.6ex]\node[circle,fill=kRevBar,text=white,inner sep=0.8pt,minimum size=1.15em,font=\sffamily\bfseries\tiny]{\thekcomment};}
+\newcommand\kRevMark[1]{\bgroup\markoverwith{\textcolor{kRevLine}{\rule[-0.45ex]{2pt}{0.9pt}}}\ULon{#1}}
+% In a footnote, a table, a caption or a box there is no \marginpar: the
+% note is drawn in the review column all the same, level with its line.
+\newcommand\kRevNote[3]{{\normalcolor\sffamily\footnotesize{\color{kRevBar}\vrule width 1.8pt}\hspace{6pt}%
+  \parbox[t]{\dimexpr\kRevPaneW-0.9cm-9pt}{\raggedright\kRevBadge\enspace{\bfseries #1}\hfill{\scriptsize\color{black!45}#2}\par\vspace{2pt}#3}}}
+\newcommand\kRevComment[2]{\refstepcounter{kcomment}\,\raisebox{0.6ex}{\kRevBadge}%
+  {\kRevWhere\ifkRevInline\begin{tikzpicture}[remember picture,overlay]%
+  \node[anchor=north west,inner sep=0pt] at ([xshift=-\kRevPaneW+0.45cm]current page.east |- 0,0.75em) {\kRevNote{#2}{}{#1}};%
+  \end{tikzpicture}\else
+  \marginpar{\normalcolor\sffamily\footnotesize{\color{kRevBar}\vrule width 1.8pt}\hspace{6pt}%
+  \parbox[t]{\dimexpr\marginparwidth-9pt}{\raggedright\kRevBadge\enspace{\bfseries #2}\par\vspace{2pt}#1}}\fi}}
+% The changes package's \highlight[id=X, comment={note}]{text} and
+% \comment[id=X]{note} draw in it.
+\sethighlightmarkup{\kRevMark{#1}}
+\setcommentmarkup{\kRevComment{#1}{#3}}
+\fi`
+// The review column as kTeX wrote it before v653 (\kcomment): taken out
+// of a .tex kTeX made then, as the one above is.
+export const REVIEW_PREAMBLE_V1 = String.raw`\usepackage{xcolor}
 \usepackage[normalem]{ulem}
 \usepackage{tikz}
 \ifdefined\kRevPaneW\else
@@ -1605,8 +1676,10 @@ export function serializeDocument(doc: Document): string {
   if (fontPkgs.includes('ulem') && !m.preamble_extras.includes('{ulem}')) packages += '\n\\usepackage[normalem]{ulem}'
   const paraAuthors = fontPkgs.filter(p => p.startsWith('author:')).map(p => p.slice(7))
   const tableAuthors = tableChangeAuthors(doc)
+  const [hlColors, hasComments, commentAuthors] = collectReviewUsage(doc)
   const allAuthors = [...paraAuthors, ...tableAuthors.filter(a => !paraAuthors.includes(a))]
-  let changes = changesPreamble(allAuthors, m.markup ?? '')
+  for (const a of commentAuthors) if (!allAuthors.some(b => changeAuthorId(b) === changeAuthorId(a))) allAuthors.push(a)
+  let changes = changesPreamble(allAuthors, m.markup ?? '', hasComments)
   // Original markup removes no change in a table cell (it is LaTeX already),
   // so the changes package is loaded for them as the simple markup shows it.
   if (!changes && tableAuthors.length) changes = changesPreamble(allAuthors, 'simple')
@@ -1627,7 +1700,6 @@ export function serializeDocument(doc: Document): string {
   const thm = theoremPreamble(doc)
   if (thm) packages += '\n' + thm
 
-  const [hlColors, hasComments] = collectReviewUsage(doc)
   const review = reviewPreamble(hlColors, hasComments)
   if (review) packages += '\n' + review
 
@@ -2145,6 +2217,19 @@ export function serializeProjectMaster(proj: Project, chapterDocs: Document[] | 
       }
     }
   }
+  // The chapters' review: tracked changes and comments (the changes
+  // package, its authors and the comment column) and highlight colours, set
+  // up once for all of them (a chapter with a comment stopped the build).
+  const allChapters = { ...(chapterDocs?.[0] ?? { type: 'Document' }), meta: m, children: (chapterDocs ?? []).flatMap(d => d.children) } as Document
+  const changeAuthors = fontMarkPackages(allChapters).filter(p => p.startsWith('author:')).map(p => p.slice(7))
+  for (const a of tableChangeAuthors(allChapters)) if (!changeAuthors.includes(a)) changeAuthors.push(a)
+  const [chapterColors, chapterComments, commenters] = collectReviewUsage(allChapters)
+  for (const a of commenters) if (!changeAuthors.some(b => changeAuthorId(b) === changeAuthorId(a))) changeAuthors.push(a)
+  const plainMarkup = (chapterDocs ?? []).length > 0 && chapterDocs!.every(d => ['simple', 'none', 'original'].includes(d.meta.markup ?? ''))
+  const chapterChanges = changesPreamble(changeAuthors, plainMarkup ? 'simple' : '', chapterComments)
+  if (chapterChanges) packages += '\n' + chapterChanges
+  const chapterReview = reviewPreamble(chapterColors, chapterComments)
+  if (chapterReview) packages += '\n' + chapterReview
   // The design (Design tab: colours, fonts, headings, chapter titles,
   // title page, header style, watermark): the project's, else the one its
   // documents were given - set while editing a document, it is in that

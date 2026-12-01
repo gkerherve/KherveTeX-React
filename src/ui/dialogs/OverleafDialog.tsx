@@ -41,8 +41,8 @@ function OverleafDialog({ action, link: link0, token: token0, close }: {
           Clear the field to forget it.</div>
         <div className="dlg-muted">Comments: Overleaf keeps the comments and tracked changes of its Review
           panel to itself, so they never reach kTeX. Ask co-authors to write theirs in the text: a <code>%</code> line,
-          {' '}<code>\todo{'{'}note{'}'}</code> or <code>\kcomment{'{'}Name{'}{}{'}note{'}{'}words{'}'}</code>. Yours
-          reach them in the PDF's comment column, and tracked changes as <code>\added</code> and <code>\deleted</code>.</div>
+          {' '}<code>\todo{'{'}note{'}'}</code>, or the changes package's <code>\highlight[id=Name, comment={'{'}note{'}'}]{'{'}words{'}'}</code>,
+          {' '}<code>\added</code> and <code>\deleted</code>, which is how kTeX writes yours.</div>
       </div>
       <div className="dlg-buttons">
         <button type="submit">{action}</button>
