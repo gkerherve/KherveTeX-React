@@ -126,31 +126,31 @@ export async function syncNow(quiet = false, saveFirst = true): Promise<SyncResu
     return null
   }
   if (!syncAvailable()) {
-    if (!quiet) await warning('Sync', 'Working together needs the kTeX desktop app (git is not available in the browser version).')
+    if (!quiet) await warning('Sync (beta)', 'Working together needs the kTeX desktop app (git is not available in the browser version).')
     return null
   }
   const path = workPath()
   if (!path) {
-    if (!quiet) await information('Sync', 'Save the document first, then share it with your co-authors (Review ▸ Co-authors).')
+    if (!quiet) await information('Sync (beta)', 'Save the document first, then share it with your co-authors (Review ▸ Co-authors).')
     return null
   }
   const folder = dirname(path)
   if (!(await git().getRemotes(folder).catch(() => [])).length) {
-    if (!quiet && await question('Sync', 'This document is not shared yet.\n\nShare it with your co-authors now?')) await openCoAuthors()
+    if (!quiet && await question('Sync (beta)', 'This document is not shared yet.\n\nShare it with your co-authors now?')) await openCoAuthors()
     return null
   }
   busy = true
   try {
     if (saveFirst) await save()
-    status('Syncing with your co-authors…')
+    status('Syncing with your co-authors (beta)…')
     const project = appStore().get().projectPath !== null
     const res = await session().sync(folder, project ? null : docStem(path), basename(path))
     await applyResult(res, quiet)
     return res
   } catch (e) {
-    const msg = `Sync failed: ${e instanceof Error ? e.message : String(e)}`
+    const msg = `Sync (beta) failed: ${e instanceof Error ? e.message : String(e)}`
     status(msg)
-    if (!quiet) await warning('Sync', msg)
+    if (!quiet) await warning('Sync (beta)', msg)
     return null
   } finally {
     busy = false
@@ -158,9 +158,9 @@ export async function syncNow(quiet = false, saveFirst = true): Promise<SyncResu
 }
 
 async function applyResult(res: SyncResult, quiet: boolean): Promise<void> {
-  status(res.ok ? `✔ ${res.message}` : `⚠ ${res.message}`)
+  status(res.ok ? `✔ Co-authors (beta): ${res.message}` : `⚠ Co-authors (beta): ${res.message}`)
   if (!res.ok) {
-    if (!quiet) await warning('Sync', res.message)
+    if (!quiet) await warning('Sync (beta)', res.message)
     return
   }
   const open = appStore().get()
@@ -180,8 +180,8 @@ async function applyResult(res: SyncResult, quiet: boolean): Promise<void> {
   if (res.keptYours.length) {
     notes.push(`Changed by both of you and kept as yours: ${res.keptYours.map(p => basename(p)).join(', ')}.`)
   }
-  if (notes.length) await information('Synced with your co-authors', notes.join('\n\n'))
-  else if (!quiet && res.received) status(`✔ ${res.message}`)
+  if (notes.length) await information('Synced with your co-authors (beta)', notes.join('\n\n'))
+  else if (!quiet && res.received) status(`✔ Co-authors (beta): ${res.message}`)
 }
 
 // ---- the watch: a co-author's changes, seen without asking ----
@@ -199,7 +199,7 @@ async function look(): Promise<void> {
   if (!st || st.behind === 0) return
   // Nothing unsaved: theirs comes in now; else with your next save.
   if (!appStore().get().dirty) await syncNow(true, false)
-  else status(`↻ ${names(st.authors)} changed this document: it comes in when you save (or Review ▸ Sync).`)
+  else status(`↻ Co-authors (beta): ${names(st.authors)} changed this document: it comes in when you save (or Review ▸ Sync).`)
 }
 
 function watch(): void {

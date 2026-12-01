@@ -83,3 +83,7 @@
 .ca-check { display: flex; align-items: flex-start; gap: 6px; white-space: normal; }
 .ca-more { margin: 10px 0 0; font-size: 11.5px; color: #5b6472; white-space: normal; }
 .ca-more a { color: #2b5797; }
+
+/* Co-authors is in beta: said at the top of its window. */
+.ca-beta { margin: 0 0 10px; padding: 6px 8px; border: 1px solid #f0c36d; border-radius: 4px; background: #fff8e1; color: #4a3500; font-size: 12px; line-height: 1.4; }
+.ca-beta .beta-tag { margin-right: 4px; }

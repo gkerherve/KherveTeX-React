@@ -133,6 +133,7 @@ function BigButton({ c, ctx }: { c: Command, ctx: Ctx }) {
       aria-pressed={c.checkable ? on : undefined}
       onClick={() => ctx.cmd.trigger(c.id)}>
       <span className='rb-icon32'>{iconOf(c, ctx, 32)}</span>{label}
+      {c.beta && <span className='beta-tag rb-big-beta'>beta</span>}
     </button>
   )
 }

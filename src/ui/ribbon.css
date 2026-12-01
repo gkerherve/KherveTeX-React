@@ -462,6 +462,9 @@
 body.kt-larger-controls .ribbon { zoom: 1.18; }
 
 .rb-small-beta { margin-left: 4px; font-size: 8.5px; padding: 0 3px; line-height: 12px; }
+/* A large button in beta (Co-authors, Sync): the tag over its icon's corner. */
+.rb-big { position: relative; }
+.rb-big-beta { position: absolute; top: 1px; right: 0; font-size: 7.5px; padding: 0 2px; line-height: 10px; pointer-events: none; }
 
 /* Draw ▸ Pens: Word's pen gallery in a frame; the chosen pen stands up. */
 .rb-pens { display: flex; align-items: flex-end; gap: 2px; padding: 2px 8px 0; height: 62px; box-sizing: border-box;

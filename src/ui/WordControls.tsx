@@ -42,8 +42,8 @@ const SHARE_MENU: ShareRow[] = [
   ] },
   '-',
   { label: 'Co-authors in kTeX (beta)', text: 'Not yet tried with real co-authors', items: [
-    { id: 'coauthors', label: 'Co-authors…', text: 'Share it (private, on GitHub) and invite people to write it with you' },
-    { id: 'sync', label: 'Sync with co-authors', text: 'Send your changes and bring theirs in' },
+    { id: 'coauthors', label: 'Co-authors… (beta)', text: 'Share it (private, on GitHub) and invite people to write it with you' },
+    { id: 'sync', label: 'Sync with co-authors (beta)', text: 'Send your changes and bring theirs in' },
   ] },
 ]
 

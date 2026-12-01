@@ -715,9 +715,10 @@ ${show('Review', 'Comments')}
 `,
   },
   {
-    id: 'coauthors', part: 'Together', title: 'Working with co-authors',
-    blurb: 'One document, several people: share, invite, sync.',
+    id: 'coauthors', part: 'Together', title: 'Working with co-authors (beta)',
+    blurb: 'One document, several people: share, invite, sync. In beta.',
     html: `
+${note('<b>Beta.</b> Working together is new: it works, but it has not yet been tried with real co-authors. Keep a copy of important documents, and tell us what goes wrong (Help ▸ Send feedback).')}
 <p>Several people can write one document (or one thesis project) together, each in their own copy, in the kTeX
 desktop app. The shared copy is kept on GitHub, private to you and the people you invite.</p>
 <h3>Start</h3>

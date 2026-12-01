@@ -135,10 +135,13 @@ function CoAuthorsDialog({ env, close }: { env: CoAuthorsEnv; close: Close<void>
   const owner = repo ? repo.split('/')[0] : ''
 
   return (
-    <div className='dlg dlg-github dlg-coauthors' role='dialog' aria-label='Co-authors'
+    <div className='dlg dlg-github dlg-coauthors' role='dialog' aria-label='Co-authors (beta)'
       onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); close() } }}>
-      <div className='dlg-title'>Co-authors</div>
+      <div className='dlg-title'>Co-authors <span className='beta-tag'>beta</span></div>
       <div className='dlg-body'>
+        <p className='ca-beta' role='note'><span className='beta-tag'>beta</span> Working together is new: it works, but it has
+          not yet been tried with real co-authors. Keep a copy of important documents, and tell us what goes wrong
+          (Help ▸ Send feedback).</p>
         <p className='ca-intro'>Work on one document together, each in your own copy. <b>Sync</b> - or simply saving - sends
           your work and brings theirs in. Edits in different places are both kept; a paragraph you both changed keeps yours,
           with theirs on it as tracked changes, signed with their name: <b>Accept</b> takes theirs, <b>Reject</b> keeps yours.</p>
