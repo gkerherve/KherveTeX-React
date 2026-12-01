@@ -495,7 +495,7 @@ export function parseInlines(s: string): Inline[] {
       merged.push(x)
     }
   }
-  return merged
+  return anchorNotes(merged)
 }
 
 // Macros that wrap a single brace argument and translate to a Text mark.
@@ -572,6 +572,75 @@ const TEXT_SYMBOLS: Record<string, string> = {
   textunderscore: '\u005f',
 }
 
+// The changes package's authors (\definechangesauthor[name={Ann Lee}]{AnnLee}),
+// read from the document being imported: an id stands for its name.
+let changeAuthors = new Map<string, string>()
+function readChangeAuthors(src: string): void {
+  changeAuthors = new Map()
+  for (const m of src.matchAll(/\\definechangesauthor\s*(?:\[([^\]]*)\])?\s*\{([^}]*)\}/g)) {
+    const name = /name\s*=\s*(?:\{([^}]*)\}|([^,\]]*))/.exec(m[1] ?? '')
+    const n = name ? (name[1] ?? name[2] ?? '').trim() : ''
+    if (n) changeAuthors.set(m[2].trim(), unescapeText(n))
+  }
+}
+function changeAuthor(opts: string | null): string {
+  const id = /(?:^|,)\s*id\s*=\s*([^,]*)/.exec(opts ?? '')?.[1]?.trim() ?? ''
+  return changeAuthors.get(id) ?? (id || 'Overleaf')
+}
+// An optional [..] argument at i (balanced), or null.
+function bracketOpt(s: string, i: number): [string | null, number] {
+  if (s[i] !== '[') return [null, i]
+  let depth = 0
+  for (let j = i; j < s.length; j++) {
+    if (s[j] === '[') depth++
+    else if (s[j] === ']' && --depth === 0) return [s.slice(i + 1, j), j + 1]
+  }
+  return [null, i]
+}
+// A tracked-change mark on every run of text, inside links, highlights
+// and comments too.
+function withMark(nodes: Inline[], mark: string): Inline[] {
+  for (const n of nodes) {
+    if (n.type === 'Text') { if (!n.marks.some(m => m.startsWith('ins:') || m.startsWith('del:'))) n.marks.push(mark as Mark) }
+    else if ('children' in n && Array.isArray(n.children)) withMark(n.children as Inline[], mark)
+  }
+  return nodes
+}
+// Notes with no text of their own (\todo, \comment): each takes the word
+// before it, as a comment in Word sits on a word.
+const UNANCHORED = new WeakSet<Inline>()
+function anchorNotes(nodes: Inline[]): Inline[] {
+  for (let k = 0; k < nodes.length; k++) {
+    const c = nodes[k]
+    if (c.type !== 'Comment' || !UNANCHORED.has(c) || c.children.length) continue
+    const prev = nodes[k - 1]
+    if (prev?.type === 'Text') {
+      const m = /(\S+)(\s*)$/.exec(prev.text)
+      if (m) {
+        const rest = prev.text.slice(0, m.index)
+        c.children = [M.text(m[1], prev.marks)]
+        const tail = m[2] ? [M.text(m[2], prev.marks)] : []
+        nodes.splice(k - 1, 1, ...(rest ? [M.text(rest, prev.marks)] : []))
+        k = nodes.indexOf(c)
+        nodes.splice(k + 1, 0, ...tail)
+        continue
+      }
+    }
+    // Nothing before it: the note sits on the word after it.
+    const next = nodes[k + 1]
+    if (next?.type === 'Text') {
+      const m = /^(\s*)(\S+)/.exec(next.text)
+      if (m) {
+        c.children = [M.text(m[2], next.marks)]
+        const rest = next.text.slice(m[0].length)
+        nodes.splice(k + 1, 1, ...(rest ? [M.text(rest, next.marks)] : []))
+        if (m[1] && k > 0) nodes.splice(k, 0, M.text(m[1], next.marks))
+      }
+    }
+  }
+  return nodes
+}
+
 function matchMacro(s: string, i: number): [Inline | Inline[], number] | null {
   // Escaped specials (\%, \&, \$, \#, \_, \{, \}) — emit as literal text.
   if (i + 1 < s.length && ESCAPED_SPECIAL.has(s[i + 1])) return [M.text(s[i + 1]), i + 2]
@@ -632,6 +701,47 @@ function matchMacro(s: string, i: number): [Inline | Inline[], number] | null {
     const plain = (t: string) => t.split('\\par ').map((line) => parseInlines(line)
       .map((n) => (n.type === 'Text' ? n.text : '')).join('')).join('\n')
     return [M.comment(parseInlines(args[3]), { author: plain(args[0]), note: plain(args[2]), timestamp: ts }), j]
+  }
+  if (name === 'added' || name === 'deleted' || name === 'replaced') {
+    // The changes package: \added[id=X]{new}, \deleted[id=X]{old},
+    // \replaced[id=X]{new}{old}, as kTeX writes tracked changes for
+    // Overleaf (serializer.ts trackMarks) and as LaTeX users write them.
+    const [opts, j0] = bracketOpt(s, after)
+    const who = changeAuthor(opts)
+    const [first, j1] = consumeBraced(s, j0)
+    if (first === null) return null
+    let j = j1, old: string | null = null
+    if (name === 'replaced') {
+      const [o, j2] = consumeBraced(s, j1)
+      if (o === null) return null
+      old = o; j = j2
+    }
+    const kind = name === 'deleted' ? 'del' : 'ins'
+    const out = withMark(parseInlines(first), `${kind}:${encodeURIComponent(who)}|`)
+    if (old !== null) out.push(...withMark(parseInlines(old), `del:${encodeURIComponent(who)}|`))
+    return [flattenSingle(out), j]
+  }
+  if (name === 'todo' || name === 'comment') {
+    // A note from todonotes (\todo[author=Ann]{note}) or the changes
+    // package (\comment[id=X]{note}): a comment on the word before it,
+    // which parseInlines gives it (anchorNotes).
+    const [opts, j0] = bracketOpt(s, after)
+    const [note, j1] = consumeBraced(s, j0)
+    if (note === null) return null
+    const author = name === 'todo'
+      ? (/(?:^|,)\s*author\s*=\s*(?:\{([^}]*)\}|([^,]*))/.exec(opts ?? '')?.slice(1).find(x => x !== undefined)?.trim() || 'Overleaf')
+      : changeAuthor(opts)
+    const plain = parseInlines(note).map(n => (n.type === 'Text' ? n.text : n.type === 'InlineRaw' ? '' : '')).join('')
+    const c = M.comment([], { author, note: strip(plain), timestamp: '' })
+    UNANCHORED.add(c)
+    return [c, j1]
+  }
+  if (name === 'kTeXremark') {
+    // A co-author's % comment, kept by importTex's keepRemarks.
+    const [hex, end] = consumeBraced(s, after)
+    if (hex === null) return null
+    const bytes = new Uint8Array((hex.match(/../g) ?? []).map(h => parseInt(h, 16)))
+    return [M.inlineRaw(`%${new TextDecoder().decode(bytes)}\n`), end]
   }
   if (name === 'href') {
     const [url, end] = consumeBraced(s, after)
@@ -1344,7 +1454,57 @@ const STANDARD_CLASSES = new Set([
 // environments are preserved as RawLatex blocks so nothing is silently
 // lost from the source. With baseDir, files pulled in by `\input` and
 // friends are inlined first (see expandIncludes).
-export function importTex(texSource: string, baseDir: string | null = null, fs: ImportFs = NO_FS): Document {
+// The % comments in the body of the document, outside any environment
+// (a paragraph's own lines, between paragraphs), become \kTeXremark{hex},
+// which parseInlines reads back as the comment itself (InlineRaw). A bare
+// % (no space before the next line) and KHERVETEX markers are left alone.
+export function keepRemarks(src: string): string {
+  const b = src.indexOf('\\begin{document}'), e = src.lastIndexOf('\\end{document}')
+  if (b < 0) return src
+  const head = src.slice(0, b), body = src.slice(b, e < 0 ? src.length : e), tail = e < 0 ? '' : src.slice(e)
+  let depth = 0
+  const hex = (t: string) => [...new TextEncoder().encode(t)].map(x => x.toString(16).padStart(2, '0')).join('')
+  const lines = body.split('\n')
+  const out: string[] = []
+  for (let k = 0; k < lines.length; k++) {
+    let line = lines[k]
+    const c = /(?<!\\)(?:\\\\)*%/.exec(line)
+    const at = c ? c.index + c[0].length - 1 : -1
+    const code = at >= 0 ? line.slice(0, at) : line
+    if (at >= 0 && depth === 0 && k > 0) {
+      const text = line.slice(at + 1)
+      if (text.trim() && !text.includes('KHERVETEX')) {
+        // The line ends here: the next line's text follows the comment.
+        const lead = code.trim() ? code.replace(/\s+$/, ' ') : ''
+        line = `${lead}\\kTeXremark{${hex(text)}}`
+        const next = lines[k + 1]
+        if (next !== undefined && next.trim() && !/^\s*\\(?:begin|end|section|subsection|subsubsection|chapter|paragraph|item)\b/.test(next)) {
+          depth += envDepth(code)
+          lines[k + 1] = line + next.replace(/^\s+/, '')
+          continue
+        }
+        out.push(line)
+        depth += envDepth(code)
+        continue
+      }
+    }
+    out.push(line)
+    depth += envDepth(code)
+  }
+  return head + out.join('\n') + tail
+}
+function envDepth(code: string): number {
+  let d = 0
+  for (const m of code.matchAll(/\\(begin|end)\{([^}]*)\}/g)) if (m[2] !== 'document') d += m[1] === 'begin' ? 1 : -1
+  return d
+}
+
+export function importTex(texSource: string, baseDir: string | null = null, fs: ImportFs = NO_FS,
+  opts: { keepRemarks?: boolean } = {}): Document {
+  readChangeAuthors(texSource)
+  // A co-author's own % comments in the text (Overleaf): kept, so a send
+  // writes them back instead of wiping them out.
+  if (opts.keepRemarks) texSource = keepRemarks(texSource)
   // The review column is written back by the serializer while there are
   // comments: never kept as the document's own preamble.
   texSource = texSource.replace(REVIEW_PREAMBLE, '')

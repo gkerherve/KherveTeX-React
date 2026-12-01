@@ -700,6 +700,13 @@ documents stays kTeX’s (the Documents panel).</p>
 <b>Download for Overleaf</b> makes a zip to upload as a new project; when co-authors have worked on it, download it from
 Overleaf (<b>Menu ▸ Download ▸ Source</b>) and <b>Get changes from an Overleaf .zip</b> brings their edits in the same
 way.</p>
+<p><b>Comments and tracked changes</b> travel in the LaTeX. Your comments print in a comment column of the PDF
+(<code>\\kcomment</code>) and your tracked changes as <code>\\added</code> and <code>\\deleted</code> (Overleaf always gets
+them all, whichever markup you are looking at). What co-authors write back comes in as comments and tracked changes: a
+note edited, a comment taken out, a <code>\\kcomment</code> or a <code>\\todo{note}</code> of theirs (on the word before it),
+the changes package’s <code>\\added</code>, <code>\\deleted</code>, <code>\\replaced</code> and <code>\\comment</code>. A
+<code>%</code> line of theirs stays in the text, so a send never wipes it out. The comments and suggestions of Overleaf’s
+own Review panel stay on Overleaf: Overleaf does not put them in the project’s files.</p>
 <p>The LaTeX kTeX sends compiles with any of Overleaf’s compilers; a document that needs XeLaTeX (its fonts, or Chinese or
 Cyrillic text) carries a <code>latexmkrc</code> file so Overleaf uses XeLaTeX by itself.</p>
 ${show('Review', 'Comments')}

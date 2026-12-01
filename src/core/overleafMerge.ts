@@ -119,11 +119,46 @@ export interface TheirChanges {
 // The base document with what they changed on Overleaf (their main.tex
 // against the base's) made in it. `baseDir` and `fs` are where the LaTeX's
 // \input files and pictures are (the Overleaf project's folder).
+// LaTeX keeps who made a tracked change, not when: a change read back from
+// their LaTeX takes its time from the same change in this document.
+function changeTimes(blocks: Block[]): Map<string, string> {
+  const times = new Map<string, string>()
+  const walk = (v: unknown): void => {
+    if (Array.isArray(v)) { v.forEach(walk); return }
+    if (!v || typeof v !== 'object') return
+    const n = v as { type?: string; text?: string; marks?: string[] }
+    if (n.type === 'Text' && n.marks) {
+      for (const m of n.marks) {
+        const bar = m.indexOf('|')
+        if ((m.startsWith('ins:') || m.startsWith('del:')) && bar > 0) times.set(`${m.slice(0, bar)}|${n.text}`, m)
+      }
+    }
+    Object.values(v).forEach(walk)
+  }
+  walk(blocks)
+  return times
+}
+function withTimes(block: Block, times: Map<string, string>): Block {
+  if (!times.size) return block
+  const fix = (v: unknown): void => {
+    if (Array.isArray(v)) { v.forEach(fix); return }
+    if (!v || typeof v !== 'object') return
+    const n = v as { type?: string; text?: string; marks?: string[] }
+    if (n.type === 'Text' && n.marks) {
+      n.marks = n.marks.map(m => (/^(?:ins|del):[^|]*\|$/.test(m) ? times.get(`${m.slice(0, -1)}|${n.text}`) ?? m : m))
+    }
+    Object.values(v).forEach(fix)
+  }
+  fix(block)
+  return block
+}
+
 export function theirChanges(base: OverleafBase, theirTex: string, baseDir: string | null = null,
   fs?: ImportFs): TheirChanges {
   const N = base.doc.children
   if (theirTex === base.tex) return { doc: fromJson(toJson(base.doc)), stretches: 0, settings: false }
-  const read = (tex: string) => (fs ? importTex(unwrapped(tex), baseDir, fs) : importTex(unwrapped(tex), baseDir))
+  // Their % comments are kept (read the same way on both sides).
+  const read = (tex: string) => importTex(unwrapped(tex), baseDir, fs, { keepRemarks: true })
   const Bdoc = read(base.tex), Tdoc = read(theirTex)
   const B = Bdoc.children, T = Tdoc.children
 
@@ -189,7 +224,9 @@ export function theirChanges(base: OverleafBase, theirTex: string, baseDir: stri
     const block = out.findIndex(b => b.type === (k === 'title' ? 'Title' : 'Author'))
     if (block >= 0) out[block] = { ...out[block], children: plainInlines(Tdoc.meta[k]) } as Block
   }
-  const doc = fromJson(toJson({ ...base.doc, children: out, meta } as Document))
+  // Their blocks: tracked changes keep the times this document gave them.
+  const times = changeTimes(N)
+  const doc = fromJson(toJson({ ...base.doc, children: out.map(b => (N.includes(b) ? b : withTimes(b, times))), meta } as Document))
   return { doc, stretches, settings }
 }
 

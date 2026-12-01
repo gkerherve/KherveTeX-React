@@ -39,6 +39,10 @@ function OverleafDialog({ action, link: link0, token: token0, close }: {
         </div>
         <div className="dlg-muted">The token is saved in your system's keychain, so you only enter it once.
           Clear the field to forget it.</div>
+        <div className="dlg-muted">Comments: Overleaf keeps the comments and tracked changes of its Review
+          panel to itself, so they never reach kTeX. Ask co-authors to write theirs in the text: a <code>%</code> line,
+          {' '}<code>\todo{'{'}note{'}'}</code> or <code>\kcomment{'{'}Name{'}{}{'}note{'}{'}words{'}'}</code>. Yours
+          reach them in the PDF's comment column, and tracked changes as <code>\added</code> and <code>\deleted</code>.</div>
       </div>
       <div className="dlg-buttons">
         <button type="submit">{action}</button>

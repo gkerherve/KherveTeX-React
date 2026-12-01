@@ -132,9 +132,19 @@ export async function mainTex(folder: string, io: OverleafIo = overleafIo()): Pr
 
 // Write `doc` as an Overleaf project into `folder`: the same files as
 // the LaTeX package export, plus any extra files (the bibliography).
+// Overleaf always gets the tracked changes as they are (All Markup), so
+// co-authors see them and they come back: Simple Markup, No Markup and
+// Original are only how this document shows them.
+export function withAllMarkup(doc: Document): Document {
+  if (!doc.meta.markup) return doc
+  const meta = { ...doc.meta }
+  delete meta.markup
+  return { ...doc, meta }
+}
+
 export async function writeProject(doc: Document, baseDir: string, folder: string, fs: FileAccess,
   mainName = 'main', extraFiles: Record<string, string> | null = null, written?: string[]): Promise<string> {
-  const bundle = unzipSync(await exportLatexZip(doc, baseDir, fs, mainName))
+  const bundle = unzipSync(await exportLatexZip(withAllMarkup(doc), baseDir, fs, mainName))
   for (const [name, data] of Object.entries(bundle)) {
     if (!name.endsWith('/')) { await fs.write(join(folder, name), data); written?.push(name) }
   }
@@ -273,7 +283,7 @@ export async function receive(link: string, token: string, cacheDir: string,
   const main = await mainTex(folder, io)
   if (main === null) throw new OverleafError('The Overleaf project has no main .tex file yet.')
   const source = readText(await io.fs.read(main))
-  return [importTex(source, folder, await cloneImportFs(folder, io)), folder]
+  return [importTex(source, folder, await cloneImportFs(folder, io), { keepRemarks: true }), folder]
 }
 
 // MainWindow._overleaf_link_key: where the project link is remembered, per

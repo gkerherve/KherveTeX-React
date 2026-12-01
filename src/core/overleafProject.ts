@@ -23,6 +23,7 @@ import { fromJson, toJson } from './model.ts'
 import { mergeOverleafVersion, sentBase, theirMeta, type OverleafBase, type OverleafFileMerge } from './overleafMerge.ts'
 import { overleafEngine, XELATEX_LATEXMKRC } from './pdftexChars.ts'
 import { chapterStem, serializeChapterBody, serializeProjectMaster } from './serializer.ts'
+import { withAllMarkup } from './overleaf.ts'
 
 export interface ChapterSource {
   entry: ChapterEntry
@@ -68,7 +69,7 @@ export async function projectLatex(proj: Project, chapters: ChapterSource[], fs:
       })),
     }
     for (const [src, arc] of images) files[own(arc)] = await fs.read(src)
-    const body = applyNotCompileRanges(serializeChapterBody(placed))
+    const body = applyNotCompileRanges(serializeChapterBody(withAllMarkup(placed)))
     files[name] = enc(body)
     texts[name] = body
     bases[name] = await sentBase(c.doc, body, c.dir, fs, own)

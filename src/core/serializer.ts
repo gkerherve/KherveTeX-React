@@ -1922,6 +1922,7 @@ export function serializeDocument(doc: Document): string {
 // Body-only LaTeX for an \include'd chapter file.
 export function serializeChapterBody(doc: Document): string {
   const m = doc.meta
+  markupMode = m.markup ?? ''
   tocUnnumbered = false
   const hasChapters = classSupportsChapter(m.documentclass || '')
   const isJournal = !STANDARD_SERIALIZER_CLASSES.has((m.documentclass || '').toLowerCase())

@@ -361,7 +361,7 @@ function isEmptyDoc(doc: Document): boolean {
 // version replaces this document's text, if wanted.
 async function takeTheirs(link: string, folder: string, main: MainFile, gitIo: OverleafIo, why: string): Promise<boolean> {
   if (!isEmptyDoc(appStore().get().doc) && !(await question('Get changes from Overleaf', why))) return false
-  const theirs = importTex(main.tex, folder, await overleaf.cloneImportFs(folder, gitIo))
+  const theirs = importTex(main.tex, folder, await overleaf.cloneImportFs(folder, gitIo), { keepRemarks: true })
   const files = new Map<string, string>()
   const canon = await figuresByContent(theirs, theirReader(folder, gitIo), files)
   const doc = figuresByPath(canon, await placePictures(files, folder))
@@ -783,7 +783,7 @@ export async function exportLatexZipAction(): Promise<void> {
     { name: 'Zip archive', extensions: ['zip'] })
   if (!path) return
   if (suffix(path).toLowerCase() !== '.zip') path = withSuffix(path, '.zip')
-  const zip = await exportLatexZip(doc, sourceDir(), h.fs, stem, await latexPackageExtras(doc))
+  const zip = await exportLatexZip(overleaf.withAllMarkup(doc), sourceDir(), h.fs, stem, await latexPackageExtras(doc))
   await h.fs.write(path, zip)
   // What was sent, to tell later what co-authors changed in it (Get changes
   // from an Overleaf .zip).
