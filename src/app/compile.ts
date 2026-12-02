@@ -26,6 +26,8 @@ import { editorApi, type EditorApi } from './editorApi'
 import { rawPictures } from './rawPictures.ts'
 import type { PageEditing } from './actions/page'
 import { pageAnchors } from './pageAnchors'
+import { pdfPageStarts } from './pageStarts'
+import type { PageAnchor } from '../editor/layout.ts'
 import { buildFormat, formatPlan, markFormatBad } from '../core/fastFormat'
 import { imageProxyIn } from './imageProxy'
 import { pdfPictures, type PictureHost } from '../core/pictureCache'
@@ -397,9 +399,19 @@ async function onCompileDone(result: CompileResult, engine: Engine): Promise<voi
     // a title block).
     // Not while another compile waits (typing): its PDF will do it.
     const bytes = pdf
-    if (!pendingRecompile) afterTyping(() => void pageAnchors(bytes).then(([count, anchors, furniture, typography]) => {
+    const pdfAt = result.pdfPath
+    const compiledDoc = appStore().get().doc
+    if (!pendingRecompile) afterTyping(() => void pageAnchors(bytes).then(async ([count, anchors, furniture, typography]) => {
+      // SyncTeX says which block each page starts in: the words are then
+      // looked for there only (a repeated sentence cannot mislead them).
+      const starts = pdfAt !== null && engine !== 'typst' && appStore().get().doc === compiledDoc
+        ? await pdfPageStarts(pdfAt, compiledDoc).catch(() => null) : null
+      const withStarts = starts ? anchors.map(([page, text]): PageAnchor => {
+        const st = starts[page - 1]
+        return st ? [page, text, st] : [page, text]
+      }) : anchors
       const ed = editorApi() as (EditorApi & Partial<PageEditing>) | null
-      ed?.setPageAnchors?.(count, anchors, furniture, typography)
+      ed?.setPageAnchors?.(count, withStarts, furniture, typography)
     }).catch(() => {}))
     const at = result.pdfPath
     if (!pendingRecompile && engine !== 'typst') afterTyping(() => void showRawPictures(at, bytes))

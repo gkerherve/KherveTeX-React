@@ -1301,7 +1301,9 @@ function wildAnchorOffset(blockText: string, keyNorm: string): number {
   return -1
 }
 
-export type PageAnchor = [number, string]
+// [page, its first printed lines, and - from SyncTeX, after a desktop
+// compile - the top-level block it starts in and how far into it].
+export type PageAnchor = [number, string] | [number, string, { block: number; frac: number }]
 
 // The text blocks (by position) the last compiled PDF starts a page with
 // (_pdf_page_start_blocks). Only pages that begin at a block's start are
@@ -1370,7 +1372,8 @@ export function anchorTargets(doc: PMNode, anchors: readonly PageAnchor[]): { pa
   let atPage = 0
   // About how much of the running text a page holds.
   const perPage = run / Math.max(1, anchors.length ? anchors[anchors.length - 1][0] : 1)
-  for (const [page, snippet] of anchors) {
+  for (const anchor of anchors) {
+    const [page, snippet] = anchor
     const reach = MAX_PAGE_CHARS * Math.max(1, page - atPage)
     const tooFar = (i: number, offset: number) => atPage > 0 && startOf[i] + offset - atChar > reach
     // A page holds a page of text: the next one cannot start a few words
@@ -1418,6 +1421,34 @@ export function anchorTargets(doc: PMNode, anchors: readonly PageAnchor[]): { pa
         break
       }
       return best
+    }
+    // SyncTeX named the block the page starts in (and how far into it):
+    // the page's first words are looked for there only, at the place
+    // nearest that share of the block - a sentence the document repeats
+    // can no longer start the page in another paragraph. Checked against
+    // the words, else the search below decides.
+    const st = anchor.length > 2 ? anchor[2] : undefined
+    if (st && st.block < doc.childCount && keys.length) {
+      let pos = 0
+      for (let c = 0; c < st.block; c++) pos += doc.child(c).nodeSize
+      const i = blocks.findIndex(b => b.pos === pos)
+      const key = keys[0]
+      if (i >= 0 && (out.length === 0 || i >= at) && !blocks[i].isTable && doc.child(st.block).isTextblock) {
+        const norm = normalizeForMatch(blocks[i].text)
+        let off = -1
+        if (st.frac <= 0) {
+          if (anchorOffset(blocks[i].text, key) === 0 || keys.slice(0, 3).some(k => k.length >= 6 && norm.startsWith(k))) off = 0
+        } else if (key.length >= 6) {
+          const want = st.frac * norm.length
+          let gap = Infinity
+          for (let from = 0, x = norm.indexOf(key); x >= 0; from = x + 1, x = norm.indexOf(key, from)) {
+            if (Math.abs(x - want) < gap) { gap = Math.abs(x - want); off = x }
+          }
+          if (off === 0) off = -1
+          else if (off > 0) off = Math.min(blocks[i].text.length, off)
+        }
+        if (off >= 0) { hit(i, off); continue }
+      }
     }
     // The page the document itself starts on: its title's first line, then
     // more of the title block (its next line, the authors). A journal

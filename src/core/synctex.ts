@@ -210,3 +210,49 @@ export function blockRegions(data: SyncData, tag: number, source: string, blocks
     return regionsOf(data, tag, r[0], blankAfter ? r[1] + 1 : r[1])
   })
 }
+
+// Where each PDF page starts, by SyncTeX rather than by its words: the
+// index (in `blocks`, the document's blocks as LaTeX in `source`) of the
+// block the page's first printed line comes from, and how far into it
+// (`frac`: the share of that block's printed lines on the pages before -
+// 0 when the page starts with the block). The page view matches a page's
+// first words only inside that block, so a sentence the document repeats
+// can no longer put a page start in the wrong paragraph. null for a page
+// whose first line is not one of the blocks (a title page, a contents
+// page, a block the source holds differently).
+export interface PageStart { block: number; frac: number }
+
+export function pageStarts(data: SyncData, tag: number, source: string, blocks: readonly string[]): (PageStart | null)[] {
+  const lines = source.split('\n')
+  const ranges = blockLines(source, blocks).map(r => {
+    if (!r) return null
+    // A paragraph's lines are made at the blank line after it.
+    const blankAfter = r[1] < lines.length && lines[r[1]].trim() === ''
+    return [r[0], blankAfter ? r[1] + 1 : r[1]] as [number, number]
+  })
+  const blockOf = (line: number) => ranges.findIndex(r => r !== null && line >= r[0] && line <= r[1])
+  // Each page's printed lines (boxes of the main input, tops rounded),
+  // with the block each comes from.
+  const pageLines = data.pages.map(boxes => {
+    const seen = new Map<number, number>()
+    const walk = (b: SyncBox) => {
+      if (b.rule || b.width <= 0.01 || b.bottom - b.top <= 0.01) return
+      if (b.tag === tag && !b.kids.length) {
+        const top = Math.round(b.top)
+        if (!seen.has(top)) seen.set(top, blockOf(b.line))
+      }
+      b.kids.forEach(walk)
+    }
+    pageContent(boxes).forEach(c => walk(c.box))
+    return [...seen.entries()].sort((a, b) => a[0] - b[0]).map(e => e[1])
+  })
+  const total = new Map<number, number>()
+  for (const ls of pageLines) for (const b of ls) if (b >= 0) total.set(b, (total.get(b) ?? 0) + 1)
+  const before = new Map<number, number>()
+  return pageLines.map(ls => {
+    const first = ls.length ? ls[0] : -1
+    const out = first >= 0 ? { block: first, frac: (before.get(first) ?? 0) / (total.get(first) || 1) } : null
+    for (const b of ls) if (b >= 0) before.set(b, (before.get(b) ?? 0) + 1)
+    return out
+  })
+}
