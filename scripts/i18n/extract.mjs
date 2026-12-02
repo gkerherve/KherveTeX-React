@@ -33,7 +33,7 @@ try {
     if (k && /\p{L}{2}/u.test(k) && !keys.has(k)) keys.set(k, where)
   }
   const walk = (es, where) => (es ?? []).forEach(e => { if (typeof e === 'string') return; add(e.text, where); add(e.detail, where); walk(e.items, where) })
-  for (const c of Object.values(rm.COMMANDS)) { add(c.text, 'ribbon'); add(c.tooltip, 'ribbon'); walk(c.menu, 'ribbon') }
+  for (const c of Object.values(rm.COMMANDS)) { add(c.text, 'ribbon'); add(c.ribbon, 'ribbon'); add(c.tooltip, 'ribbon'); walk(c.menu, 'ribbon') }
   for (const t of rm.RIBBON_TABS) { add(t.name, 'ribbon'); t.groups.forEach(g => add(g.label, 'ribbon')) }
   for (const [name] of rm.PARAGRAPH_STYLES) add(name, 'ribbon')
   // English kept as data in src/core (it cannot import i18n), translated

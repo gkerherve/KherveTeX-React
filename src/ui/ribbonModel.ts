@@ -36,6 +36,9 @@ export type MenuEntry = MenuItem | string
 export interface Command {
   id: string
   text: string
+  // A shorter name for the ribbon, where its group says the rest
+  // (Overleaf ▸ Sync); menus keep text.
+  ribbon?: string
   // Shown greyed, as Word's Link to Previous with one section.
   disabled?: boolean
   // A small checkable command drawn as a check box (Different First Page).
@@ -629,7 +632,7 @@ const cmds: Command[] = [
   { id: 'commit_now', text: '&Save snapshot and upload', icon: 'commit',
     tooltip: 'Save your work, create a version snapshot, and upload it to the cloud' },
   { id: 'pull', text: '&Download latest from cloud' },
-  { id: 'overleaf_sync', text: 'S&ync with Overleaf', icon: 'sync',
+  { id: 'overleaf_sync', text: 'S&ync with Overleaf', ribbon: 'Sync', icon: 'sync',
     tooltip: 'Saves, brings in what co-authors changed on Overleaf (text and pictures), sends what you changed, and says which in the status bar' },
   { id: 'overleaf_send', text: '&Send to Overleaf', icon: 'overleaf_send',
     tooltip: "Send this document to its Overleaf project. What co-authors changed there comes in first, so nothing of theirs is written over (the project link is asked the first time only)" },
@@ -639,13 +642,13 @@ const cmds: Command[] = [
     tooltip: 'A zip to upload as a new Overleaf project (works on a free plan). Their edits come back with Get changes from an Overleaf .zip' },
   { id: 'overleaf_zip_get', text: 'Get changes from an Overleaf .&zip…', icon: 'overleaf_get',
     tooltip: "On a free Overleaf plan: download the project from Overleaf (Menu ▸ Download ▸ Source), and what co-authors changed comes into this document" },
-  { id: 'overleaf_review', text: 'Their edits as &tracked changes', checkable: true,
+  { id: 'overleaf_review', text: 'Their edits as &tracked changes', ribbon: 'Track theirs', checkable: true,
     tooltip: "Off unless you tick it (this document only): each edit co-authors make on Overleaf comes in as a tracked change under their name, to accept or reject one by one, so you see who wrote what. Off, their edits come straight into the text; a paragraph you both changed is tracked either way" },
-  { id: 'overleaf_open', text: '&Open in Overleaf',
+  { id: 'overleaf_open', text: '&Open in Overleaf', ribbon: 'Open',
     tooltip: 'Open the linked Overleaf project in your browser' },
-  { id: 'overleaf_link', text: '&Link to Overleaf project…',
+  { id: 'overleaf_link', text: '&Link to Overleaf project…', ribbon: 'Link',
     tooltip: 'Choose which Overleaf project this document goes to (Set up Overleaf first)' },
-  { id: 'overleaf_setup', text: 'Set &up Overleaf…',
+  { id: 'overleaf_setup', text: 'Set &up Overleaf…', ribbon: 'Set up',
     tooltip: 'Once for all your documents: the Git token from your Overleaf account, with the steps to get it' },
   { id: 'save_as_template', text: 'Save as &Template…', icon: 'save_template_icon',
     tooltip: 'Keep this document as a starting point for new ones' },

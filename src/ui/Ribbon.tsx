@@ -33,7 +33,7 @@ import { N_, t, useLanguage } from '../i18n'
 import './ribbon.css'
 
 // A command's label in the interface's language.
-const cmdLabel = (c: Command) => t(shortText(c.text))
+const cmdLabel = (c: Command) => t(shortText(c.ribbon ?? c.text))
 const tr = t
 
 const TILE_W = 70
