@@ -404,7 +404,10 @@ async function onCompileDone(result: CompileResult, engine: Engine): Promise<voi
     if (!pendingRecompile) afterTyping(() => void pageAnchors(bytes).then(async ([count, anchors, furniture, typography]) => {
       // SyncTeX says which block each page starts in: the words are then
       // looked for there only (a repeated sentence cannot mislead them).
-      const starts = pdfAt !== null && engine !== 'typst' && appStore().get().doc === compiledDoc
+      // (Blocks added or removed since: the words no longer fit the
+      // blocks named, and the layout checks them before it trusts one.)
+      const now = appStore().get().doc
+      const starts = pdfAt !== null && engine !== 'typst' && now.children.length === compiledDoc.children.length
         ? await pdfPageStarts(pdfAt, compiledDoc).catch(() => null) : null
       const withStarts = starts ? anchors.map(([page, text]): PageAnchor => {
         const st = starts[page - 1]

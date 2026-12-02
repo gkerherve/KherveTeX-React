@@ -223,14 +223,18 @@ export function blockRegions(data: SyncData, tag: number, source: string, blocks
 export interface PageStart { block: number; frac: number }
 
 export function pageStarts(data: SyncData, tag: number, source: string, blocks: readonly string[]): (PageStart | null)[] {
-  const lines = source.split('\n')
-  const ranges = blockLines(source, blocks).map(r => {
-    if (!r) return null
-    // A paragraph's lines are made at the blank line after it.
-    const blankAfter = r[1] < lines.length && lines[r[1]].trim() === ''
-    return [r[0], blankAfter ? r[1] + 1 : r[1]] as [number, number]
-  })
-  const blockOf = (line: number) => ranges.findIndex(r => r !== null && line >= r[0] && line <= r[1])
+  const ranges = blockLines(source, blocks)
+  // A paragraph's lines are made where TeX read on to when it ended it:
+  // the blank line after it, or \end{document} after the last one. So a
+  // line is the block's that starts last at or before it - up to the end
+  // of the document.
+  const endDoc = source.slice(0, Math.max(0, source.lastIndexOf('\\end{document}'))).split('\n').length
+  const blockOf = (line: number) => {
+    if (line > endDoc) return -1
+    let best = -1
+    ranges.forEach((r, i) => { if (r && r[0] <= line) best = i })
+    return best
+  }
   // Each page's printed lines (boxes of the main input, tops rounded),
   // with the block each comes from.
   const pageLines = data.pages.map(boxes => {

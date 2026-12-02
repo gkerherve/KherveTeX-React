@@ -26,6 +26,12 @@ describe('page starts from SyncTeX', () => {
     expect(starts).toEqual([{ block: 0, frac: 0 }, { block: 2, frac: 0.5 }])
   })
 
+  it('the last paragraph\'s lines, made at \\end{document}, are still its own', () => {
+    const src = ['\\begin{document}', 'Para A', '', 'Para B', '\\end{document}'].join('\n')
+    const syn2 = ['SyncTeX Version:1', 'Input:1:document.tex', 'Content:', '{1', line(3, 10), line(5, 30), '}', '{2', line(5, 10), '}'].join('\n')
+    expect(pageStarts(parseSynctex(syn2), 1, src, ['Para A', 'Para B'])).toEqual([{ block: 0, frac: 0 }, { block: 1, frac: 0.5 }])
+  })
+
   it('the page then starts in that paragraph, not the first that has its words', () => {
     const pm = docToPM(M.document([M.section(1, [M.text('This will be a test')]), para(), para(), para(), para(), para()]))
     const plain = anchorTargets(pm, [[2, 'fun and nice. This needs']])
