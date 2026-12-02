@@ -616,7 +616,8 @@ function treeDrawing(d: TreeData): Drawing {
 // ------------------------------------------------------ annotated equation
 // Parts of an equation boxed in colour, each with its label above or
 // below joined by an arrow - what annotate-equations does, written with
-// TikZ's remember picture (kTeX's LaTeX has no annotate-equations).
+// TikZ, as annotate-equations draws them (kTeX's LaTeX has no
+// annotate-equations).
 
 type EqPart = { tex: string; label: string; above: boolean; color: string; x: number; w: number; level: number }
 function eqParts(d: AnnotEqData): { parts: EqPart[]; W: number; up: number; down: number } {
@@ -643,22 +644,25 @@ export function plainTex(s: string): string {
     .replace(/\\([A-Za-z]+)\s*/g, (_m, w: string) => GREEK[w] ?? '').replace(/[{}]/g, '').replace(/_/g, '').replace(/\s+/g, ' ').trim()
 }
 const LEVEL = 0.55
+// One tikzpicture: the parts side by side on one baseline, each label
+// placed from its part - no remember picture, so one LaTeX pass (Fast
+// LaTeX, kTeX online) puts everything in place.
 function annotEqLatex(d: AnnotEqData): string {
-  const { parts, up, down } = eqParts(d)
-  const id = (d.id || hash(JSON.stringify(d.rows))).replace(/[^A-Za-z0-9]/g, '')
-  const defs = parts.map((p, i) => (p.label ? `\\definecolor{kAE${id}c${i}}{HTML}{${p.color}}` : '')).join('')
-  const eq = parts.map((p, i) => (p.label
-    ? `\\tikz[remember picture,baseline=(kAE${id}n${i}.base)]\\node[fill=kAE${id}c${i}!15,draw=kAE${id}c${i},rounded corners=2pt,inner sep=2pt] (kAE${id}n${i}) {$\\displaystyle ${p.tex}$};`
-    : p.tex)).join(' ')
+  const { parts } = eqParts(d)
+  const defs = parts.map((p, i) => (p.label ? `\\definecolor{kAEc${i}}{HTML}{${p.color}}` : '')).join('')
+  const nodes = parts.map((p, i) => {
+    const style = p.label ? `fill=kAEc${i}!15,draw=kAEc${i},rounded corners=2pt,inner sep=2pt` : 'inner sep=2pt'
+    const at = i ? `([xshift=2pt]n${i - 1}.base east)` : '(0,0)'
+    return `\\node[${style},anchor=base west] (n${i}) at ${at} {$\\displaystyle ${p.tex}$};`
+  })
   const notes = parts.map((p, i) => {
     if (!p.label) return ''
-    const sgn = p.above ? 1 : -1, n = `kAE${id}n${i}`, l = `kAE${id}l${i}`
+    const sgn = p.above ? 1 : -1, side = p.above ? 'north' : 'south'
     const y = sgn * (0.45 + p.level * LEVEL)
-    return `\\node[anchor=${p.above ? 'south' : 'north'} west,inner sep=1pt,text=kAE${id}c${i},font=\\footnotesize] (${l}) at ([shift={(0.25,${f(y)})}]${n}.${p.above ? 'north' : 'south'}) {${texText(p.label)}};\n`
-      + `\\draw[kAE${id}c${i},line width=0.6pt,-{Latex[length=1.6mm]}] (${l}.${p.above ? 'south' : 'north'} west) -| (${n}.${p.above ? 'north' : 'south'});`
+    return `\\node[anchor=${p.above ? 'south' : 'north'} west,inner sep=1pt,text=kAEc${i},font=\\footnotesize] (l${i}) at ([shift={(0.25,${f(y)})}]n${i}.${side}) {${texText(p.label)}};\n`
+      + `\\draw[kAEc${i},line width=0.6pt,-{Latex[length=1.6mm]}] (l${i}.${p.above ? 'south' : 'north'} west) -| (n${i}.${side});`
   }).filter(Boolean)
-  return `\\begingroup${defs}\\par\\vspace{${f(up * LEVEL + (up ? 0.3 : 0))}cm}\n\\begin{equation*}\n${eq}\n\\end{equation*}\n`
-    + `\\begin{tikzpicture}[remember picture,overlay]\n${notes.join('\n')}\n\\end{tikzpicture}\\par\\vspace{${f(down * LEVEL + (down ? 0.3 : 0))}cm}\\endgroup`
+  return `\\begingroup${defs}\\par\\medskip\\begin{center}\\begin{tikzpicture}[baseline=(n0.base)]\n${nodes.join('\n')}\n${notes.join('\n')}\n\\end{tikzpicture}\\end{center}\\par\\medskip\\endgroup`
 }
 function annotEqDrawing(d: AnnotEqData): Drawing {
   const { parts, W, up, down } = eqParts(d)
@@ -680,11 +684,6 @@ function annotEqDrawing(d: AnnotEqData): Drawing {
     shapes.push(text(p.x + p.w / 2, y0, s, { pt: 13, italic: /^[A-Za-z]+$/.test(s), color: '000000' }))
   }
   return { w: Math.max(W, maxLabel) + 0.2, h: H, shapes }
-}
-function hash(s: string): string {
-  let h = 5381
-  for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0
-  return h.toString(36)
 }
 // A new annotated equation's own id, so two in a document never share
 // their TikZ names.

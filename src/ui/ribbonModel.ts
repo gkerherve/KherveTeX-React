@@ -504,6 +504,10 @@ const cmds: Command[] = [
     ] },
   { id: 'chart', text: 'Chart', icon: 'chart' },
   { id: 'screenshot', text: 'Screenshot', icon: 'screenshot' },
+  // Insert ▸ Elements: the codes a phone or a till scans.
+  { id: 'ins_codes', text: 'QR Code && Barcode', icon: 'office', iconArg: 'barcode', popup: 'instant',
+    tooltip: 'A QR code a phone scans, or an ISBN or EAN-13 barcode',
+    menu: [{ text: 'QR Code', command: 'ins_qrcode', icon: 'element', iconArg: 'qrcode' }, { text: 'Barcode', command: 'of_barcode', icon: 'office', iconArg: 'barcode' }] },
   { id: 'flowchart', text: 'Fl&owchart builder…', icon: 'flowchart_builder', shortcut: 'Ctrl+Shift+F' },
   { id: 'raw', text: 'Raw LaTeX...' },
   { id: 'compile_start', text: 'Compile start marker' },
@@ -1227,9 +1231,9 @@ export const RIBBON_TABS: RibbonTab[] = [
   ] },
   { name: 'Insert', groups: [
     { label: 'Pages', large: ['pagebreak', 'hf_pagenum'], rows: [['hrule'], ['of_ornament'], ['show_date']], text: true },
-    { label: 'Tables & Boxes', large: ['table_menu'], rows: [['callout'], ['ins_checklist'], ['of_sheet']], text: true },
+    { label: 'Tables & Boxes', large: ['table_menu'], rows: [['callout'], ['ins_checklist'], ['of_sheet']], text: true, keep: true },
     { label: 'Illustrations', large: ['figure', 'ill_drawing', 'ill_diagrams'], rows: [['ill_charts'], ['ins_icon'], ['of_animals']], text: true },
-    { label: 'Elements', rows: [['ins_pullquote', 'ins_sidebar', 'ins_rating'], ['ins_qrcode', 'of_barcode'], ['ins_code', 'fx_keys', 'of_dirtree']], text: true },
+    { label: 'Elements', rows: [['ins_pullquote', 'ins_sidebar', 'ins_rating'], ['ins_codes', 'ins_code'], ['fx_keys', 'of_dirtree']], text: true },
     { label: 'Contents', rows: [['toc'], ['table_of_figures'], ['update_toc']], text: true },
     { label: 'Links', rows: [['link'], ['crossref'], ['citation']], text: true },
     { label: 'Book', large: ['of_epigraph', 'of_poem'], rows: [['of_chaptoc'], ['of_endnotes']], text: true },
@@ -1305,12 +1309,10 @@ export const RIBBON_TABS: RibbonTab[] = [
   // Compile and History in one tab: make the PDF, keep its versions.
   { name: 'Compile', groups: [
     { label: 'Compile', large: ['compile_now', 'auto_compile', 'fast_latex'] },
-    { label: 'Engine', large: [{ widget: 'engine' }] },
     { label: 'Options', large: ['compile_range', 'skip_images'] },
     { label: 'Output', large: ['export_pdf', 'print_preview'] },
     // Overleaf: where the LaTeX goes to be shared and compiled.
-    { label: 'Overleaf', large: ['overleaf_sync', 'overleaf_send', 'overleaf_get', 'overleaf_zip'],
-      rows: [['overleaf_setup', 'overleaf_link'], ['overleaf_open', 'overleaf_zip_get'], ['overleaf_review']], text: true },
+    { label: 'Overleaf', large: ['overleaf_sync'], rows: [['overleaf_setup', 'overleaf_link'], ['overleaf_open'], ['overleaf_review']], text: true },
     { label: 'Versions', large: ['commit_now', 'history'] },
     { label: 'Cloud', large: ['github'] },
   ] },

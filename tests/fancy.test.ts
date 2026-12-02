@@ -122,11 +122,11 @@ describe('annotated equations and 3D', () => {
   it('shows maths as plain text on the page', () => {
     expect(plainTex('\\frac{a}{b} + c^2 \\alpha')).toBe('a/b + c² α')
   })
-  it('boxes the labelled parts with TikZ, each name its own', () => {
+  it('boxes the labelled parts in one TikZ picture, one pass enough', () => {
     const t = _testing.annotEqLatex({ ...FANCY_DEFAULTS.annoteq, id: 'abc' })
-    expect(t).toContain('(kAEabcn0) {$\\displaystyle E$}')
+    expect(t).toContain('(n0) at (0,0) {$\\displaystyle E$}')
     expect(t).toContain('{energy}')
-    expect(t).toContain('remember picture,overlay')
+    expect(t).not.toContain('remember picture')
   })
   it('projects as tikz-3dplot\'s \\tdplotsetmaincoords{70}{110}', () => {
     const { P } = project(70, 110)
