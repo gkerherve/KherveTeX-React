@@ -304,7 +304,7 @@ export function rawTexts(node: unknown, out: string[] = []): string[] {
 // the document uses.
 export function widgetPreamble(texts: string[]): [string[], string] {
   const kinds = new Set<string>()
-  let margin = false, drop = false, js = false, icons = false
+  let margin = false, drop = false, js = false, icons = false, keys = false
   for (const t of texts) {
     const w = parseWidget(t)
     if (w) {
@@ -314,6 +314,8 @@ export function widgetPreamble(texts: string[]): [string[], string] {
     if (t.includes("\\kMarginNote")) margin = true
     if (/\\lettrine\b/.test(t)) drop = true
     if (t.includes('\\kIcon')) icons = true
+    // Insert ▸ Menu & Keys (menukeys).
+    if (/\\(menu|keys|directory)\s*\{/.test(t)) keys = true
   }
   const pkgs: string[] = []
   const defs: string[] = []
@@ -341,6 +343,7 @@ export function widgetPreamble(texts: string[]): [string[], string] {
     defs.push(MARGIN_NOTE_DEF)
   }
   if (drop) pkgs.push('lettrine')
+  if (keys) pkgs.push('menukeys')
   if (js) {
     defs.push('\\lstdefinelanguage{JavaScript}{morekeywords={break,case,catch,class,const,continue,default,delete,do,else,'
       + 'export,extends,false,finally,for,function,if,import,in,instanceof,let,new,null,return,switch,this,throw,true,try,'

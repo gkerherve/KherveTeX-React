@@ -249,7 +249,11 @@ export function dropCapElement(dom: HTMLElement, d: { lines: number; letter: str
 // ------------------------------------------- drawn elements (core/draw.ts)
 
 const CM = 37.8
-const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+// The fonts LaTeX sets text in (draw.ts text shapes' font): Latin Modern.
+const FAMILY: Record<string, string> = { sans: ` font-family="'KTeX LMSans10', 'Latin Modern Sans', sans-serif"`, mono: ` font-family="'Latin Modern Mono', 'Courier New', monospace"` }
+// Ids of the masks and arcs, unique on the page.
+let uid = 0
 
 // The shapes as SVG, centred and no wider than the text, as \resizebox does.
 export function drawingSvg(d: Drawing): HTMLElement {
@@ -287,9 +291,43 @@ export function drawingSvg(d: Drawing): HTMLElement {
         const ta = a.includes('west') ? 'start' : a.includes('east') ? 'end' : 'middle'
         const db = a.startsWith('north') ? 'hanging' : a.startsWith('south') ? 'alphabetic' : 'central'
         // 99 is the PDF's \\Large (draw.ts FONT): 17 pt.
-        const size = Math.min(s.size ?? 10, 17.3) / 28.35
+        const size = (s.pt ?? Math.min(s.size ?? 10, 17.3)) / 28.35
         const rot = s.rotate ? ` transform="rotate(${-s.rotate} ${s.x} ${Y(s.y)})"` : ''
-        out.push(`<text x="${s.x}" y="${Y(s.y)}" font-size="${size}" text-anchor="${ta}" dominant-baseline="${db}" fill="${c(s.color ?? '000000')}"${s.bold ? ' font-weight="700"' : ''}${rot}>${esc(s.s)}</text>`)
+        const look = `font-size="${size}"${s.bold ? ' font-weight="700"' : ''}${s.italic ? ' font-style="italic"' : ''}${FAMILY[s.font ?? ''] ?? ''}`
+        const fx = s.fx ?? {}
+        // A colour per letter (a gradient), else the text's colour.
+        const inner = fx.colors?.length ? [...s.s].map((ch, i) => `<tspan fill="${c(fx.colors![Math.min(i, fx.colors!.length - 1)])}">${esc(ch)}</tspan>`).join('') : esc(s.s)
+        const fill = `fill="${c(s.color ?? '000000')}"`
+        if (fx.arc) {
+          // Along the top of a circle of radius arc centred at (x, y), as
+          // TikZ's text along path with text align=center.
+          const id = `kArc${++uid}`, r = fx.arc
+          out.push(`<defs><path id="${id}" d="M${s.x - r},${Y(s.y)} A${r},${r} 0 0 1 ${s.x + r},${Y(s.y)}"/></defs>`)
+          out.push(`<text ${look} ${fill}><textPath href="#${id}" startOffset="50%" text-anchor="middle">${inner}</textPath></text>`)
+          break
+        }
+        const at = `x="${s.x}" y="${Y(s.y)}" text-anchor="${ta}" dominant-baseline="${db}"`
+        if (fx.shadow) out.push(`<text x="${s.x + 0.07}" y="${Y(s.y) + 0.07}" text-anchor="${ta}" dominant-baseline="${db}" ${look} fill="${c(fx.shadow)}"${rot}>${esc(s.s)}</text>`)
+        if (fx.outline) out.push(`<text ${at} ${look} fill="none" stroke="${c(fx.outline)}" stroke-width="${(fx.outlineW ?? 2.6) / 28.35}" stroke-linejoin="round"${rot}>${esc(s.s)}</text>`)
+        out.push(`<text ${at} ${look} ${fill}${rot}>${inner}</text>`)
+        break
+      }
+      case 'path': {
+        const d = s.segs.map(g => (g[0] === 'Z' ? 'Z' : g[0] === 'C' ? `C${g[1]},${Y(g[2])} ${g[3]},${Y(g[4])} ${g[5]},${Y(g[6])}` : `${g[0]}${g[1]},${Y(g[2])}`)).join(' ')
+        out.push(`<path d="${d}" fill="${c(s.fill)}" stroke="${c(s.stroke)}" stroke-width="${(s.lw ?? 0.6) / 28.35}" stroke-linejoin="round"${s.dash ? ' stroke-dasharray="0.1 0.07"' : ''}/>`)
+        break
+      }
+      case 'image': {
+        const href = `${(import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/'}${s.href}`
+        const y0 = Y(s.y + s.h)
+        const flip = s.flipX || s.flipY
+          ? ` transform="translate(${s.flipX ? 2 * s.x + s.w : 0},${s.flipY ? 2 * y0 + s.h : 0}) scale(${s.flipX ? -1 : 1},${s.flipY ? -1 : 1})"` : ''
+        const img = `<image href="${esc(href)}" x="${s.x}" y="${y0}" width="${s.w}" height="${s.h}" preserveAspectRatio="none"${flip}/>`
+        if (!s.tint) { out.push(img); break }
+        // A white picture painted in the tint: the picture is the mask.
+        const id = `kTint${++uid}`
+        out.push(`<defs><mask id="${id}" maskUnits="userSpaceOnUse" x="${s.x}" y="${y0}" width="${s.w}" height="${s.h}">${img}</mask></defs>`
+          + `<rect x="${s.x}" y="${y0}" width="${s.w}" height="${s.h}" fill="${c(s.tint)}" mask="url(#${id})"/>`)
         break
       }
       case 'wedge': {

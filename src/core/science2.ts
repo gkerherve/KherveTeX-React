@@ -3,7 +3,7 @@
 // plot, number line, Venn diagram, triangle, statistics, unit circle).
 // Each is a shape list (draw.ts) the PDF and the editor both draw.
 // Pure: no DOM.
-import { fmtNum, niceMax, type Drawing, type Shape } from './draw.ts'
+import { fmtNum, niceMax, pad, type Drawing, type Shape } from './draw.ts'
 
 const hex = (c: string) => (/^#?[0-9a-fA-F]{6}$/.test(c) ? c.replace('#', '') : '1F6FB5').toUpperCase()
 const INK = '333333', GREY = '999999', LIGHT = 'E8E8E8'
@@ -672,5 +672,5 @@ export function unitCircleDrawing(d: UnitCircleData): Drawing {
     const f = (v: number) => fmtNum(Math.round(v * 1000) / 1000)
     shapes.push(text(px + 0.18 * Math.cos(a), py + 0.18 * Math.sin(a), `${fmtNum(deg)}° (${f(c)}, ${f(s)})`, { anchor: c >= 0 ? 'west' : 'east', size: 7.5, color: col }))
   })
-  return { w: 6.4 + 1.6, h: 6.4, shapes: shapes.map(s => (s.t === 'line' || s.t === 'poly') ? { ...s, pts: s.pts.map(([x, y]) => [x + 0.8, y] as [number, number]) } : { ...s, x: s.x + 0.8 }) }
+  return pad({ w: 6.4, h: 6.4, shapes }, 0.8, 0, 0.8)
 }

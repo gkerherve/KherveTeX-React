@@ -60,6 +60,21 @@ const ABOUT: [OfficeKind, string, string, string][] = [
   ['commdiag', 'A commutative diagram of objects and arrows', 'A commutative diagram: objects in a grid (A, B, ℤ, G/H...) and the arrows between them with their labels, as maps (→), inclusions (↪), surjections (↠), dashed, equalities or maps-to. The default is a commutative square.', 'The tikz-cd package\'s tikzcd environment.'],
   ['kmap', 'A Karnaugh map of 2, 3 or 4 variables', 'A Karnaugh map: the cells in Gray-code order with each minterm\'s value, 1, 0 or - for a don\'t-care, from the minterms you list (m = 8A + 4B + 2C + D for four variables).', 'The karnaugh-map package\'s karnaugh-map environment.'],
   ['timing', 'A digital timing diagram: clocks, signals and buses', 'A timing diagram: each signal\'s levels in time, written as tikz-timing does (H high, L low, Z high impedance, X unknown, C a clock, D{0x1A} a value on a bus, with counts).', 'The tikz-timing package\'s tikztimingtable.'],
+  // Insert's fancier elements (core/fancy.ts).
+  ['wordart', 'Big titles with an outline, a shadow, a glow, a gradient or along an arc', 'Text effects, as Word\'s WordArt: a big title or a word for a poster, a cover or an invitation, with an outline, a shadow, a glow, a gradient from one colour to another, or curved along an arc. Edit… changes the text, the effect, the font and size; the tab\'s Colour sets its colour.', 'contour (outline, glow), shadowtext (shadow), TikZ\'s text along path (arc).'],
+  ['ornament', 'A decorative divider, or a frame of four ornate corners', 'An ornament: a decorative line between sections (twenty designs), or a frame of four ornate corners round a few centred lines - an invitation, a menu, a certificate. Edit… picks the design, its width and the text.', 'pgfornament\'s Vectorian ornaments.'],
+  ['dirtree', 'A folder and its files, as a tree', 'A folder tree: a project\'s folders and files as a tree, for a manual, a thesis\'s appendix or a README. Type one name a line, two spaces deeper for what a folder holds; a folder ends with /, and "name -- comment" adds a comment in grey.', 'The dirtree package.'],
+  ['sheet', 'A table whose formulas LaTeX works out, as in Excel', 'A spreadsheet table: numbers, text and formulas as in Excel (=B2*C2, =SUM(B2:B4), =AVERAGE, =MIN, =MAX, =ROUND). LaTeX works the formulas out when it compiles, and the page shows the same results.', 'The spreadtab package, with l3fp.'],
+  ['barcode', 'An EAN-13 or ISBN barcode, for a book\'s back cover', 'A barcode: an ISBN (for a book\'s back cover) or any EAN-13 product number, with its digits under the bars; the check digit is worked out and an ISBN-10 is turned into its ISBN-13.', 'The GS1 package\'s \\EANBarcode.'],
+  ['mindmap', 'An idea in the middle, its branches and their ideas round it', 'A mind map: the main idea in a circle, its branches round it, each in its own colour, and each branch\'s ideas round the branch, joined by tapered bars. Edit… takes the centre, then "- branch" and "-- idea" lines.', 'A TikZ drawing.'],
+  ['tree', 'A tree of boxes, a decision tree, a grammar tree or a family tree', 'A tree diagram from indented lines: boxes from the top down, a decision tree from left to right with its branches labelled ([yes]), a sentence\'s grammar tree, or a family tree with each person\'s years under their name. It lays itself out.', 'A TikZ drawing.'],
+  ['annoteq', 'An equation whose parts are boxed in colour and explained', 'An annotated equation: the parts of an equation boxed in colour, each with a short explanation above or below it and an arrow to it - for teaching, slides and papers.', 'TikZ boxes joined to their labels with remember picture (as annotate-equations does).'],
+  ['construct', 'A ruler-and-compass construction, with its arcs', 'A compass construction drawn step by step with its compass arcs: the perpendicular bisector of a segment, the bisector of an angle, a perpendicular from a point, an equilateral triangle, the circumscribed and inscribed circles of a triangle, a regular hexagon.', 'The tkz-euclide package.'],
+  ['solid3d', 'A cube, cuboid, pyramid, prism, cylinder, cone or sphere in 3D', 'A solid in 3D: cube, cuboid, square pyramid, triangular prism, cylinder, cone or sphere, seen from the angle you choose, shaded, its hidden edges dashed and its sizes shown.', 'A TikZ drawing seen as tikz-3dplot\'s main coordinates.'],
+  ['umlclass', 'Classes with their attributes and methods, and how they relate', 'A UML class diagram: each class with its attributes and methods, children under the classes they inherit from, and the relations drawn as UML draws them - inheritance, implements, association, aggregation, composition and dependency.', 'A TikZ drawing.'],
+  ['sequence', 'Who sends which message to whom, in order', 'A UML sequence diagram: the participants across the top with their lifelines, and the messages between them in order - calls, dashed replies, asynchronous messages and messages to itself.', 'A TikZ drawing.'],
+  ['chess', 'A chess position, from the moves of a game', 'A chess board: the position after the moves you type in standard notation (1. e4 e5 2. Nf3...), or from a FEN, with the last move shown, the board\'s letters and numbers and a caption. Black can be at the bottom.', 'A TikZ drawing of the board and pieces.'],
+  ['animals', 'Cute animals: a bear, a duck, a penguin, an owl...', 'Cute animals for worksheets, posters and invitations: a bear, bee, cat, chicken, duck, elephant, koala, owl, panda, penguin, pig, sheep, sloth, snowman and more, side by side at the height you choose, with a caption.', 'The tikzlings and tikzducks packages.'],
 ]
 
 export const OFFICE_COMMANDS: Command[] = [
@@ -69,6 +84,21 @@ export const OFFICE_COMMANDS: Command[] = [
       menu: [{ text: 'Month', command: 'of_cal_month', icon: 'office', iconArg: k }, { text: 'Week', command: 'of_cal_week', icon: 'office', iconArg: k },
         { text: 'Day', command: 'of_cal_day', icon: 'office', iconArg: k }] }
     : { id: `of_${k}`, text: OFFICE_NAMES[k], icon: 'office', iconArg: k, tooltip: tip })),
+  // Insert ▸ Illustrations ▸ Diagrams.
+  { id: 'ill_diagrams', text: 'Diagrams', icon: 'office', iconArg: 'mindmap', popup: 'instant',
+    tooltip: 'A mind map, a tree diagram or family tree, a UML class or sequence diagram, or a folder tree',
+    menu: [
+      ...(['mindmap', 'tree'] as OfficeKind[]).map(k => ({ text: OFFICE_NAMES[k], command: `of_${k}`, icon: 'office', iconArg: k })),
+      { text: 'Family Tree', command: 'of_tree_family', icon: 'office', iconArg: 'familytree' },
+      '-',
+      ...(['umlclass', 'sequence'] as OfficeKind[]).map(k => ({ text: OFFICE_NAMES[k], command: `of_${k}`, icon: 'office', iconArg: k })),
+      '-',
+      { text: OFFICE_NAMES.dirtree, command: 'of_dirtree', icon: 'office', iconArg: 'dirtree' },
+    ] },
+  { id: 'of_tree_family', text: 'Family Tree', icon: 'office', iconArg: 'familytree', tooltip: 'A family tree: each person with their years, their children under them' },
+  // Insert ▸ Elements: \menu{...}, \keys{...}, \directory{...} (menukeys).
+  { id: 'fx_keys', text: 'Menu && Keys', icon: 'office', iconArg: 'menukeys',
+    tooltip: 'A menu path (File ▸ Save As), keyboard keys (Ctrl + S) or a folder path, drawn as a manual draws them' },
   { id: 'of_clauses', text: 'Clauses', icon: 'office', iconArg: 'clauses', tooltip: 'Numbered clauses for a contract or policy: 1., 1.1., 1.1.1.' },
   { id: 'of_cal_month', text: 'Month', checkable: true },
   { id: 'of_cal_week', text: 'Week', checkable: true },
@@ -112,6 +142,9 @@ export const OFFICE_TIPS: Record<string, Tip> = {
   ...Object.fromEntries(ABOUT.map(([k, , what, latex]) => [`act_of_${k}`, T(OFFICE_NAMES[k], what + ELEMENT, latex)])),
   act_of_finance: T('Finance', 'The money elements in one menu: financial statement, invoice, quote or estimate, budget against actual, expense claim, timesheet, loan schedule, KPI cards and waterfall chart. Each adds itself up.'),
   act_of_mail: T('Mail', 'A mail merge (one letter or certificate for each recipient), address labels on a sheet of labels, an addressed envelope at its own size, and business cards or name badges ten to a sheet.'),
+  act_ill_diagrams: T('Diagrams', 'A mind map, a tree diagram (boxes, a decision tree, a grammar tree), a family tree, a UML class diagram, a UML sequence diagram, or a folder tree. Each lays itself out from what you type in Edit….'),
+  act_of_tree_family: T('Family Tree', 'A family tree: one person a line, their children two spaces deeper, "Name (1920-1990)" for the years under the name; joined as family trees are.' + ELEMENT, 'A TikZ drawing.'),
+  act_fx_keys: T('Menu & Keys', 'For manuals and how-tos: a menu path such as File > Save As drawn as linked menu boxes, keyboard keys such as Ctrl + S drawn as keys, or a folder path. Type it and it goes in the text where the caret is.', 'The menukeys package\'s \\menu, \\keys and \\directory.'),
   act_of_clauses: T('Clauses', 'Starts a contract\'s numbered clauses: 1. Definitions, 1.1, 1.2... Type over them; Home ▸ Increase Indent makes a sub-clause (1.1), Decrease Indent a clause. Home ▸ Multilevel list ▸ 1. 1.1. 1.1.1. turns any list into clauses.', 'An enumerate numbered 1., 1.1., 1.1.1.'),
   act_of_business: T('Business', 'An org chart (who reports to whom), a SWOT matrix (or any 2 × 2 grid) and a comparison table with ticks and crosses.'),
   act_of_brackets: T('Negatives in brackets', 'Shows negative figures as (1,234) as accountants do, instead of -1,234.'),
@@ -147,10 +180,13 @@ const OPTIONS: Partial<Record<OfficeKind, string[][]>> = {
   floorplan: [['of_dims'], ['of_areas']], scalebar: [['of_north']], rose: [['of_bidir']], letterhead: [['of_lh_bar'], ['of_lh_centered'], ['of_lh_side']],
 }
 
+// Elements with no colour of their own: no Colour button on their tab.
+const NO_COLOUR = new Set<OfficeKind>(['barcode', 'chess', 'animals'])
+
 export const OFFICE_CONTEXT_TABS: RibbonTab[] = ABOUT.map(([k]) => ({
   name: OFFICE_NAMES[k], context: k, groups: [
     { label: OFFICE_NAMES[k], large: ['w_edit'], ...(OPTIONS[k] ? { rows: OPTIONS[k], text: true } : {}) },
-    { label: 'Style', large: ['w_color'] },
+    ...(NO_COLOUR.has(k) ? [] : [{ label: 'Style', large: ['w_color'] }]),
     { label: 'Move', large: ['block_up', 'block_down'] },
     { label: OFFICE_NAMES[k], large: ['w_delete', 'w_close'] },
   ],

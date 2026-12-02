@@ -1396,3 +1396,14 @@ body.kt-moving .kt-tbl-grip, body.kt-moving .kt-tbl-close { display: none !impor
 .kt-inline-raw[data-acro]::before { content: attr(data-acro); }
 .kt-acro-row { display: grid; grid-template-columns: minmax(4em, max-content) 1fr; gap: 0 1.2em; line-height: 1.55; }
 .kt-acro-none { color: #888; font-style: italic; }
+
+/* Insert ▸ Menu & Keys (menukeys), as the PDF prints them. */
+.kt-mk { white-space: nowrap; }
+.kt-mk-keys .kt-mk-item, .kt-mk-menu .kt-mk-item { font-family: 'KTeX LMSans10', 'Latin Modern Sans', sans-serif; font-size: 0.9em; border: 1px solid #8a8a8a; background: linear-gradient(#fff, #ececec); padding: 0 0.25em; }
+.kt-mk-keys .kt-mk-item { border-radius: 0.18em; display: inline-block; min-width: 1.1em; text-align: center; line-height: 1.15; }
+.kt-mk-keys .kt-mk-sep { margin: 0 0.12em; font-family: 'KTeX LMSans10', sans-serif; font-size: 0.85em; }
+.kt-mk-menu .kt-mk-item { border-radius: 0.12em; }
+.kt-mk-menu .kt-mk-item + .kt-mk-sep + .kt-mk-item { margin-left: -0.05em; }
+.kt-mk-menu .kt-mk-sep::before { content: '»'; font-family: 'KTeX LMSans10', sans-serif; font-size: 0.85em; color: #555; margin: 0 0.05em; }
+.kt-mk-directory .kt-mk-item { font-family: 'Latin Modern Mono', 'Courier New', monospace; }
+.kt-mk-directory .kt-mk-sep { font-size: 0.6em; margin: 0 0.15em; vertical-align: 0.15em; }

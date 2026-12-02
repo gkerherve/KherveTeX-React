@@ -10,6 +10,7 @@
 // Pure: no DOM.
 import { drawingTikz, type Drawing, type Shape } from './draw.ts'
 import { FIELD_DEFAULTS, FIELD_KINDS, FIELD_NAMES, fieldPackages, fieldRender, type FieldData, type FieldKind } from './fieldsci.ts'
+import { FANCY_DEFAULTS, FANCY_KINDS, FANCY_NAMES, fancyPackages, fancyRender, type FancyData, type FancyKind } from './fancy.ts'
 
 export const OFFICE_KINDS = [
   // Admin & Office
@@ -26,6 +27,8 @@ export const OFFICE_KINDS = [
   'floorplan', 'titleblock', 'scalebar', 'rooms', 'revisions',
   // Chemical Engineering, Earth Science (fieldsci.ts)
   ...FIELD_KINDS,
+  // Insert's text effects, ornaments, diagrams... (fancy.ts)
+  ...FANCY_KINDS,
 ] as const
 export type OfficeKind = typeof OFFICE_KINDS[number]
 
@@ -39,6 +42,7 @@ export const OFFICE_NAMES: Record<OfficeKind, string> = {
   epigraph: 'Epigraph', poem: 'Poem', chaptoc: 'Chapter Contents', endnotes: 'Notes (Endnotes)',
   floorplan: 'Floor Plan', titleblock: 'Title Block', scalebar: 'Scale & North', rooms: 'Room Schedule', revisions: 'Revisions',
   ...FIELD_NAMES,
+  ...FANCY_NAMES,
 }
 
 // ------------------------------------------------------------------ data
@@ -84,7 +88,7 @@ export interface EndnotesData { color: string }
 export interface RoomsData { rows: string[][]; color: string }                                         // [room, width, depth, floor, notes]
 export interface RevisionsData { rows: string[][]; color: string }                                     // [rev, date, description, by]
 
-export interface OfficeData extends FieldData {
+export interface OfficeData extends FieldData, FancyData {
   letterhead: LetterheadData; signature: SignatureData; formfields: FormFieldsData; agenda: AgendaData; actions: ActionsData
   certificate: CertificateData; stamp: StampData; calendar: CalendarData; contactline: ContactLineData
   fintable: FinTableData; invoice: InvoiceData; budget: BudgetData; loan: LoanData; kpi: KpiData; waterfall: WaterfallData
@@ -97,6 +101,7 @@ export interface OfficeData extends FieldData {
 
 export const OFFICE_DEFAULTS: OfficeData = {
   ...FIELD_DEFAULTS,
+  ...FANCY_DEFAULTS,
   letterhead: { org: 'Northbridge Consulting Ltd', tagline: 'Engineering · Surveys · Advice', address: '12 Harbour Street, Bristol BS1 4QA',
     contact: '0117 496 0123 · hello@northbridge.example · northbridge.example', style: 'bar', color: '1F6FB5' },
   signature: { rows: [['Jane Smith', 'Managing Director'], ['Omar Haddad', 'Finance Director']], date: true, color: '333333' },
@@ -1220,6 +1225,7 @@ export interface OfficeOut { table?: TableSpec; drawing?: Drawing; latex?: strin
 export function officeRender(kind: OfficeKind, data: unknown): OfficeOut {
   const d = data as never
   if ((FIELD_KINDS as readonly string[]).includes(kind)) return fieldRender(kind as FieldKind, data)
+  if ((FANCY_KINDS as readonly string[]).includes(kind)) return fancyRender(kind as FancyKind, data)
   switch (kind) {
     case 'fintable': return { table: finTable(d) }
     case 'invoice': return { table: invoiceTable(d) }
@@ -1269,7 +1275,7 @@ export function officeLatex(kind: OfficeKind, data: unknown): string {
 // Packages the elements need: tables, drawings, forms.
 // The \\usetikzlibrary / pgfplots lines they need.
 export function officeDefs(kinds: Set<string>): string[] {
-  const defs = [...fieldPackages(kinds).defs]
+  const defs = [...fieldPackages(kinds).defs, ...fancyPackages(kinds).defs]
   // Notes (Endnotes): the footnotes are collected for it.
   if (kinds.has('endnotes')) defs.push('\\let\\footnote=\\endnote')
   return defs
@@ -1289,6 +1295,6 @@ export function officePackages(kinds: Set<string>): string[] {
   if (kinds.has('poem')) pk.push('verse')
   if (kinds.has('chaptoc')) pk.push('etoc')
   if (kinds.has('endnotes')) pk.push('endnotes')
-  pk.push(...fieldPackages(kinds).pkgs)
+  pk.push(...fieldPackages(kinds).pkgs, ...fancyPackages(kinds).pkgs)
   return pk
 }

@@ -398,11 +398,15 @@ const cmds: Command[] = [
     ] },
   { id: 'smartart', text: 'SmartArt', icon: 'smartart' },
   // Insert ▸ Illustrations: the drawing tools and the charts, each in one drop-down.
-  { id: 'ill_drawing', text: 'Drawing', icon: 'drawing', popup: 'instant', tooltip: 'Draw a picture, add shapes, build a flowchart or a SmartArt diagram',
+  { id: 'ill_drawing', text: 'Drawing', icon: 'drawing', popup: 'instant', tooltip: 'Draw a picture, add shapes, build a flowchart or a SmartArt diagram; 3D shapes, a chess board, cute animals',
     menu: [{ text: 'Drawing…', command: 'drawing', icon: 'drawing' },
       { text: 'Shapes', icon: 'shapes', items: [] },
       { text: 'Flowchart builder…', command: 'flowchart', icon: 'flowchart_builder' },
-      { text: 'SmartArt', command: 'smartart', icon: 'smartart' }] },
+      { text: 'SmartArt', command: 'smartart', icon: 'smartart' },
+      '-',
+      { text: '3D Shapes', command: 'of_solid3d', icon: 'office', iconArg: 'solid3d' },
+      { text: 'Chess Board', command: 'of_chess', icon: 'office', iconArg: 'chess' },
+      { text: 'Cute Animals', command: 'of_animals', icon: 'office', iconArg: 'animals' }] },
   { id: 'ill_charts', text: 'Charts', icon: 'chart', popup: 'instant', tooltip: 'A chart, a quick bar, line or pie chart, a Gantt chart, gauges, or a chart from a table',
     menu: [{ text: 'Chart…', command: 'chart', icon: 'chart' },
       { text: 'Quick Chart', command: 'ins_chart', icon: 'element', iconArg: 'chart' },
@@ -1221,10 +1225,10 @@ export const RIBBON_TABS: RibbonTab[] = [
     { label: 'Styles', large: [{ widget: 'styles' }, { widget: 'numbered' }] },
   ] },
   { name: 'Insert', groups: [
-    { label: 'Pages', large: ['pagebreak', 'hf_pagenum'], rows: [['hrule'], ['show_date']], text: true },
-    { label: 'Tables & Boxes', large: ['table_menu', 'callout', 'ins_checklist'] },
-    { label: 'Illustrations', large: ['figure', 'ill_drawing', 'ill_charts'], rows: [['ins_icon'], ['screenshot']], text: true },
-    { label: 'Elements', rows: [['ins_pullquote', 'ins_sidebar', 'ins_rating'], ['ins_qrcode'], ['ins_code', 'ins_dropcap']], text: true },
+    { label: 'Pages', large: ['pagebreak', 'hf_pagenum'], rows: [['hrule'], ['of_ornament'], ['show_date']], text: true },
+    { label: 'Tables & Boxes', large: ['table_menu', 'of_sheet', 'callout', 'ins_checklist'] },
+    { label: 'Illustrations', large: ['figure', 'ill_drawing', 'ill_diagrams', 'ill_charts'], rows: [['ins_icon'], ['of_animals'], ['screenshot']], text: true },
+    { label: 'Elements', large: ['of_wordart'], rows: [['ins_pullquote', 'ins_sidebar', 'ins_rating'], ['ins_qrcode', 'of_barcode', 'ins_dropcap'], ['ins_code', 'fx_keys', 'of_dirtree']], text: true },
     { label: 'Contents', rows: [['toc'], ['table_of_figures'], ['update_toc']], text: true },
     { label: 'Links', rows: [['link'], ['crossref'], ['citation']], text: true },
     { label: 'Book', large: ['of_epigraph', 'of_poem'], rows: [['of_chaptoc'], ['of_endnotes']], text: true },
@@ -1232,10 +1236,10 @@ export const RIBBON_TABS: RibbonTab[] = [
   // Science: equations, theorems and chemistry, out of the crowded Insert tab.
   // Math: equations, numbers, theorems and algorithms, graphs and data.
   { name: 'Math', groups: [
-    { label: 'Equations', large: ['math_block', 'equation_builder'], rows: [['math_inline'], ['symbol'], ['sci_matrix']], text: true },
+    { label: 'Equations', large: ['math_block', 'equation_builder', 'of_annoteq'], rows: [['math_inline'], ['symbol'], ['sci_matrix']], text: true },
     { label: 'Numbers', rows: [['sci_units'], ['sci_constants']], text: true },
     { label: 'Theorems', large: ['theorem', 'sci_algorithm'] },
-    { label: 'Graphs & Data', large: ['sci_function', 'sci_stats'], rows: [['sci_venn', 'sci_numberline'], ['sci_geometry', 'sci_unitcircle']], text: true },
+    { label: 'Graphs & Data', large: ['sci_function', 'sci_stats'], rows: [['sci_venn', 'sci_numberline'], ['sci_geometry', 'sci_unitcircle'], ['of_construct', 'of_solid3d']], text: true },
   ] },
   // Science: notation, chemistry, physics and data, safety and the lab.
   { name: 'Science', groups: [

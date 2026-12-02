@@ -3,12 +3,16 @@
 // its tab's options.
 import { ENVELOPES, LABEL_SHEETS, OFFICE_KINDS, type OfficeKind } from '../../core/office.ts'
 import { CD_STYLES, LITHOLOGIES, PFD_TYPES } from '../../core/fieldsci.ts'
+import { ANIMALS, chessFen, chessPosition, CONSTRUCTIONS, newEqId, ORNAMENT_CORNERS, ORNAMENT_DIVIDERS, SEQ_KINDS, SOLIDS, UML_LINKS } from '../../core/fancy.ts'
 import type { WidgetKind } from '../../core/widgets.ts'
 import * as C from '../../editor/commands.ts'
 import { editor } from '../../editor/controller.ts'
 import * as W from '../../editor/widgetCommands.ts'
 import { officeDialog, type GridSpec, type OfficeField } from '../../ui/dialogs/OfficeDialog.tsx'
 import { registerActions, type Handler } from '../actions.ts'
+import { editorApi } from '../editorApi.ts'
+import { menuKeysLatex, type MenuKeysKind } from '../../core/menuKeys.ts'
+import * as M from '../../core/model.ts'
 import { N_, t } from '../../i18n/index.ts'
 
 const run = (cmd: C.Command): boolean => editor()?.run(cmd) ?? false
@@ -19,6 +23,9 @@ const n = (s: string, d = 0) => { const v = parseFloat(String(s).replace(',', '.
 type Spec = { title: string; fields: (d: any) => OfficeField[]; grids: (d: any) => GridSpec[]; apply: (d: any, v: Record<string, string>, g: string[][][]) => void }
 const f = (key: string, label: string, value: unknown, more: Partial<OfficeField> = {}): OfficeField => ({ key, label, value: String(value ?? ''), ...more })
 const MONEY = { number: true, width: 9 }
+const WA_STYLES: [string, string][] = [['shadow', N_('Shadow')], ['outline', N_('Outline')], ['glow', N_('Glow')], ['gradient', N_('Gradient')], ['arc', N_('Along an arc')], ['plain', N_('Plain colour')]]
+const ALIGNS: [string, string][] = [['center', N_('Centred')], ['left', N_('Left')], ['right', N_('Right')]]
+const TREE_STYLES: [string, string][] = [['top', N_('Boxes, top down')], ['left', N_('Decision tree, left to right')], ['plain', N_('Plain (a sentence\'s grammar)')], ['family', N_('Family tree')]]
 
 const SPECS: Record<OfficeKind, Spec> = {
   pfd: {
@@ -324,6 +331,121 @@ const SPECS: Record<OfficeKind, Spec> = {
     grids: d => [{ label: t('Revisions'), cols: [{ name: t('Rev'), width: 4 }, { name: t('Date'), width: 9 }, { name: t('Description'), width: 26 }, { name: t('By'), width: 5 }], rows: d.rows }],
     apply: (d, _v, g) => { d.rows = g[0] },
   },
+  // ---- Insert's fancier elements (core/fancy.ts)
+  wordart: {
+    title: N_('Text effects'),
+    fields: d => [f('text', t('Text'), d.text), f('style', t('Effect'), WA_STYLES.find(x => x[0] === d.style)?.[1] ?? '', { type: 'select', options: WA_STYLES.map(x => x[1]) }),
+      f('font', t('Font'), d.font === 'sans' ? t('Sans serif') : t('Serif'), { type: 'select', options: [t('Serif'), t('Sans serif')] }),
+      f('size', t('Size (pt)'), d.size, { type: 'number' }), f('bold', t('Bold'), d.bold, { type: 'check' }), f('italic', t('Italic'), d.italic, { type: 'check' }),
+      f('color2', t('Second colour, for the gradient (hex, e.g. C62828)'), d.color2),
+      f('align', t('Alignment'), ALIGNS.find(x => x[0] === d.align)?.[1] ?? '', { type: 'select', options: ALIGNS.map(x => x[1]) })],
+    grids: () => [],
+    apply: (d, v) => {
+      d.text = v.text; d.style = WA_STYLES.find(x => x[1] === v.style)?.[0] ?? d.style; d.font = v.font === t('Sans serif') ? 'sans' : 'serif'
+      d.size = Math.max(8, Math.min(96, n(v.size, 36))); d.bold = v.bold === 'true'; d.italic = v.italic === 'true'
+      d.color2 = (v.color2 || '').replace('#', '').trim() || d.color2; d.align = ALIGNS.find(x => x[1] === v.align)?.[0] ?? 'center'
+    },
+  },
+  ornament: {
+    title: N_('Ornament'),
+    fields: d => [f('style', t('Kind'), d.style === 'frame' ? t('Frame of four corners') : t('Divider'), { type: 'select', options: [t('Divider'), t('Frame of four corners')] }),
+      f('design', t('Divider design (pgfornament number)'), String(d.design), { type: 'select', options: ORNAMENT_DIVIDERS.map(String) }),
+      f('corner', t('Corner design (pgfornament number)'), String(d.corner), { type: 'select', options: ORNAMENT_CORNERS.map(String) }),
+      f('width', t('Width (cm)'), d.width, { type: 'number' }),
+      f('text', t('Text inside the frame: one line each, the first as its title'), d.text, { type: 'textarea' })],
+    grids: () => [],
+    apply: (d, v) => { d.style = v.style === t('Frame of four corners') ? 'frame' : 'divider'; d.design = Number(v.design) || 88; d.corner = Number(v.corner) || 63; d.width = Math.max(1, Math.min(16, n(v.width, 8))); d.text = v.text },
+  },
+  dirtree: {
+    title: N_('Folder tree'),
+    fields: d => [f('tree', t('One file or folder a line, two spaces deeper for what it holds; a folder ends with /; "name -- comment" adds a comment'), d.tree, { type: 'textarea' })],
+    grids: () => [], apply: (d, v) => { d.tree = v.tree },
+  },
+  sheet: {
+    title: N_('Spreadsheet table'),
+    fields: d => [f('title', t('Title'), d.title), f('header', t('First row is the heading'), d.header, { type: 'check' }),
+      f('decimals', t('Decimals of the results'), d.decimals, { type: 'number' })],
+    grids: d => [{ label: t('Cells - columns A to F, rows 1, 2, 3...'), help: t('A number, text, or a formula starting with =: =B2*C2, =SUM(B2:B4), =AVERAGE(B2:B4), =MIN(...), =MAX(...), =ROUND(x, 1). LaTeX works them out (spreadtab).'),
+      cols: ['A', 'B', 'C', 'D', 'E', 'F'].map(name => ({ name, width: 9 })), rows: d.rows }],
+    apply: (d, v, g) => { d.title = v.title; d.header = v.header === 'true'; d.decimals = Math.max(0, Math.min(6, Math.round(n(v.decimals, 2)))); d.rows = g[0] },
+  },
+  barcode: {
+    title: N_('Barcode'),
+    fields: d => [f('kind', t('Kind'), d.kind === 'isbn' ? 'ISBN' : 'EAN-13', { type: 'select', options: ['ISBN', 'EAN-13'] }),
+      f('code', t('Number (13 digits; an ISBN-10 is turned into its ISBN-13; the check digit is worked out)'), d.code),
+      f('height', t('Bar height (mm)'), d.height, { type: 'number' }), f('caption', t('Text above (empty: "ISBN ..." for a book)'), d.caption),
+      f('align', t('Alignment'), ALIGNS.find(x => x[0] === d.align)?.[1] ?? '', { type: 'select', options: ALIGNS.map(x => x[1]) })],
+    grids: () => [],
+    apply: (d, v) => { d.kind = v.kind === 'ISBN' ? 'isbn' : 'ean13'; d.code = v.code; d.height = Math.max(5, Math.min(40, n(v.height, 15))); d.caption = v.caption; d.align = ALIGNS.find(x => x[1] === v.align)?.[0] ?? 'center' },
+  },
+  mindmap: {
+    title: N_('Mind map'),
+    fields: d => [f('text', t('The first line is the centre; a line starting with - is a branch, -- an idea on the branch above it'), d.text, { type: 'textarea' })],
+    grids: () => [], apply: (d, v) => { d.text = v.text },
+  },
+  tree: {
+    title: N_('Tree diagram'),
+    fields: d => [f('style', t('Look'), TREE_STYLES.find(x => x[0] === d.style)?.[1] ?? '', { type: 'select', options: TREE_STYLES.map(x => x[1]) }),
+      f('text', t('One node a line, two spaces deeper for its children. [yes] before a node labels its branch; in a family tree "Name (1920-1990)" puts the years under the name.'), d.text, { type: 'textarea' })],
+    grids: () => [], apply: (d, v) => { d.style = TREE_STYLES.find(x => x[1] === v.style)?.[0] ?? 'top'; d.text = v.text },
+  },
+  annoteq: {
+    title: N_('Annotated equation'), fields: () => [],
+    grids: d => [{ label: t('The equation, part by part, left to right'), help: t('Each part is LaTeX maths (E, =, mc^2, \\frac{a}{b}...). A part with a label is boxed in colour and its label shown above or below with an arrow.'),
+      cols: [{ name: t('Part (maths)'), width: 12 }, { name: t('Label'), width: 18 }, { name: t('Where'), options: ['above', 'below'] }], rows: d.rows }],
+    apply: (d, _v, g) => { d.rows = g[0]; if (!d.id) d.id = newEqId() },
+  },
+  construct: {
+    title: N_('Compass construction'),
+    fields: d => [f('kind', t('Construction'), CONSTRUCTIONS.find(x => x[0] === d.kind)?.[1] ?? '', { type: 'select', options: CONSTRUCTIONS.map(x => x[1]) }),
+      f('arcs', t('Show the compass arcs'), d.arcs, { type: 'check' }), f('labels', t('Name the points'), d.labels, { type: 'check' })],
+    grids: () => [],
+    apply: (d, v) => { d.kind = CONSTRUCTIONS.find(x => x[1] === v.kind)?.[0] ?? d.kind; d.arcs = v.arcs === 'true'; d.labels = v.labels === 'true' },
+  },
+  solid3d: {
+    title: N_('3D shapes'),
+    fields: d => [f('shape', t('Shape'), SOLIDS.find(x => x[0] === d.shape)?.[1] ?? '', { type: 'select', options: SOLIDS.map(x => x[1]) }),
+      f('a', t('Length a (side, or radius)'), d.a, { type: 'number' }), f('b', t('Width b'), d.b, { type: 'number' }), f('c', t('Height c'), d.c, { type: 'number' }),
+      f('theta', t('View from above (degrees, 0 to 90)'), d.theta, { type: 'number' }), f('phi', t('Turned round (degrees)'), d.phi, { type: 'number' }),
+      f('labels', t('Show the sizes'), d.labels, { type: 'check' }), f('hidden', t('Hidden edges dashed'), d.hidden, { type: 'check' }), f('axes', t('Axes x, y, z'), d.axes, { type: 'check' })],
+    grids: () => [],
+    apply: (d, v) => {
+      d.shape = SOLIDS.find(x => x[1] === v.shape)?.[0] ?? d.shape; d.a = n(v.a, 3); d.b = n(v.b, 3); d.c = n(v.c, 3)
+      d.theta = Math.max(0, Math.min(90, n(v.theta, 70))); d.phi = n(v.phi, 120); d.labels = v.labels === 'true'; d.hidden = v.hidden === 'true'; d.axes = v.axes === 'true'
+    },
+  },
+  umlclass: {
+    title: N_('UML class diagram'), fields: () => [],
+    grids: d => [
+      { label: t('Classes'), help: t('Attributes and methods separated by ;'), cols: [{ name: t('Class'), width: 10 }, { name: t('Attributes'), width: 18 }, { name: t('Methods'), width: 18 }], rows: d.rows },
+      { label: t('Relations'), help: t('A child inherits from its parent (drawn above it); aggregation and composition put the diamond on the whole (To).'),
+        cols: [{ name: t('From'), width: 10 }, { name: t('To'), width: 10 }, { name: t('Kind'), options: UML_LINKS }, { name: t('Label'), width: 10 }], rows: d.links },
+    ],
+    apply: (d, _v, g) => { d.rows = g[0]; d.links = g[1] },
+  },
+  sequence: {
+    title: N_('Sequence diagram'),
+    fields: d => [f('participants', t('Participants, left to right, separated by commas'), d.participants)],
+    grids: d => [{ label: t('Messages, top to bottom'), help: t('call: a solid arrow; return: a dashed reply; async: an open arrow; self: a message to itself.'),
+      cols: [{ name: t('From'), width: 10 }, { name: t('To'), width: 10 }, { name: t('Message'), width: 18 }, { name: t('Kind'), options: SEQ_KINDS }], rows: d.rows }],
+    apply: (d, v, g) => { d.participants = v.participants; d.rows = g[0] },
+  },
+  chess: {
+    title: N_('Chess board'),
+    fields: d => [f('moves', t('Moves, in standard notation (1. e4 e5 2. Nf3 Nc6...)'), d.moves, { type: 'textarea', help: chessPosition(d).error || t('The position after them: {0}', chessFen(d)) }),
+      f('fen', t('Start from this position (FEN; empty: the usual start)'), d.fen),
+      f('caption', t('Caption'), d.caption), f('size', t('Board size (cm)'), d.size, { type: 'number' }),
+      f('coords', t('Letters and numbers round the board'), d.coords, { type: 'check' }), f('flip', t('Black at the bottom'), d.flip, { type: 'check' }),
+      f('highlight', t('Show the last move'), d.highlight, { type: 'check' })],
+    grids: () => [],
+    apply: (d, v) => { d.moves = v.moves; d.fen = v.fen.trim(); d.caption = v.caption; d.size = Math.max(3, Math.min(14, n(v.size, 6))); d.coords = v.coords === 'true'; d.flip = v.flip === 'true'; d.highlight = v.highlight === 'true' },
+  },
+  animals: {
+    title: N_('Cute animals'),
+    fields: d => [f('animals', t('Animals, separated by commas'), d.animals, { help: ANIMALS.join(', ') }),
+      f('size', t('Height (cm)'), d.size, { type: 'number' }), f('caption', t('Caption'), d.caption)],
+    grids: () => [], apply: (d, v) => { d.animals = v.animals; d.size = Math.max(1, Math.min(8, n(v.size, 2.5))); d.caption = v.caption },
+  },
 }
 
 // Edit… for these elements; false when the selection is not one.
@@ -369,9 +491,32 @@ function insertClauses(): void {
   sync()
 }
 
+const FAMILY_TREE = 'Arthur Hughes (1921-1998)\n  Margaret Hughes (1948-)\n    Sophie Clarke (1975-)\n    Daniel Clarke (1978-)\n  Robert Hughes (1952-2019)\n    Emma Hughes (1984-)'
+
+// Insert ▸ Menu & Keys: a menu path, keys or a folder path, in the text.
+async function insertMenuKeys(): Promise<void> {
+  const kinds: [MenuKeysKind, string, string][] = [['menu', N_('Menu path'), 'File > Save As'], ['keys', N_('Keyboard keys'), 'Ctrl + S'], ['directory', N_('Folder path'), 'Documents/kTeX']]
+  const r = await officeDialog(t('Menu & Keys'), [
+    f('kind', t('Kind'), t(kinds[0][1]), { type: 'select', options: kinds.map(k => t(k[1])) }),
+    f('text', t('What to show'), '', { help: t('A menu path with > between the menus (File > Save As), keys with + between them (Ctrl + Shift + S: Ctrl, Shift, Alt, Cmd, Tab, Enter, Esc are drawn as keys), a folder path with / (Documents/kTeX).') }),
+  ])
+  if (!r) return
+  const k = kinds.find(x => t(x[1]) === r.values.kind) ?? kinds[0]
+  const typed = r.values.text.trim() || k[2]
+  editorApi()?.insertInline(M.inlineRaw(menuKeysLatex(k[0], typed)))
+  editorApi()?.focus()
+}
+
 registerActions({
   of_clauses: () => insertClauses(),
-  ...Object.fromEntries(OFFICE_KINDS.map(k => [`of_${k}`, () => { run(W.insertWidget(k)); sync() }])),
+  of_tree_family: () => { run(W.insertWidget('tree')); run(W.updateWidget(d => { Object.assign(d as object, { style: 'family', text: FAMILY_TREE }) })); sync() },
+  fx_keys: () => insertMenuKeys(),
+  ...Object.fromEntries(OFFICE_KINDS.map(k => [`of_${k}`, () => {
+    run(W.insertWidget(k))
+    // An annotated equation's TikZ names are its own.
+    if (k === 'annoteq') run(W.updateWidget(d => { (d as any).id = newEqId() }))
+    sync()
+  }])),
   of_brackets: toggle('fintable', 'brackets'),
   of_sigdate: toggle('signature', 'date'),
   of_monday: toggle('calendar', 'monday'),

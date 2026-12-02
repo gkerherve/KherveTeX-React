@@ -224,11 +224,11 @@ ${show('Home', 'Styles')}
     html: `
 ${fig('tab-insert.webp', 'The Insert tab.', { wide: true })}
 ${table(['Group', 'What is in it'], [
-  ['<b>Pages</b>', 'Page break, page number, horizontal rule, the date.'],
-  ['<b>Tables &amp; Boxes</b>', 'Table, coloured Box, Checklist.'],
-  ['<b>Illustrations</b>', 'Figure; <b>Drawing</b> (drawing canvas, shapes, flowchart builder, SmartArt); <b>Charts</b> (chart editor, quick chart, Gantt chart, chart from a table); Icon; Screenshot.'],
+  ['<b>Pages</b>', 'Page break, page number, horizontal rule, Ornament, the date.'],
+  ['<b>Tables &amp; Boxes</b>', 'Table, Spreadsheet Table (formulas), coloured Box, Checklist.'],
+  ['<b>Illustrations</b>', 'Figure; <b>Drawing</b> (drawing canvas, shapes, flowchart builder, SmartArt, 3D Shapes, Chess Board, Cute Animals); <b>Diagrams</b> (mind map, tree diagram, family tree, UML class and sequence diagrams, folder tree); <b>Charts</b> (chart editor, quick chart, Gantt chart, chart from a table); Icon; Cute Animals; Screenshot.'],
   ['<b>Plan</b>', 'Timeline, Progress Bars, Steps.'],
-  ['<b>Elements</b>', 'Pull Quote, Sidebar, Rating, Gauge, QR Code, Code Listing, Drop Cap.'],
+  ['<b>Elements</b>', 'Text Effects; Pull Quote, Sidebar, Rating, QR Code, Barcode, Drop Cap, Code Listing, Menu &amp; Keys, Folder Tree.'],
   ['<b>Contents</b>, <b>Links</b>', 'Tables of contents and figures; links, cross-references, citations.'],
 ])}
 ${note('Equations, theorems and chemistry have moved to their own <b>Math</b> and <b>Science</b> tabs; headers and footers to the <b>Layout</b> tab.')}
@@ -328,6 +328,20 @@ ${table(['Element', 'What it is', 'Edit… takes'], [
   ['<b>QR Code</b>', 'A code readers scan with a phone: three sizes, any colour.', 'The link and a caption'],
   ['<b>Code Listing</b>', 'Program code in colour, 13 languages, light, dark or plain, line numbers.', 'The code itself (Tab indents)'],
   ['<b>Drop Cap</b>', 'A large first letter over 2 to 5 lines, in the text or the margin.', 'The letter and the rest of the word'],
+  ['<b>Text Effects</b>', 'A big title with an outline, a shadow, a glow, a gradient or along an arc (contour, shadowtext).', 'The text, the effect, font and size'],
+  ['<b>Ornament</b>', 'A decorative divider, or a frame of four ornate corners round a few lines (pgfornament).', 'The design, the width, the text'],
+  ['<b>Spreadsheet Table</b>', 'A table with formulas as in Excel (=B2*C2, =SUM(B2:B4)), worked out by LaTeX (spreadtab).', 'The cells A1 to F…'],
+  ['<b>Barcode</b>', 'An ISBN or EAN-13 barcode, its check digit worked out (GS1).', 'The number, the height'],
+  ['<b>Folder Tree</b>', 'Folders and files as a tree, with comments (dirtree).', 'One name a line, indented'],
+  ['<b>Menu &amp; Keys</b>', 'In the text: File ▸ Save As as menu boxes, Ctrl + S as keys, a folder path (menukeys).', 'What to show'],
+  ['<b>Mind Map</b>', 'An idea in the middle, its branches round it in colours, their ideas round them.', 'The centre, - branches, -- ideas'],
+  ['<b>Tree Diagram</b>', 'Boxes from the top, a decision tree from the left, a grammar tree or a family tree.', 'One node a line, indented'],
+  ['<b>UML Class / Sequence</b>', 'Classes with attributes, methods and relations; messages between participants.', 'The classes and links; the messages'],
+  ['<b>Annotated Equation</b> (Math)', 'An equation whose parts are boxed in colour, each explained above or below.', 'Part | label | above or below'],
+  ['<b>Compass Construction</b> (Math)', 'Bisectors, perpendiculars, triangles, circles and a hexagon with their compass arcs (tkz-euclide).', 'Which construction'],
+  ['<b>3D Shapes</b> (Math)', 'Cube, cuboid, pyramid, prism, cylinder, cone or sphere, hidden edges dashed.', 'The shape, sizes and view'],
+  ['<b>Chess Board</b>', 'The position after a game\'s moves (1. e4 e5 2. Nf3…), the last move shown.', 'The moves, or a FEN'],
+  ['<b>Cute Animals</b>', 'A bear, duck, penguin, owl… side by side (tikzlings, tikzducks).', 'Which animals, their height'],
 ])}
 <h3>Charts, Gantt charts and icons</h3>
 <p><b>Insert ▸ Illustrations ▸ Charts</b> holds <b>Chart…</b> (the full chart editor), <b>Quick Chart</b> (columns, bars,

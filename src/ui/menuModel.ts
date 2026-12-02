@@ -91,7 +91,10 @@ export const MENU_BAR: MenuBarMenu[] = [
     // Insert ▸ Elements and Illustrations on the ribbon.
     { text: 'Ele&ments', icon: 'element', iconArg: 'checklist', items: [
       'ins_checklist', 'ins_progress', 'ins_timeline', 'ins_rating', 'ins_gauge', '-',
-      'ins_pullquote', 'ins_sidebar', 'ins_steps', '-', 'ins_qrcode', 'ins_code', 'ins_dropcap'] },
+      'ins_pullquote', 'ins_sidebar', 'ins_steps', '-', 'ins_qrcode', 'of_barcode', 'ins_code', 'ins_dropcap', '-',
+      'of_wordart', 'of_ornament', 'of_sheet', 'fx_keys', 'of_dirtree'] },
+    { text: 'Dia&grams', icon: 'office', iconArg: 'mindmap', items: ['of_mindmap', 'of_tree', 'of_tree_family', '-', 'of_umlclass', 'of_sequence', '-',
+      'of_annoteq', 'of_construct', 'of_solid3d', '-', 'of_chess', 'of_animals'] },
     { text: 'Ch&arts', icon: 'element', iconArg: 'chart', items: ['ins_chart', 'ins_gantt', 'tbl_chart'] },
     'ins_icon', 'ins_marginnote',
   ] },

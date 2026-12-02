@@ -3,6 +3,7 @@
 // numbers them, footnotes, raw LaTeX. The looks follow editor.py's char
 // and block formats (_link_format, _citation_format, _figure_block_format...).
 import { parseDropCap, parseIcon, parseMarginNote } from '../core/widgets.ts'
+import { parseMenuKeys, type MenuKeys } from '../core/menuKeys.ts'
 import { dropCapElement, iconElement, marginNoteElement } from './widgetView.ts'
 import { FANCY_RULE_GREY, parseFancy, tint } from '../core/fancyTable.ts'
 import { autoTableAlignment, tableIsLong } from '../core/serializer.ts'
@@ -815,6 +816,27 @@ export function rawFloatSummary(text: string): string {
   return summary
 }
 
+// Insert ▸ Menu & Keys, as menukeys prints them: a menu path in linked
+// boxes, keys as key caps joined by +, a folder path with ▸ between.
+function menuKeysElement(dom: HTMLElement, mk: MenuKeys, latex: string) {
+  dom.className = `kt-inline-raw kt-mk kt-mk-${mk.kind}`
+  dom.title = latex
+  const parts: HTMLElement[] = []
+  mk.items.forEach((s, i) => {
+    if (i) {
+      const sep = document.createElement('span')
+      sep.className = 'kt-mk-sep'
+      sep.textContent = mk.kind === 'keys' ? '+' : mk.kind === 'menu' ? '' : '▸'
+      parts.push(sep)
+    }
+    const b = document.createElement('span')
+    b.className = 'kt-mk-item'
+    b.textContent = s
+    parts.push(b)
+  })
+  dom.replaceChildren(...parts)
+}
+
 // Raw inline LaTeX drawn the way the PDF shows it (a picture, a line
 // break, nothing for \noindent), with the source kept beside it: the
 // View > Show LaTeX source toggle (body.kt-latex-source) swaps the two.
@@ -837,6 +859,8 @@ function renderInlineRaw(dom: HTMLElement, latex: string, host: ViewHost) {
   if (cap) { dropCapElement(dom, cap); return }
   const icon = parseIcon(latex)
   if (icon) { iconElement(dom, icon); return }
+  const keys = parseMenuKeys(latex)
+  if (keys) { menuKeysElement(dom, keys, latex); return }
   dom.title = latex
   const source = document.createElement('span')
   source.className = 'kt-raw-source'

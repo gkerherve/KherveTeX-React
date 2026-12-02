@@ -9,11 +9,24 @@ export type Shape =
   | { t: 'poly'; pts: [number, number][]; fill: string; stroke?: string; lw?: number }
   | { t: 'circle'; x: number; y: number; r: number; fill?: string; stroke?: string; lw?: number }
   // tex: the LaTeX to typeset instead of s (math, Greek), unescaped; s is what the editor shows.
-  | { t: 'text'; x: number; y: number; s: string; anchor?: Anchor; size?: number; bold?: boolean; color?: string; rotate?: number; tex?: string }
+  // font / italic / pt (an exact size, not rounded to LaTeX's sizes) and
+  // fx (outline, shadow, a colour per letter, along an arc of radius
+  // `arc` centred at x, y) are for the elements that write their own
+  // LaTeX (fancy.ts); the TikZ here takes font, italic and pt only.
+  | { t: 'text'; x: number; y: number; s: string; anchor?: Anchor; size?: number; bold?: boolean; color?: string; rotate?: number; tex?: string
+    font?: 'serif' | 'sans' | 'mono'; italic?: boolean; pt?: number; fx?: TextFx }
+  // A path of straight and curved (cubic) pieces, as SVG's M, L, C and Z.
+  | { t: 'path'; segs: PathSeg[]; fill?: string; stroke?: string; lw?: number; dash?: boolean }
+  // A picture LaTeX drew (public/...): shown by the editor only, the
+  // element's own LaTeX draws it in the PDF. tint: the colour a white
+  // picture is painted in; flipX / flipY mirror it.
+  | { t: 'image'; x: number; y: number; w: number; h: number; href: string; tint?: string; flipX?: boolean; flipY?: boolean }
   | { t: 'wedge'; x: number; y: number; r: number; a0: number; a1: number; fill: string }
   | { t: 'arc'; x: number; y: number; r: number; a0: number; a1: number; stroke: string; lw: number }
 
 export interface Drawing { w: number; h: number; shapes: Shape[] }
+export type PathSeg = ['M', number, number] | ['L', number, number] | ['C', number, number, number, number, number, number] | ['Z']
+export interface TextFx { outline?: string; outlineW?: number; shadow?: string; colors?: string[]; arc?: number }
 
 const f = (n: number) => String(Math.round(n * 1000) / 1000)
 const hex = (c: string) => c.replace('#', '').toUpperCase()
@@ -48,9 +61,24 @@ export function drawingTikz(d: Drawing): string {
       case 'circle':
         body.push(`\\path[${[s.fill ? `fill=${col(s.fill)}` : '', s.stroke ? `draw=${col(s.stroke)},line width=${f(s.lw ?? 0.6)}pt` : ''].filter(Boolean).join(',')}] (${f(s.x)},${f(s.y)}) circle (${f(s.r)});`)
         break
-      case 'text':
-        body.push(`\\node[anchor=${s.anchor ?? 'center'},inner sep=1pt,font=${fontCmd(s.size)}${s.bold ? '\\bfseries' : ''}${s.color ? `,text=${col(s.color)}` : ''}${s.rotate ? `,rotate=${s.rotate}` : ''}] at (${f(s.x)},${f(s.y)}) {${s.tex ?? texText(s.s)}};`)
+      case 'text': {
+        const family = s.font === 'sans' ? '\\sffamily' : s.font === 'mono' ? '\\ttfamily' : ''
+        const size = s.pt ? `\\fontsize{${f(s.pt)}}{${f(s.pt * 1.2)}}\\selectfont` : fontCmd(s.size)
+        body.push(`\\node[anchor=${s.anchor ?? 'center'},inner sep=1pt,font=${size}${family}${s.bold ? '\\bfseries' : ''}${s.italic ? '\\itshape' : ''}${s.color ? `,text=${col(s.color)}` : ''}${s.rotate ? `,rotate=${s.rotate}` : ''}] at (${f(s.x)},${f(s.y)}) {${s.tex ?? texText(s.s)}};`)
         break
+      }
+      case 'path': {
+        const opts = [s.fill ? `fill=${col(s.fill)}` : '', s.stroke ? `draw=${col(s.stroke)},line width=${f(s.lw ?? 0.6)}pt` : '', s.dash ? 'dashed' : '', 'line join=round'].filter(Boolean)
+        const parts: string[] = []
+        for (const g of s.segs) {
+          if (g[0] === 'M') parts.push(`${parts.length ? ' ' : ''}(${f(g[1])},${f(g[2])})`)
+          else if (g[0] === 'L') parts.push(` -- (${f(g[1])},${f(g[2])})`)
+          else if (g[0] === 'C') parts.push(` .. controls (${f(g[1])},${f(g[2])}) and (${f(g[3])},${f(g[4])}) .. (${f(g[5])},${f(g[6])})`)
+          else parts.push(' -- cycle')
+        }
+        body.push(`\\path[${opts.join(',')}] ${parts.join('')};`)
+        break
+      }
       case 'wedge':
         body.push(`\\fill[${col(s.fill)},draw=white,line width=0.8pt] (${f(s.x)},${f(s.y)}) -- ++(${f(s.a0)}:${f(s.r)}) arc[start angle=${f(s.a0)},end angle=${f(s.a1)},radius=${f(s.r)}] -- cycle;`)
         break
@@ -101,12 +129,18 @@ export function clipLeft(pts: [number, number][], xc: number): [number, number][
   return out
 }
 
+// A path's pieces moved by (dx, dy).
+export function moveSegs(segs: PathSeg[], dx: number, dy: number): PathSeg[] {
+  return segs.map(g => (g[0] === 'Z' ? g : g[0] === 'C' ? ['C', g[1] + dx, g[2] + dy, g[3] + dx, g[4] + dy, g[5] + dx, g[6] + dy] : [g[0], g[1] + dx, g[2] + dy]) as PathSeg)
+}
+
 // Room around a drawing: everything moves right by `left`, the box grows
 // by left + right and top.
 export function pad(d: Drawing, left: number, top: number, right = 0): Drawing {
   const mv = (s: Shape): Shape => {
     switch (s.t) {
       case 'line': case 'poly': return { ...s, pts: s.pts.map(([x, y]) => [x + left, y] as [number, number]) }
+      case 'path': return { ...s, segs: moveSegs(s.segs, left, 0) }
       default: return { ...s, x: s.x + left }
     }
   }
