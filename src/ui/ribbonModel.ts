@@ -1349,6 +1349,7 @@ export const RIBBON_TABS: RibbonTab[] = [
     { label: 'Arrange', large: ['fig_left', 'fig_center', 'fig_right'] },
     { label: 'Size', large: ['fig_w25', 'fig_w50', 'fig_w75', 'fig_w100'] },
     { label: 'Caption', large: ['caption'] },
+    { label: 'Move', large: ['block_up', 'block_down'] },
     { label: 'Picture', large: ['fig_edit', 'fig_delete'] },
   ] },
   { name: 'Theorem', context: 'theorem', groups: [

@@ -1,4 +1,4 @@
-// Moving a box, a table or an element (Insert ▸ Elements) by dragging it, as Word moves a table by its
+// Moving a box, a table, a figure or an element (Insert ▸ Elements) by dragging it, as Word moves a table by its
 // handle: hover over one and a grip shows in the left margin; drag the grip
 // and a line shows where it will land between the blocks; let go to move it.
 // A box moves whole (all its paragraphs).
@@ -51,7 +51,7 @@ export function blockUnits(state: EditorState): Unit[] {
     const element = node.type.name === 'raw_latex' && isAtomicRaw(node, state)
     // A table of contents, a list of figures or of tables.
     const toc = node.type.name === 'raw_latex' && !!tocBlock(node.textContent)
-    units.push({ from: pos, to: end, movable: box || element || toc || node.type.name === 'table' || node.type.name === 'math_block' })
+    units.push({ from: pos, to: end, movable: box || element || toc || ['table', 'math_block', 'figure'].includes(node.type.name) })
   })
   return units
 }
@@ -74,7 +74,7 @@ export function moveBlocks(state: EditorState, from: number, to: number, target:
   }
   // An element stays selected (its tab open); else the caret at its start.
   const moved = tr.doc.nodeAt(start)
-  if (moved?.type.name === 'raw_latex' && (parseWidget(moved.textContent) || isAtomicRaw(moved, state))) tr.setSelection(NodeSelection.create(tr.doc, start))
+  if (moved?.type.name === 'figure' || (moved?.type.name === 'raw_latex' && (parseWidget(moved.textContent) || isAtomicRaw(moved, state)))) tr.setSelection(NodeSelection.create(tr.doc, start))
   else tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(start + 1, tr.doc.content.size))))
   return tr
 }
@@ -128,8 +128,8 @@ export function blockMoverPlugin(): Plugin {
         grip.hidden = false
         const n = view.state.doc.nodeAt(u.from)
         const toc = n?.type.name === 'raw_latex' ? tocBlock(n.textContent) : null
-        if (toc || (n?.type.name === 'theorem' && !isCallout(n.attrs.kind))) {
-          close.title = toc ? t('Remove this {0} (Undo brings it back)', toc.kind === 'tableofcontents' ? t('Table of Contents') : t(TOC_TITLES[toc.kind]))
+        if (toc || n?.type.name === 'figure' || (n?.type.name === 'theorem' && !isCallout(n.attrs.kind))) {
+          close.title = n?.type.name === 'figure' ? t('Remove this figure (Undo brings it back)') : toc ? t('Remove this {0} (Undo brings it back)', toc.kind === 'tableofcontents' ? t('Table of Contents') : t(TOC_TITLES[toc.kind]))
             : t('Remove this {0} and its text (Undo brings it back)', t(n!.attrs.kind))
           close.style.left = `${r.right + 6}px`
           close.style.top = `${r.top + 1}px`

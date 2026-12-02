@@ -3226,6 +3226,7 @@
  "Remove this block": "删除此块",
  "Remove this citation (Undo brings it back)": "删除此引文（撤消可将其恢复）",
  "Remove this connection (does NOT delete anything on the server)": "删除此连接（不会删除服务器上的任何内容）",
+ "Remove this figure (Undo brings it back)": "删除此图（撤消可恢复）",
  "Remove this item": "删除此项",
  "Remove this reference (Undo brings it back)": "删除此交叉引用（撤消可将其恢复）",
  "Remove this row": "删除此行",
