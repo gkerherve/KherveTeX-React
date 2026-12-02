@@ -11,7 +11,7 @@ import { FEEDBACK_EMAIL, SHORT_NAME, VERSION } from '../version'
 import type { LayoutMode } from '../app/store'
 import { basename, dirname } from '../core/paths'
 import { pref, setPref } from '../app/prefs'
-import { N_, t, useLanguage } from '../i18n'
+import { N_, systemUiLang, t, UI_LANGUAGES, uiLanguage, useLanguage } from '../i18n'
 
 export type WelcomeChoice =
   | { kind: 'continue' } | { kind: 'new' } | { kind: 'open' } | { kind: 'project' }
@@ -131,6 +131,12 @@ function Welcome({ recent, recentExists, examples, layout, showAtStart, done }: 
         <div style={{ display: 'flex', alignItems: 'center' }}>
           <label><input type='checkbox' checked={again} onChange={e => setAgain(e.target.checked)} /> {t('Show this page when {0} starts', SHORT_NAME)}</label>
           <div style={{ flex: 1 }} />
+          {/* The language of kTeX itself, as Preferences ▸ General sets it. */}
+          <label style={{ marginRight: 12 }}>🌐 <select aria-label={t('Language of {0}', SHORT_NAME)} title={t('Language of {0}', SHORT_NAME)}
+            value={pref('ui/language')} onChange={e => setPref('ui/language', e.target.value)}>
+            <option value=''>{`${t('The system’s language')} (${uiLanguage(systemUiLang())!.native})`}</option>
+            {UI_LANGUAGES.map(l => <option key={l.id} value={l.id}>{l.native}</option>)}
+          </select></label>
           <button type='button' autoFocus onClick={() => finish({ kind: 'continue' })} style={{
             minWidth: 140, padding: '4px 12px', border: '1px solid var(--accent)', borderRadius: 4,
             boxShadow: 'inset 0 0 0 1px var(--accent)', background: 'var(--base)', color: 'var(--text)', font: 'inherit',
