@@ -263,6 +263,7 @@ Object.assign(MORE_TIPS, {
   act_overleaf_zip: T('Download for Overleaf', 'Saves a .zip of the LaTeX source, figures and bibliography to upload to Overleaf (or a journal) by hand.', ''),
   act_overleaf_open: T('Open in Overleaf', 'Opens the linked Overleaf project in your web browser.', ''),
   act_overleaf_link: T('Link to Overleaf project', 'Connects this document to an existing Overleaf project by its address, for Send and Get changes.', ''),
+  act_overleaf_setup: T('Set up Overleaf', 'Once for all your documents: the Git token from your Overleaf account, with the steps to get it. Then link each document to its project.', ''),
   // Compile
   act_print_preview: T('Print preview', 'Shows the compiled pages as they will print, before printing (Ctrl+Shift+P).', ''),
   // Examples

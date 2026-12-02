@@ -98,9 +98,10 @@ export function TitleBar() {
             '-',
             { text: t('Sync now'), run: () => runAction('overleaf_sync') },
             ...(linked ? [{ text: t('Open in Overleaf'), run: () => runAction('overleaf_open') }] : []),
-            { text: linked ? t('Link to another Overleaf project…') : t('Link to an Overleaf project…'), run: () => runAction('overleaf_link') },
             '-',
-            { text: t('Overleaf settings…'), run: () => runAction('preferences', 'save') },
+            // First the account (once), then this document's project.
+            { text: t('Set up Overleaf…'), run: () => runAction('overleaf_setup') },
+            { text: linked ? t('Link to another Overleaf project…') : t('Link to an Overleaf project…'), run: () => runAction('overleaf_link') },
           ]
         }} />
         <button type='button' className='tb-export' aria-label={t('Sync with Overleaf')}

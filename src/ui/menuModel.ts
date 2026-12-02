@@ -38,7 +38,7 @@ export const MENU_BAR: MenuBarMenu[] = [
     'close_doc', 'save', 'save_as', 'save_as_template',
     { text: '&Version History', items: ['commit_now', 'history', 'branches'] },
     '-',
-    { text: 'S&hare', items: ['overleaf_send', 'overleaf_get', 'overleaf_open', 'overleaf_link',
+    { text: 'S&hare', items: ['overleaf_send', 'overleaf_get', 'overleaf_open', '-', 'overleaf_setup', 'overleaf_link',
       { text: '&Free Overleaf plan', items: ['overleaf_zip', 'overleaf_zip_get'] }, '-',
       { text: 'Co-authors in kTeX (&beta)', items: ['coauthors', 'sync'] }] },
     { text: '&Import', items: ['import_tex', 'import_package', '-', 'import_docx', 'import_office', 'import_gdoc', '-', 'import_pdf', 'import_md'] },

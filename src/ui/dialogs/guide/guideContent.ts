@@ -686,6 +686,12 @@ ${fig('review-comment.webp', 'Writing a comment on a passage of the tour.', { wi
 <b>Simple Markup</b> choose how much you see; <b>Accept</b> and <b>Reject</b> settle each change. How tracked changes
 look is set in <b>Preferences ▸ Track Changes</b>.</p>
 <h3>Overleaf</h3>
+<p>Setting it up takes two steps. <b>Set up Overleaf</b>, once for all your documents (<b>Preferences ▸ Overleaf</b>, or the
+▾ beside the Overleaf switch on the title bar): sign in to overleaf.com, open <b>Account Settings</b>, click
+<b>Generate token</b> under <b>Git Integration</b> and paste the token (it starts with <code>olp_</code>); kTeX keeps it in
+your system’s keychain. Then <b>Link to an Overleaf project</b>, for each document: open the project on Overleaf and paste
+its address from the browser. The Overleaf switch on the title bar then keeps the two the same every minute (AutoSync),
+and <b>Sync</b> does it at once.</p>
 <p><b>Send to Overleaf</b> puts your version in an Overleaf project, and <b>Get changes from Overleaf</b> brings what
 your co-authors changed there into the document you have open. Only what they changed changes: edits in different places
 are both kept, and a paragraph you both changed keeps yours with theirs on it as tracked changes (Accept takes theirs,

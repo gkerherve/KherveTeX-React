@@ -23,6 +23,10 @@
 .dlg-overleaf { min-width: 520px; width: 520px; }
 .dlg-overleaf .dlg-form { display: grid; grid-template-columns: auto 1fr; gap: 6px 8px; align-items: center; }
 .dlg-overleaf .dlg-muted { color: #7f7f7f; }
+/* Set up Overleaf's steps (also in Preferences ▸ Overleaf). */
+.ol-steps { margin: 8px 0; padding-left: 22px; }
+.ol-steps li { margin: 4px 0; line-height: 1.4; }
+.ol-link { border: none; background: none; padding: 0; color: #1a5fd0; text-decoration: underline; cursor: pointer; font: inherit; }
 /* Citation picker (citation_picker.py): 820 x 520, QFormLayouts above and
    below a row-selecting table whose Title column stretches. */
 .dlg-cite { width: 820px; height: 520px; }

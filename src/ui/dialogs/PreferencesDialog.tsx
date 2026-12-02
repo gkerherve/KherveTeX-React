@@ -7,7 +7,8 @@ import { useEffect, useState, type ReactNode } from 'react'
 import type { LayoutMode } from '../../app/store'
 import { runAction } from '../../app/actions'
 import { DIALECTS } from '../../spell/grammar'
-import { overleafAutoSyncOn, overleafLinked, overleafReviewTheirs, setOverleafReviewTheirs } from '../../app/actions/overleaf'
+import { overleafLinked, overleafReviewTheirs, overleafTokenSaved, setOverleafReviewTheirs, setOverleafToken } from '../../app/actions/overleaf'
+import { TokenSteps } from './OverleafDialog'
 import { AUTOCORRECT_LIST, pref, prefsChanged, setPref, type TrackLook } from '../../app/prefs'
 import { platform } from '../../platform/index'
 import { setSetting, setting } from '../../platform/settings'
@@ -41,7 +42,9 @@ const PANES: Pane[] = [
   { key: 'access', title: N_('Accessibility'), icon: 'pref_access', section: SECTIONS[0],
     words: 'larger controls ribbon' },
   { key: 'save', title: N_('Save'), icon: 'file_save', section: SECTIONS[1],
-    words: 'autosave automatically minutes version history snapshot overleaf autosync sync project link' },
+    words: 'autosave automatically minutes version history snapshot zip file name' },
+  { key: 'overleaf', title: N_('Overleaf'), icon: 'sync', section: SECTIONS[1],
+    words: 'overleaf set up token git integration account project link co-authors tracked changes sync share' },
   { key: 'track', title: N_('Track Changes'), icon: 'track_changes', section: SECTIONS[1],
     words: 'mark-up insertions deletions underline strikethrough colour author' },
   { key: 'user', title: N_('User Information'), icon: 'pref_user', section: SECTIONS[2],
@@ -296,34 +299,48 @@ function Save() {
         <input type='number' min={1} max={120} value={min || 10} disabled={min <= 0} style={{ width: 60 }}
           onChange={e => setMin(Math.max(1, Math.min(120, Number(e.target.value) || 10)))} /> {t('minutes')}</label>
     </Group>
-    <OverleafPrefs />
   </>)
 }
 
-// Overleaf: AutoSync (the switch on the title bar) and the linked project.
+// Overleaf, in the order it is set up: the account's token (once, for
+// every document), then this document's project, then how co-authors'
+// edits come in. AutoSync is the switch on the title bar, not here.
 function OverleafPrefs() {
-  const [on, setOn] = useState(overleafAutoSyncOn())
-  const [every, setEvery] = usePref('overleaf/sync_minutes')
+  const [hasToken, setHasToken] = useState<boolean | null>(null)
+  const [token, setToken] = useState('')
   const [linked, setLinked] = useState(overleafLinked())
   const [review, setReview] = useState(overleafReviewTheirs())
-  const run = async (id: string) => { await runAction(id); setLinked(overleafLinked()); setOn(overleafAutoSyncOn()); setReview(overleafReviewTheirs()) }
-  return (
-    <Group title={N_('Overleaf')}>
-      <Check label={N_('AutoSync this document with Overleaf')} value={on} onChange={v => { if (v !== on) void run('overleaf_auto_sync') }}
-        note={N_('For the open document only (each document has its own switch and project; the others are never touched). Co-authors’ changes on Overleaf (text and pictures) come in, and yours, once saved, go out. While you have unsaved changes it waits for the next save. A document that shares almost nothing with what was last synced is never sent by itself.')} />
-      <label className='pf-row'><span className='pf-row-label'>{t('Sync every:')}</span>
-        <input type='number' min={1} max={60} value={every || 1} disabled={!on} style={{ width: 60 }}
-          onChange={e => setEvery(Math.max(1, Math.min(60, Number(e.target.value) || 1)))} /> {t('minutes')}</label>
+  useEffect(() => { void overleafTokenSaved().then(setHasToken) }, [])
+  const keep = async (v: string) => { await setOverleafToken(v); setToken(''); setHasToken(await overleafTokenSaved()) }
+  const link = async () => { await runAction('overleaf_link'); setLinked(overleafLinked()); setReview(overleafReviewTheirs()) }
+  return (<>
+    <Group title={N_('1. Set up Overleaf (once)')}>
+      <div className='pf-ol-state'>{hasToken === null ? '' : hasToken
+        ? '✔ ' + t('Your Overleaf token is saved. To change it, paste a new one.') : t('No token yet: follow the steps below.')}</div>
+      <TokenSteps />
+      <form className='pf-row' onSubmit={e => { e.preventDefault(); if (token.trim()) void keep(token) }}>
+        <span className='pf-row-label'>{t('Git token:')}</span>
+        <input type='password' value={token} onChange={e => setToken(e.target.value)} placeholder='olp_…' autoComplete='off'
+          style={{ width: 220 }} aria-label={t('Git token:')} />
+        <button type='submit' disabled={!token.trim()}>{t('Save token')}</button>
+        {hasToken && <button type='button' onClick={() => { void keep('') }}>{t('Forget token')}</button>}
+      </form>
+      <div className='pf-note'>{t('The token is kept in your system’s keychain, for all your documents.')}</div>
+    </Group>
+    <Group title={N_('2. This document’s Overleaf project')}>
+      <div className='pf-row'><span className='pf-row-label'>{t('Project:')}</span>
+        <span>{linked ? linked.label : t('not linked yet')}</span>
+        <button type='button' onClick={() => { void link() }}>{linked ? t('Change…') : t('Link…')}</button>
+        {linked && <button type='button' onClick={() => { void runAction('overleaf_open') }}>{t('Open in Overleaf')}</button>}
+      </div>
+      <div className='pf-note'>{t('Each document has its own project, used by Sync, Send and Get. Open the project on Overleaf and copy the address from the browser. The Overleaf switch on the title bar turns AutoSync on for this document.')}</div>
+    </Group>
+    <Group title={N_('Co-authors’ edits')}>
       <Check label={N_('Bring co-authors’ edits in as tracked changes')} value={review}
         onChange={v => { setOverleafReviewTheirs(v); setReview(v) }}
         note={N_('For the open document only. Each edit made on Overleaf comes in under the name of whoever made it, to accept or reject one by one (Review ▸ Next), so you see who wrote what. Off, their edits come straight into the text; a paragraph you both changed shows theirs as tracked changes either way.')} />
-      <div className='pf-row'><span className='pf-row-label'>{t('Project:')}</span>
-        <span>{linked ? linked.label : t('not linked yet')}</span>
-        <button type='button' onClick={() => { void run('overleaf_link') }}>{linked ? t('Change…') : t('Link…')}</button>
-        {linked && <button type='button' onClick={() => { void runAction('overleaf_open') }}>{t('Open in Overleaf')}</button>}
-      </div>
     </Group>
-  )
+  </>)
 }
 
 function Track() {
@@ -391,7 +408,7 @@ function Files() {
 
 const RENDER: Record<string, () => ReactNode> = {
   general: () => <General />, view: () => <View />, ribbon: () => <RibbonPane />, edit: () => <Edit />,
-  spelling: () => <Spelling />, autocorrect: () => <AutoCorrect />, access: () => <Access />, save: () => <Save />,
+  spelling: () => <Spelling />, autocorrect: () => <AutoCorrect />, access: () => <Access />, save: () => <Save />, overleaf: () => <OverleafPrefs />,
   track: () => <Track />, user: () => <User />, files: () => <Files />,
 }
 

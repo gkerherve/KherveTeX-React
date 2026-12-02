@@ -55,3 +55,8 @@
 .pf-drag.drop-before { box-shadow: inset 0 2px 0 #2b579a; }
 .pf-grip { color: #a8a8a8; font-size: 12px; letter-spacing: -2px; cursor: grab; user-select: none; }
 .pf-list-row > span .pf-note { margin: 0; font-size: 11px; }
+
+/* Overleaf: the token's state and how to get one. */
+.pf-ol-state { margin: 0 0 6px 6px; font-weight: 600; }
+.pf-group > .ol-steps, .pf-group > div:not(.pf-group-title):not(.pf-row) { margin-left: 6px; }
+.pf-group .dlg-muted { color: #777; font-size: 12px; margin: 0 0 8px 6px; }

@@ -17,8 +17,8 @@ import { basename, dirname, isAbsolute, join, suffix, withSuffix } from '../../c
 import { platform } from '../../platform'
 import { information, question, warning } from '../../platform/MessageBox'
 import { loadSettings, setSetting, setting } from '../../platform/settings'
-import { askOverleaf } from '../../ui/dialogs/OverleafDialog'
-import { registerActions } from '../actions'
+import { askOverleaf, askOverleafToken } from '../../ui/dialogs/OverleafDialog'
+import { registerActions, runAction } from '../actions'
 import { appStore, replaceDoc } from '../store'
 import { PREFS_EVENT, pref } from '../prefs'
 import type { Document } from '../../core/model'
@@ -160,32 +160,58 @@ async function savedToken(): Promise<string> {
   return overleafToken
 }
 
-async function askOverleafLink(action: string): Promise<[string, string] | null> {
-  const h = host()
-  await loadSettings()
-  const answer = await askOverleaf(action, h.settingValue(overleafLinkKey()) ?? '', await savedToken())
-  if (answer === null) return null
-  h.setSettingValue(overleafLinkKey(), answer.link)
-  if (answer.token !== overleafToken) {
-    overleafToken = answer.token
-    try {
-      await platform().secretSet(TOKEN_KEY, answer.token)
-    } catch (exc) {
-      await warning('Overleaf', t('The token could not be saved in the keychain, so it is kept until you quit:\n{0}', exc instanceof Error ? exc.message : String(exc)))
-    }
+// Set up Overleaf: the account's Git token, once for every document. An
+// empty token forgets it.
+export async function overleafTokenSaved(): Promise<boolean> {
+  return !!(await savedToken())
+}
+export async function setOverleafToken(token: string): Promise<boolean> {
+  token = strip(token)
+  overleafToken = token
+  if (askAgain === 'token') askAgain = false
+  try {
+    await platform().secretSet(TOKEN_KEY, token)
+    return true
+  } catch (exc) {
+    await warning('Overleaf', t('The token could not be saved in the keychain, so it is kept until you quit:\n{0}', exc instanceof Error ? exc.message : String(exc)))
+    return false
   }
-  askAgain = false
-  return [answer.link, answer.token]
 }
 
-// Set after Overleaf refused the link or the token: the next Send or Get
-// shows the dialog again instead of retrying the same pair.
-let askAgain = false
+// The token, asked for (Set up Overleaf) when there is none yet or
+// Overleaf refused it; then the project, asked for when the document has
+// none, Overleaf could not find it, or `pick` (Link to an Overleaf
+// project) says so.
+async function askOverleafLink(action: string, pick = false): Promise<[string, string] | null> {
+  const h = host()
+  await loadSettings()
+  let token = await savedToken()
+  if (!token || askAgain === 'token') {
+    const answer = await askOverleafToken(token)
+    if (answer === null) return null
+    await setOverleafToken(answer)
+    token = answer
+  }
+  let link = h.settingValue(overleafLinkKey()) ?? ''
+  if (!link || pick || askAgain === 'link') {
+    const answer = await askOverleaf(action, link)
+    if (answer === null) return null
+    link = answer
+    h.setSettingValue(overleafLinkKey(), link)
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event(PREFS_EVENT))
+  }
+  askAgain = false
+  return [link, token]
+}
+
+// Set after Overleaf refused the token or could not find the project: the
+// next Send or Get asks for that one again instead of retrying it.
+let askAgain: false | 'token' | 'link' = false
 
 // The project this document is linked to, as Save knows the file it was
 // opened from: once a document has a link and the token is in the
 // keychain, Send and Get run at once; only the first time (or after
-// Overleaf refused them) is the dialog shown, as Save As is.
+// Overleaf refused them) is it asked for, as Save As is.
 async function linkedOrAsk(action: string): Promise<[string, string] | null> {
   await loadSettings()
   const link = host().settingValue(overleafLinkKey()) ?? ''
@@ -194,8 +220,9 @@ async function linkedOrAsk(action: string): Promise<[string, string] | null> {
   return askOverleafLink(action)
 }
 
-function refused(exc: overleaf.OverleafError): boolean {
-  return /did not accept the token|could not find that project|Paste the link|sharing link|does not look like an Overleaf/i.test(exc.message)
+function refused(exc: overleaf.OverleafError): false | 'token' | 'link' {
+  if (/did not accept the token/i.test(exc.message)) return 'token'
+  return /could not find that project|Paste the link|sharing link|does not look like an Overleaf/i.test(exc.message) ? 'link' : false
 }
 
 async function overleafCache(link: string): Promise<string> {
@@ -683,7 +710,7 @@ async function overleafSend(auto = false): Promise<void> {
     stop()
     if (!(exc instanceof overleaf.OverleafError)) throw exc
     appStore().set({ status: '' })
-    if (refused(exc)) askAgain = true
+    askAgain = refused(exc) || askAgain
     if (!auto) await warning('Send to Overleaf', exc.message)
   } finally {
     busy = false
@@ -731,7 +758,7 @@ async function overleafGet(): Promise<void> {
     stop()
     if (!(exc instanceof overleaf.OverleafError)) throw exc
     appStore().set({ status: '' })
-    if (refused(exc)) askAgain = true
+    askAgain = refused(exc) || askAgain
     await warning('Get from Overleaf', exc.message)
   } finally {
     busy = false
@@ -926,8 +953,6 @@ async function overleafOpen(): Promise<void> {
   await platform().openUrl(link || OVERLEAF_PROJECTS)
 }
 
-// Link this document to another Overleaf project (or change the token),
-// as Save As picks another file.
 // The Overleaf project this document (or project) is linked to: its
 // link and a short name, or null.
 export function overleafLinked(): { link: string; label: string } | null {
@@ -939,8 +964,10 @@ export function overleafLinked(): { link: string; label: string } | null {
   }
 }
 
+// Link this document to another Overleaf project, as Save As picks
+// another file (the token is Set up Overleaf's).
 async function overleafLink(): Promise<void> {
-  const ask = await askOverleafLink(N_('Link to'))
+  const ask = await askOverleafLink(N_('Link to'), true)
   if (ask) appStore().set({ status: `Linked to Overleaf ${projectLabel(ask[0])}` })
 }
 
@@ -975,4 +1002,6 @@ registerActions({
   overleaf_zip_get: overleafZipGet,
   overleaf_open: overleafOpen,
   overleaf_link: overleafLink,
+  // Set up Overleaf: Preferences ▸ Overleaf, the token and how to get it.
+  overleaf_setup: () => runAction('preferences', 'overleaf'),
 })
