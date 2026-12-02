@@ -505,11 +505,11 @@ const cmds: Command[] = [
   { id: 'chart', text: 'Chart', icon: 'chart' },
   { id: 'screenshot', text: 'Screenshot', icon: 'screenshot' },
   // Insert ▸ Elements: for manuals - menus, keys and folders.
-  { id: 'ins_manual', text: 'Menu, Keys && Folders', icon: 'office', iconArg: 'menukeys', popup: 'instant',
+  { id: 'ins_manual', text: 'Manual', icon: 'office', iconArg: 'menukeys', popup: 'instant',
     tooltip: 'For manuals: a menu path or keys in the text (Menu & Keys), or a folder and its files as a tree (Folder Tree)',
     menu: [{ text: 'Menu & Keys…', command: 'fx_keys', icon: 'office', iconArg: 'menukeys' }, { text: 'Folder Tree', command: 'of_dirtree', icon: 'office', iconArg: 'dirtree' }] },
   // Insert ▸ Elements: the codes a phone or a till scans.
-  { id: 'ins_codes', text: 'QR Code && Barcode', icon: 'office', iconArg: 'barcode', popup: 'instant',
+  { id: 'ins_codes', text: 'Codes', icon: 'office', iconArg: 'barcode', popup: 'instant',
     tooltip: 'A QR code a phone scans, or an ISBN or EAN-13 barcode',
     menu: [{ text: 'QR Code', command: 'ins_qrcode', icon: 'element', iconArg: 'qrcode' }, { text: 'Barcode', command: 'of_barcode', icon: 'office', iconArg: 'barcode' }] },
   { id: 'flowchart', text: 'Fl&owchart builder…', icon: 'flowchart_builder', shortcut: 'Ctrl+Shift+F' },
@@ -1237,7 +1237,7 @@ export const RIBBON_TABS: RibbonTab[] = [
     { label: 'Pages', large: ['pagebreak', 'hf_pagenum'], rows: [['hrule'], ['of_ornament'], ['show_date']], text: true },
     { label: 'Tables & Boxes', large: ['table_menu'], rows: [['callout'], ['ins_checklist'], ['of_sheet']], text: true, keep: true },
     { label: 'Illustrations', large: ['figure', 'ill_drawing', 'ill_diagrams'], rows: [['ill_charts'], ['ins_icon'], ['of_animals']], text: true },
-    { label: 'Elements', rows: [['ins_pullquote', 'ins_sidebar', 'ins_rating'], ['ins_codes', 'ins_code'], ['ins_manual']], text: true },
+    { label: 'Elements', rows: [['ins_pullquote', 'ins_sidebar'], ['ins_codes', 'ins_code'], ['ins_manual', 'ins_rating']], text: true },
     { label: 'Contents', rows: [['toc'], ['table_of_figures'], ['update_toc']], text: true },
     { label: 'Links', rows: [['link'], ['crossref'], ['citation']], text: true },
     { label: 'Book', large: ['of_epigraph', 'of_poem'], rows: [['of_chaptoc'], ['of_endnotes']], text: true },
