@@ -407,14 +407,16 @@ async function onCompileDone(result: CompileResult, engine: Engine): Promise<voi
       // (Blocks added or removed since: the words no longer fit the
       // blocks named, and the layout checks them before it trusts one.)
       const now = appStore().get().doc
-      const starts = pdfAt !== null && engine !== 'typst' && now.children.length === compiledDoc.children.length
+      const sync = pdfAt !== null && engine !== 'typst' && now.children.length === compiledDoc.children.length
         ? await pdfPageStarts(pdfAt, compiledDoc).catch(() => null) : null
-      const withStarts = starts ? anchors.map(([page, text]): PageAnchor => {
-        const st = starts[page - 1]
+      const withStarts = sync ? anchors.map(([page, text]): PageAnchor => {
+        const st = sync.starts[page - 1]
         return st ? [page, text, st] : [page, text]
       }) : anchors
+      // Where each figure was printed, by block.
+      const floats = sync ? sync.floats.flatMap((f, block) => (f ? [{ block, ...f }] : [])) : []
       const ed = editorApi() as (EditorApi & Partial<PageEditing>) | null
-      ed?.setPageAnchors?.(count, withStarts, furniture, typography)
+      ed?.setPageAnchors?.(count, withStarts, furniture, typography, floats)
     }).catch(() => {}))
     const at = result.pdfPath
     if (!pendingRecompile && engine !== 'typst') afterTyping(() => void showRawPictures(at, bytes))

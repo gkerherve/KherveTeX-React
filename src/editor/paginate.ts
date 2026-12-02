@@ -349,6 +349,12 @@ const isPageBreak = (node: import('prosemirror-model').Node) => node.type.name =
 // a position inside a paragraph, whose line then starts the sheet as a
 // block the PDF starts a page with does. `blanks`: empty PDF pages just
 // before it (a chapter kept to a right-hand page), drawn as blank sheets.
+// Where the compiled PDF printed a figure (SyncTeX, core/synctex.ts
+// floatPlaces): its top-level block, the page (1-based) and where on it.
+export interface PdfFloat { block: number; page: number; where: 'top' | 'bottom' | 'here' | 'page' }
+// The same by the figure's position in the editor, the page as a sheet.
+export interface FloatAt { sheet: number; where: PdfFloat['where'] }
+
 export interface PageStart { pos: number; inline: boolean; blanks: number; page?: number
   // An entry of a table of contents (its row, the title's being 0).
   row?: number }
@@ -433,7 +439,12 @@ export function computeSpacers(view: EditorView, geo: PageGeometry, page: HTMLEl
   // the text as typed, at once: text pushed past it (Enter, a pasted
   // paragraph) goes to the next sheet instead of running into the bottom
   // margin until the next compile. Before it, the pages stay the PDF's.
-  editedFrom: number | null = null): { spacers: Spacer[]; measure: PageMeasure } {
+  editedFrom: number | null = null,
+  // Where the PDF printed each floating figure (by its position): drawn
+  // on that sheet, at its top, at its foot (the text there ending above
+  // it), on a sheet of its own, or where it stands in the text - not
+  // guessed. A figure without one is placed as below.
+  floatAt: ReadonlyMap<number, FloatAt> = new Map()): { spacers: Spacer[]; measure: PageMeasure } {
   const root = view.dom as HTMLElement
   const z = zoomOf(page) || 1
   // y from the top of the first sheet.
@@ -461,7 +472,21 @@ export function computeSpacers(view: EditorView, geo: PageGeometry, page: HTMLEl
 
   const H = geo.heightPx
   const contentTop = (k: number) => k * H + geo.topPx
-  const contentBottom = (k: number) => (k + 1) * H - geo.bottomPx
+  // LaTeX's \textfloatsep: between the figures at a page's top or foot
+  // and the text.
+  const floatSep = 26
+  // The figures the PDF printed at a page's foot: the text on that sheet
+  // ends above them, by sheet.
+  const footFloats = new Map<number, { pos: number; box: number; gap: number }[]>()
+  for (const u of units) {
+    const at = u.float ? floatAt.get(u.pos) : undefined
+    if (at?.where === 'bottom') {
+      if (!footFloats.has(at.sheet)) footFloats.set(at.sheet, [])
+      footFloats.get(at.sheet)!.push({ pos: u.pos, box: u.bottom - u.top, gap: u.gap })
+    }
+  }
+  const footCut = (k: number) => { const fs = footFloats.get(k); return fs ? fs.reduce((a, f) => a + f.box, 0) + 10 * (fs.length - 1) + floatSep : 0 }
+  const contentBottom = (k: number) => (k + 1) * H - geo.bottomPx - footCut(k)
   const slack = pdfPaged ? geo.bottomPx * 0.6 : 0
   // Where the next forced break is, from each unit.
   const nextForced: number[] = new Array(units.length)
@@ -501,7 +526,7 @@ export function computeSpacers(view: EditorView, geo: PageGeometry, page: HTMLEl
   // Floating figures waiting for the top of the next sheet: where each is
   // drawn now (its top), its height and the space it gave up.
   let pending: { pos: number; top: number; box: number; lift: number }[] = []
-  const capacity = contentBottom(0) - contentTop(0)
+  const capacity = H - geo.bottomPx - geo.topPx
   // A heading stays with what follows it (LaTeX allows no page break
   // after a heading): where the first line or object under each heading
   // ends, by the heading's first unit; headings straight after one
@@ -515,13 +540,22 @@ export function computeSpacers(view: EditorView, geo: PageGeometry, page: HTMLEl
     if (j + 1 < units.length && !units[j + 1].forced && !units[j + 1].float && !units[j + 1].empty) j++
     if (j > i && units[j].bottom - u.top <= capacity * 0.7) keepEnd[i] = units[j].bottom
   }
-  // LaTeX's \textfloatsep: between the figures at a page's top and the text.
-  const floatSep = 26
+  // Figures the PDF printed at the top of a later page, or on a page of
+  // their own: the sheet each waits for.
+  let waiting: { pos: number; top: number; box: number; lift: number; sheet: number; alone?: boolean }[] = []
   // The pending figures at the top of sheet `sheet`: their spacers, and
   // the height they take there.
   const placePending = (sheet: number): number => {
+    // Those the PDF printed on this sheet (or one passed over) join them.
+    const due = waiting.filter(w => w.sheet <= sheet)
+    if (due.length) { waiting = waiting.filter(w => w.sheet > sheet); pending = [...due, ...pending] }
     if (!pending.length) return 0
     let at = contentTop(sheet)
+    // A page of floats alone: LaTeX centres them down the page.
+    if (pending.every(p => 'alone' in p && p.alone)) {
+      const total = pending.reduce((a, p) => a + p.box, 0) + 10 * (pending.length - 1)
+      at += Math.max(0, (capacity - total) / 2)
+    }
     for (const p of pending) {
       spacers.push({ pos: p.pos, height: p.lift, kind: 'float', dy: at - p.top })
       at += p.box + 10
@@ -556,7 +590,23 @@ export function computeSpacers(view: EditorView, geo: PageGeometry, page: HTMLEl
     // is on, not after the one its own top margin reaches (a chapter's
     // drop ran past the sheet's end: a blank sheet before the chapter).
     if (!pdfPages && !bounded) k = Math.max(k, Math.floor((u.forced && !first ? reach - 1 : t) / H))
-    if (u.float) {
+    // Where the PDF printed it: at a page's foot, drawn there (the text on
+    // that sheet ends above it); at the top of a later page or on a page
+    // of its own, it waits for that sheet; in the text, it stays.
+    const pdfAt = u.float ? floatAt.get(u.pos) : undefined
+    if (pdfAt && pdfAt.where !== 'here' && !(pdfAt.where !== 'bottom' && pdfAt.sheet <= k)) {
+      const box = u.bottom - u.top
+      if (pdfAt.where === 'bottom') {
+        const fs = footFloats.get(pdfAt.sheet) ?? []
+        let y = (pdfAt.sheet + 1) * H - geo.bottomPx
+        for (let j = fs.length - 1; j >= 0 && fs[j].pos !== u.pos; j--) y -= fs[j].box + 10
+        spacers.push({ pos: u.pos, height: box + u.gap, kind: 'float', dy: y - box - t })
+      } else waiting.push({ pos: u.pos, top: t, box, lift: box + u.gap, sheet: pdfAt.sheet, alone: pdfAt.where === 'page' })
+      shift -= box + u.gap
+      first = false
+      return
+    }
+    if (u.float && !pdfAt) {
       const box = u.bottom - u.top
       const fits = b <= contentBottom(k) + 0.5 || t <= contentTop(k) + 1
       // Here when it fits and no figure before it waits (floats keep their
@@ -637,8 +687,12 @@ export function computeSpacers(view: EditorView, geo: PageGeometry, page: HTMLEl
   let last = 0
   units.forEach((u, i) => { if (i <= lastReal || lastReal < 0) last = Math.max(last, u.bottom) })
   last += shift
-  // Figures still waiting at the end: a sheet of their own after the text.
-  if (pending.length) last = Math.max(last, contentTop(k + 1) + placePending(k + 1))
+  // Figures still waiting at the end: a sheet of their own after the text
+  // (the sheet the PDF printed them on, when it said).
+  if (pending.length || waiting.length) {
+    const sheet = Math.max(k + 1, ...waiting.map(w => w.sheet))
+    last = Math.max(last, contentTop(sheet) + placePending(sheet))
+  }
   const sheets = Math.max(pdfPages, 1, Math.ceil(Math.max(1, last) / H))
   steadied(view, spacers, old, true)
   return { spacers, measure: { sheets } }

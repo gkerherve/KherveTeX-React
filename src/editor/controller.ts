@@ -50,7 +50,7 @@ import { chapters, chaptersPlugin, foldedChapters } from './chapters.ts'
 import { editorKeymaps } from './keymap.ts'
 import { loadFonts, pdfFont, primaryFamily } from './latexFonts.ts'
 import { anchorTargets, normalizeForMatch, screenFontFor, type DocLayout, type PageAnchor, type PageGeometry } from './layout.ts'
-import { computeColumnSpacers, computeSpacers, refreshColumns, sameSpacers, type PageStart } from './paginate.ts'
+import { computeColumnSpacers, computeSpacers, refreshColumns, sameSpacers, type FloatAt, type PageStart, type PdfFloat } from './paginate.ts'
 import { layoutKey, layoutPlugin, widgetGuardPlugin, runInHitPlugin, pagesKey, pagesPlugin, type Spacer } from './plugins.ts'
 import { bibliographyPlugin } from './bibView.ts'
 import { moderncvPlugin } from './cvView.ts'
@@ -154,6 +154,8 @@ export class EditorController implements ViewHost {
   private sheets = 1
   // The compiled PDF's page count (0: no PDF yet).
   private pdfPages = 0
+  // Where the last PDF printed each figure (SyncTeX), by block.
+  private pdfFloats: PdfFloat[] = []
   // The text that PDF was made from: unchanged, its pages are kept as they are.
   private anchorsDoc: import('prosemirror-model').Node | null = null
   private images = new Map<string, { abs: string; url: string; sig: string | null } | null>()
@@ -1138,6 +1140,21 @@ export class EditorController implements ViewHost {
       t.offset > 0 ? { pos: t.pos + 1 + t.offset, inline: true, blanks: 0 } : { pos: t.pos, inline: false, blanks: 0 })
   }
 
+  // Each figure the PDF placed, by its position in the editor: the sheet
+  // (the PDF page less the pages before this document's first) and where.
+  private floatPlaces(): Map<number, FloatAt> {
+    const out = new Map<number, FloatAt>()
+    const doc = this.view.state.doc
+    for (const f of this.pdfFloats) {
+      if (f.block >= doc.childCount || doc.child(f.block).type.name !== 'figure') continue
+      let pos = 0
+      for (let c = 0; c < f.block; c++) pos += doc.child(c).nodeSize
+      const sheet = f.page - 1 - this.pdfOffset
+      if (sheet >= 0) out.set(pos, { sheet, where: f.where })
+    }
+    return out
+  }
+
   private paginate(): void {
     if (this.destroyed || !this.view.dom.isConnected) return
     const geo = this.layout.geometry
@@ -1167,7 +1184,7 @@ export class EditorController implements ViewHost {
         pdfPaged, own ? [] : this.pdfColumnStarts(),
         { notes: this.footnoteBoxes(geo).map(n => ({ pos: n.pos, height: n.height })) }, this.columnNudge)
       : computeSpacers(this.view, geo, this.flowEl, own ? [] : starts, pdfPaged, figuresFloat(this.meta), allStarts ? this.pdfPages : 0,
-        this.anchorsDoc === this.view.state.doc, pdfPaged ? this.pdfPages : 0, old, this.editedSincePdf())
+        this.anchorsDoc === this.view.state.doc, pdfPaged ? this.pdfPages : 0, old, this.editedSincePdf(), own ? new Map() : this.floatPlaces())
     // Two layouts, each giving the other (a line on the edge of a sheet):
     // the breaks flip back and forth and never settle. Keep these and
     // finish, so the sheets are counted - before, the count of an earlier
@@ -1686,8 +1703,9 @@ export class EditorController implements ViewHost {
       setHeadingOffset: c => this.setHeadingOffset(c ?? []),
       // The PDF's pictures of the LaTeX blocks the page cannot draw.
       setRawPictures: (pictures: RawPictures | null) => { setRawPictures(this.view, pictures); this.schedulePages(0) },
-      setPageAnchors: (pages, anchors, furniture, typography) => {
+      setPageAnchors: (pages, anchors, furniture, typography, floats) => {
         this.pdfPages = pages
+        this.pdfFloats = floats ?? []
         this.anchorsDoc = this.view.state.doc
         this.setPageAnchors(anchors, furniture, typography)
       },

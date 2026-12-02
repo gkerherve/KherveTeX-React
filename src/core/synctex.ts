@@ -222,7 +222,10 @@ export function blockRegions(data: SyncData, tag: number, source: string, blocks
 // page, a block the source holds differently).
 export interface PageStart { block: number; frac: number }
 
-export function pageStarts(data: SyncData, tag: number, source: string, blocks: readonly string[]): (PageStart | null)[] {
+// `floats[i]`: block i floats (a figure): a page starts with the first
+// text after the figures at its top; a page of floats alone, with its
+// first figure.
+export function pageStarts(data: SyncData, tag: number, source: string, blocks: readonly string[], floats: readonly boolean[] = []): (PageStart | null)[] {
   const ranges = blockLines(source, blocks)
   // A paragraph's lines are made where TeX read on to when it ended it:
   // the blank line after it, or \end{document} after the last one. So a
@@ -254,9 +257,48 @@ export function pageStarts(data: SyncData, tag: number, source: string, blocks: 
   for (const ls of pageLines) for (const b of ls) if (b >= 0) total.set(b, (total.get(b) ?? 0) + 1)
   const before = new Map<number, number>()
   return pageLines.map(ls => {
-    const first = ls.length ? ls[0] : -1
+    const text = ls.find(b => b >= 0 && !floats[b])
+    const first = text ?? (ls.length ? ls[0] : -1)
     const out = first >= 0 ? { block: first, frac: (before.get(first) ?? 0) / (total.get(first) || 1) } : null
     for (const b of ls) if (b >= 0) before.set(b, (before.get(b) ?? 0) + 1)
     return out
+  })
+}
+
+// Where LaTeX printed each floating figure: its page, and where on it -
+// at the top of the text, at the bottom, in the text ('here'), or on a
+// page of floats ('page': no text of the document's on it). The page view
+// draws the figure there (a [b] figure too tall for a page's foot goes to
+// a page of its own at the end, as LaTeX sends it), instead of guessing.
+// `floats[i]`: block i is a figure; null for the others and for a figure
+// not found.
+export interface FloatPlace { page: number; where: 'top' | 'bottom' | 'here' | 'page' }
+
+export function floatPlaces(data: SyncData, tag: number, source: string, blocks: readonly string[], floats: readonly boolean[]): (FloatPlace | null)[] {
+  const lines = source.split('\n')
+  const ranges = blockLines(source, blocks)
+  const floatLine = (line: number) => ranges.some((r, i) => floats[i] && r !== null && line >= r[0] && line <= r[1] + 1)
+  const endDoc = source.slice(0, Math.max(0, source.lastIndexOf('\\end{document}'))).split('\n').length
+  // Each page's text, the floats left out: its top and bottom.
+  const text = data.pages.map(boxes => {
+    let top = Infinity, bottom = -Infinity
+    const walk = (b: SyncBox) => {
+      if (b.rule || b.width <= 0.01 || b.bottom - b.top <= 0.01) return
+      if (b.tag === tag && !b.kids.length && b.line <= endDoc && !floatLine(b.line)) { top = Math.min(top, b.top); bottom = Math.max(bottom, b.bottom) }
+      b.kids.forEach(walk)
+    }
+    pageContent(boxes).forEach(c => walk(c.box))
+    return { top, bottom }
+  })
+  return ranges.map((r, i) => {
+    if (!floats[i] || !r) return null
+    const blankAfter = r[1] < lines.length && lines[r[1]].trim() === ''
+    const reg = regionsOf(data, tag, r[0], blankAfter ? r[1] + 1 : r[1])[0]
+    if (!reg) return null
+    const p = text[reg.page - 1]
+    if (!p || p.top === Infinity) return { page: reg.page, where: 'page' }
+    if (reg.y1 <= p.top + 1) return { page: reg.page, where: 'top' }
+    if (reg.y0 >= p.bottom - 1) return { page: reg.page, where: 'bottom' }
+    return { page: reg.page, where: 'here' }
   })
 }

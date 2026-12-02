@@ -1428,6 +1428,10 @@ export function anchorTargets(doc: PMNode, anchors: readonly PageAnchor[]): { pa
     // can no longer start the page in another paragraph. Checked against
     // the words, else the search below decides.
     const st = anchor.length > 2 ? anchor[2] : undefined
+    // A page that starts with a figure (a page of floats, the figure at
+    // its top): no page start - the figure is drawn there by where the PDF
+    // printed it (paginate.ts), not by breaking the text at its anchor.
+    if (st && st.block < doc.childCount && st.frac <= 0 && doc.child(st.block).type.name === 'figure') continue
     if (st && st.block < doc.childCount && keys.length) {
       let pos = 0
       for (let c = 0; c < st.block; c++) pos += doc.child(c).nodeSize

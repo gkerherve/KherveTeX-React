@@ -1,16 +1,16 @@
 // Where each compiled PDF page starts, by SyncTeX (core/synctex.ts
 // pageStarts): the document block each page's first line comes from and
 // how far into it. The page view then looks for a page's first words in
-// that block only. No SyncTeX (the online engine), or a document the PDF
+// that block only; and where LaTeX printed each figure. No SyncTeX (the online engine), or a document the PDF
 // is no longer of: null, and the words alone decide.
 import { gunzipSync, strFromU8 } from 'fflate'
 import { basename, dirname } from '../core/paths'
 import type { Document } from '../core/model'
 import { serializeBlock } from '../core/serializer'
-import { pageStarts, parseSynctex, type PageStart } from '../core/synctex.ts'
+import { floatPlaces, pageStarts, parseSynctex, type FloatPlace, type PageStart } from '../core/synctex.ts'
 import { platform } from '../platform/index.ts'
 
-export async function pdfPageStarts(pdfPath: string, doc: Document): Promise<(PageStart | null)[] | null> {
+export async function pdfPageStarts(pdfPath: string, doc: Document): Promise<{ starts: (PageStart | null)[]; floats: (FloatPlace | null)[] } | null> {
   const fs = platform()
   const synPath = pdfPath.replace(/\.pdf$/i, '.synctex.gz')
   const texPath = pdfPath.replace(/\.pdf$/i, '.tex')
@@ -25,5 +25,6 @@ export async function pdfPageStarts(pdfPath: string, doc: Document): Promise<(Pa
   })?.[0]
   if (tag === undefined) return null
   const blocks = doc.children.map(b => { try { return serializeBlock(b as never) } catch { return '' } })
-  return pageStarts(data, tag, source, blocks)
+  const isFloat = doc.children.map(b => b.type === 'Figure')
+  return { starts: pageStarts(data, tag, source, blocks, isFloat), floats: floatPlaces(data, tag, source, blocks, isFloat) }
 }

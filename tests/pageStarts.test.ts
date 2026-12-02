@@ -5,7 +5,7 @@
 // sheet a paragraph early).
 import { describe, expect, it } from 'vitest'
 import * as M from '../src/core/model.ts'
-import { pageStarts, parseSynctex } from '../src/core/synctex.ts'
+import { floatPlaces, pageStarts, parseSynctex } from '../src/core/synctex.ts'
 import { docToPM } from '../src/editor/convert.ts'
 import { anchorTargets } from '../src/editor/layout.ts'
 
@@ -48,5 +48,28 @@ describe('page starts from SyncTeX', () => {
     const pm = docToPM(M.document([para(), M.paragraph([M.text('Something else entirely written here.')])]))
     const t = anchorTargets(pm, [[2, 'Something else entirely', { block: 0, frac: 0.5 }]])
     expect(t[0].pos).toBe(pm.child(0).nodeSize)
+  })
+
+  // Text A, a figure (two lines of source), text B: where LaTeX printed
+  // the figure on its page tells the page view where to draw it.
+  const fsrc = ['\\begin{document}', 'Para A', '', '\\begin{figure}[b]', '\\caption{F}', '\\end{figure}', '', 'Para B', '', '\\end{document}'].join('\n')
+  const fblocks = ['Para A', '\\begin{figure}[b]\n\\caption{F}\n\\end{figure}', 'Para B']
+  const isFig = [false, true, false]
+  const page = (...boxes: string[]) => ['{1', ...boxes, '}']
+  const at = (syn: string[]) => parseSynctex(['SyncTeX Version:1', 'Input:1:document.tex', 'Content:', ...syn].join('\n'))
+  it('a figure at the foot of a page, at its top, in the text, or on a page of its own', () => {
+    const foot = at(page(line(3, 10), line(9, 30), line(5, 200)))
+    expect(floatPlaces(foot, 1, fsrc, fblocks, isFig)[1]).toEqual({ page: 1, where: 'bottom' })
+    const top = at(page(line(5, 10), line(3, 40), line(9, 60)))
+    expect(floatPlaces(top, 1, fsrc, fblocks, isFig)[1]).toEqual({ page: 1, where: 'top' })
+    const here = at(page(line(3, 10), line(5, 40), line(9, 80)))
+    expect(floatPlaces(here, 1, fsrc, fblocks, isFig)[1]).toEqual({ page: 1, where: 'here' })
+    const own = at([...page(line(3, 10), line(9, 40)), ...page(line(5, 300))])
+    expect(floatPlaces(own, 1, fsrc, fblocks, isFig)[1]).toEqual({ page: 2, where: 'page' })
+  })
+
+  it('a page with a figure at its top starts with the text under it', () => {
+    const syn = at([...page(line(3, 10)), ...page(line(5, 10), line(9, 60))])
+    expect(pageStarts(syn, 1, fsrc, fblocks, isFig)[1]).toEqual({ block: 2, frac: 0 })
   })
 })

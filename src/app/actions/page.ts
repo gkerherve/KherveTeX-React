@@ -13,6 +13,7 @@ import { appStore, editDoc } from '../store.ts'
 import type { PageFurniture, PdfTypography } from '../pageAnchors.ts'
 import type { RawPictures } from '../../editor/rawLook.ts'
 import type { PageAnchor } from '../../editor/layout.ts'
+import type { PdfFloat } from '../../editor/paginate.ts'
 import { t } from '../../i18n/index.ts'
 
 // What projects and the compile loop tell the visual editor beyond
@@ -29,7 +30,7 @@ export interface PageEditing {
   // every page after the first (MainWindow._on_compile_done), and each
   // page's printed header and footer, painted on its sheet.
   setPageAnchors(pageCount: number, anchors: PageAnchor[], furniture?: PageFurniture[],
-    typography?: PdfTypography): void
+    typography?: PdfTypography, floats?: PdfFloat[]): void
   // The PDF page just before this document's first (a project's chapter
   // starts further into the project's PDF): the PDF and the page view
   // follow each other there. 0 for a document compiled alone.
