@@ -1,7 +1,7 @@
 {
   "name": "khervetex",
   "private": true,
-  "version": "680.0.0",
+  "version": "681.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
