@@ -186,6 +186,34 @@ export function widthSpec(w: number, textW: number): string {
   return `${frac.toFixed(2)}\\textwidth`
 }
 
+// Word's crop: the share of the whole picture cut off each side
+// [left, top, right, bottom] when a crop handle is dragged by (dx, dy),
+// also shares of the whole picture. Never below 0, and at least 5 % kept.
+export type Crop = [number, number, number, number]
+export function croppedEdges(handle: string, c0: Crop, dx: number, dy: number): Crop {
+  let [l, t0, r, b] = c0
+  const KEEP = 0.05
+  if (handle.includes('w')) l = Math.min(Math.max(0, l + dx), 1 - r - KEEP)
+  if (handle.includes('e')) r = Math.min(Math.max(0, r - dx), 1 - l - KEEP)
+  if (handle.includes('n')) t0 = Math.min(Math.max(0, t0 + dy), 1 - b - KEEP)
+  if (handle.includes('s')) b = Math.min(Math.max(0, b - dy), 1 - t0 - KEEP)
+  return [l, t0, r, b]
+}
+
+// The figure views by their element, for Crop (the Figure tab and the
+// right-click menu) to reach the selected one.
+const figureViews = new WeakMap<HTMLElement, FigureView>()
+
+// Crop with the mouse, as Word does: the whole picture shown, what is cut
+// off dimmed, black crop handles on the part kept. Enter or a click
+// elsewhere crops; Esc leaves it as it was. Crop again also crops.
+// False when the figure has no single picture to crop.
+export function toggleFigureCrop(view: EditorView, pos: number): boolean {
+  const dom = view.nodeDOM(pos) as HTMLElement | null
+  const fv = dom ? figureViews.get(dom) : undefined
+  return fv ? fv.toggleCrop() : false
+}
+
 // A picture as the Picture tab left it (core PictureLook): what LaTeX
 // draws with adjustbox's trim and angle, \reflectbox and \fcolorbox.
 const lookDrawn = (look: PictureLook | null | undefined): boolean =>
@@ -235,6 +263,7 @@ class FigureView implements NodeView {
     this.view = view
     this.dom = document.createElement('div')
     this.dom.className = 'kt-block kt-figure'
+    figureViews.set(this.dom, this)
     this.render()
     this.dom.addEventListener('dblclick', e => {
       e.preventDefault()
@@ -247,6 +276,8 @@ class FigureView implements NodeView {
   }
   private shown = ''
   render() {
+    // Being cropped: the crop's own drawing stays until it ends.
+    if (this.crop) return
     const a = this.node.attrs
     const src = this.host.resolveImage(a.path)
     // Every image that finishes loading, and every reference refresh,
@@ -378,15 +409,125 @@ class FigureView implements NodeView {
     tgt.addEventListener('pointerup', up)
     tgt.addEventListener('pointercancel', up)
   }
+  // ---- Crop with the mouse ----
+  private crop: { c: Crop; W: number; textW: number; end: () => void } | null = null
+  private cropEnded = 0
+  toggleCrop(): boolean {
+    if (this.crop) { this.finishCrop(true); return true }
+    // The click on Crop that ended a crop (a click elsewhere) is not a new one.
+    if (Date.now() - this.cropEnded < 400) return true
+    const a = this.node.attrs
+    const src = this.host.resolveImage(a.path)
+    if (!src || (a.extra ?? []).length) return false
+    const c0: Crop = [...((a.look as PictureLook | null)?.crop ?? [0, 0, 0, 0])] as Crop
+    const textW = this.host.textWidthPx()
+    // The whole picture at the scale the kept part is shown at.
+    const W = figureWidthPx(a.width, textW) / Math.max(0.05, 1 - c0[0] - c0[2])
+    const row = this.dom.querySelector('.kt-figure-image') as HTMLElement | null
+    if (!row) return false
+    const stage = document.createElement('span')
+    stage.className = 'kt-crop-stage'
+    const ghost = document.createElement('img')
+    ghost.draggable = false
+    ghost.src = src
+    ghost.style.width = `${W}px`
+    const win = document.createElement('span')
+    win.className = 'kt-crop-win'
+    const clip = document.createElement('span')
+    clip.className = 'kt-crop-clip'
+    const inner = document.createElement('img')
+    inner.draggable = false
+    inner.src = src
+    inner.style.width = `${W}px`
+    clip.appendChild(inner)
+    win.appendChild(clip)
+    const tip = document.createElement('span')
+    tip.className = 'kt-size-tip'
+    const pctOf = (v: number) => Math.round(v * 100)
+    const lay = (c: Crop) => {
+      const H = ghost.offsetHeight || W * 0.75
+      Object.assign(win.style, { left: `${c[0] * W}px`, top: `${c[1] * H}px`, width: `${(1 - c[0] - c[2]) * W}px`, height: `${(1 - c[1] - c[3]) * H}px` })
+      Object.assign(inner.style, { left: `${-c[0] * W}px`, top: `${-c[1] * H}px` })
+      tip.textContent = t('Cut off: left {0}%, top {1}%, right {2}%, bottom {3}%', pctOf(c[0]), pctOf(c[1]), pctOf(c[2]), pctOf(c[3]))
+    }
+    for (const h of HANDLES) {
+      const d = document.createElement('span')
+      d.className = 'kt-crop-h'
+      d.dataset.h = h
+      d.addEventListener('pointerdown', e => {
+        if (e.button !== 0 || !this.crop) return
+        e.preventDefault()
+        e.stopPropagation()
+        d.setPointerCapture(e.pointerId)
+        // The page is drawn scaled (the zoom): mouse moves are in screen px.
+        const scale = stage.getBoundingClientRect().width / (stage.offsetWidth || 1) || 1
+        const x0 = e.clientX, y0 = e.clientY
+        const start = this.crop.c
+        const H = ghost.offsetHeight || 1
+        const move = (ev: PointerEvent) => {
+          if (!this.crop) return
+          this.crop.c = croppedEdges(h, start, (ev.clientX - x0) / scale / W, (ev.clientY - y0) / scale / H)
+          lay(this.crop.c)
+        }
+        const up = () => { d.removeEventListener('pointermove', move); d.removeEventListener('pointerup', up); d.removeEventListener('pointercancel', up) }
+        d.addEventListener('pointermove', move)
+        d.addEventListener('pointerup', up)
+        d.addEventListener('pointercancel', up)
+      })
+      win.appendChild(d)
+    }
+    stage.append(ghost, win, tip)
+    row.replaceChildren(stage)
+    this.dom.classList.add('kt-cropping')
+    ghost.onload = () => { if (this.crop) lay(this.crop.c) }
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' && e.key !== 'Escape') return
+      e.preventDefault()
+      e.stopPropagation()
+      this.finishCrop(e.key === 'Enter')
+    }
+    const down = (e: PointerEvent) => { if (!stage.contains(e.target as Node)) this.finishCrop(true) }
+    window.addEventListener('keydown', key, true)
+    document.addEventListener('pointerdown', down, true)
+    this.crop = { c: c0, W, textW, end: () => { window.removeEventListener('keydown', key, true); document.removeEventListener('pointerdown', down, true) } }
+    lay(c0)
+    return true
+  }
+  private finishCrop(apply: boolean) {
+    const cr = this.crop
+    if (!cr) return
+    cr.end()
+    this.crop = null
+    this.cropEnded = Date.now()
+    this.dom.classList.remove('kt-cropping')
+    this.shown = ''
+    const pos = this.getPos()
+    const a = this.node.attrs
+    const old: Crop = (a.look as PictureLook | null)?.crop ?? [0, 0, 0, 0]
+    const c = cr.c.map(v => Math.round(v * 1000) / 1000) as Crop
+    if (!apply || pos === undefined || c.every((v, i) => Math.abs(v - old[i]) < 0.001)) { this.render(); return }
+    const look: PictureLook = { ...(a.look ?? {}) }
+    if (c.some(v => v > 0)) look.crop = c
+    else delete look.crop
+    // The picture keeps its scale, as in Word: the kept part as wide as it was shown.
+    const width = widthSpec(cr.W * (1 - c[0] - c[2]), cr.textW)
+    this.view.dispatch(this.view.state.tr.setNodeMarkup(pos, undefined, { ...a, look: Object.keys(look).length ? look : null, width }))
+  }
   update(node: PMNode) {
     if (node.type !== this.node.type) return false
     const changed = node.attrs !== this.node.attrs
     this.node = node
-    if (changed) this.render()
+    // Changed under a crop (undo, another window): the crop is dropped.
+    if (changed && this.crop) this.finishCrop(false)
+    else if (changed) this.render()
     return true
   }
+  destroy() { if (this.crop) { this.crop.end(); this.crop = null } }
   ignoreMutation() { return true }
-  stopEvent(e: Event) { return (e.target as HTMLElement | null)?.classList?.contains('kt-handle') ?? false }
+  stopEvent(e: Event) {
+    const cl = (e.target as HTMLElement | null)?.classList
+    return !!cl && (cl.contains('kt-handle') || cl.contains('kt-crop-h') || (!!this.crop && e.type.startsWith('pointer')))
+  }
 }
 
 // A LaTeX length (3.4cm, 12mm, 1.5in, 20pt) in CSS pixels; 110 when it

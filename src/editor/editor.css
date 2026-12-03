@@ -366,6 +366,27 @@ body.kt-latex-source .kt-inline-raw-shown > .kt-raw-source {
 .kt-handle[data-h='s'] { left: 50%; top: 100%; cursor: ns-resize; }
 .kt-handle[data-h='sw'] { left: 0; top: 100%; cursor: nesw-resize; }
 .kt-handle[data-h='w'] { left: 0; top: 50%; cursor: ew-resize; }
+/* Crop with the mouse (Word's): the whole picture dimmed, the part kept
+   bright in a frame with black crop handles on its sides and corners. */
+.kt-crop-stage { position: relative; display: inline-block; line-height: 0; }
+.kt-figure-image .kt-crop-stage img { max-width: none; }
+.kt-crop-stage > img { display: block; opacity: 0.35; }
+.kt-crop-win { position: absolute; outline: 1px solid #000; z-index: 2; }
+.kt-crop-clip { position: absolute; inset: 0; overflow: hidden; }
+.kt-crop-clip img { position: absolute; display: block; }
+.kt-crop-h { position: absolute; z-index: 3; box-sizing: border-box; }
+.kt-crop-h[data-h='n'], .kt-crop-h[data-h='s'] { left: 50%; width: 20px; height: 6px; margin-left: -10px; background: #000; cursor: ns-resize; }
+.kt-crop-h[data-h='n'] { top: -1px; }
+.kt-crop-h[data-h='s'] { bottom: -1px; }
+.kt-crop-h[data-h='e'], .kt-crop-h[data-h='w'] { top: 50%; width: 6px; height: 20px; margin-top: -10px; background: #000; cursor: ew-resize; }
+.kt-crop-h[data-h='w'] { left: -1px; }
+.kt-crop-h[data-h='e'] { right: -1px; }
+.kt-crop-h[data-h='nw'], .kt-crop-h[data-h='ne'], .kt-crop-h[data-h='sw'], .kt-crop-h[data-h='se'] { width: 16px; height: 16px; border: 0 solid #000; }
+.kt-crop-h[data-h='nw'] { left: -1px; top: -1px; border-width: 6px 0 0 6px; cursor: nwse-resize; }
+.kt-crop-h[data-h='ne'] { right: -1px; top: -1px; border-width: 6px 6px 0 0; cursor: nesw-resize; }
+.kt-crop-h[data-h='sw'] { left: -1px; bottom: -1px; border-width: 0 0 6px 6px; cursor: nesw-resize; }
+.kt-crop-h[data-h='se'] { right: -1px; bottom: -1px; border-width: 0 6px 6px 0; cursor: nwse-resize; }
+.kt-cropping .kt-handle, .kt-cropping .kt-place-btn { display: none !important; }
 .kt-size-tip {
   position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); padding: 2px 6px;
   font: 11px/1.4 -apple-system, 'Segoe UI', sans-serif; color: #fff; background: rgba(0, 0, 0, 0.7);

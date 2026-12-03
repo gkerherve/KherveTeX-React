@@ -227,7 +227,7 @@ export function showContextMenu(ed: EditorController, e: MouseEvent): boolean {
         ...[0.25, 0.5, 0.75, 1].map((f): Item => ({
           text: t('{0}% width', f * 100), checked: share !== null && Math.abs(share - f) < 0.005, run: go(`fig_w${f * 100}`),
         })), '-', { text: t('Size…'), run: go('pic_size') }] },
-      { text: t('Crop'), items: [{ text: t('Crop…'), run: go('pic_crop') }, { text: t('Remove Crop'), run: go('pic_crop_none'), disabled: !look.crop }] },
+      { text: t('Crop'), items: [{ text: t('Crop'), run: go('pic_crop') }, { text: t('Remove Crop'), run: go('pic_crop_none'), disabled: !look.crop }] },
       { text: t('Rotate'), items: [{ text: t('Rotate Right 90°'), run: go('pic_rot_r') }, { text: t('Rotate Left 90°'), run: go('pic_rot_l') }, '-',
         { text: t('Flip Vertical'), checked: look.flip === 'v', run: go('pic_flip_v') }, { text: t('Flip Horizontal'), checked: look.flip === 'h', run: go('pic_flip_h') }, '-',
         { text: t('More Rotation Options…'), run: go('pic_rot_more') }] },
@@ -238,7 +238,8 @@ export function showContextMenu(ed: EditorController, e: MouseEvent): boolean {
         { text: t('Move up'), run: go('block_up') }, { text: t('Move down'), run: go('block_down') }] }, '-',
       { text: t('Corrections'), items: [
         { text: t('Brightness'), items: [-40, -20, 0, 20, 40].map((v): Item => ({ text: pct(v), checked: Math.round((look.brightness ?? 0) * 100) === v, run: go(`pic_bright_${v}`) })) },
-        { text: t('Contrast'), items: [-40, -20, 0, 20, 40].map((v): Item => ({ text: pct(v), checked: Math.round((look.contrast ?? 0) * 100) === v, run: go(`pic_contrast_${v}`) })) }] },
+        { text: t('Contrast'), items: [-40, -20, 0, 20, 40].map((v): Item => ({ text: pct(v), checked: Math.round((look.contrast ?? 0) * 100) === v, run: go(`pic_contrast_${v}`) })) }, '-',
+        { text: t('Picture Corrections Options…'), run: go('pic_corrections_more') }] },
       { text: t('Color'), items: [
         { text: t('Saturation'), items: [0, 33, 66, 100, 150, 200].map((v): Item => ({ text: `${v}%`, checked: Math.round((look.saturation ?? 1) * 100) === v, run: go(`pic_sat_${v}`) })) }, '-',
         ...([['grayscale', 'Grayscale'], ['sepia', 'Sepia'], ['washout', 'Washout'], ['bw', 'Black and white']] as const).map(([k, n]): Item => ({ text: t(n), checked: look.recolor === k, run: go(`pic_recolor_${k}`) })),

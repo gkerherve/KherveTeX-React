@@ -9,6 +9,7 @@ import { hasAdjust, adjustPixels } from '../../core/pictureAdjust.ts'
 import { basename, dirname, isAbsolute, join } from '../../core/paths.ts'
 import * as C from '../../editor/commands.ts'
 import { editor } from '../../editor/controller.ts'
+import { toggleFigureCrop } from '../../editor/views.ts'
 import { platform } from '../../platform/index.ts'
 import { officeDialog } from '../../ui/dialogs/OfficeDialog.tsx'
 import { registerActions, type Handler } from '../actions.ts'
@@ -28,7 +29,8 @@ function current(): { look: PictureLook; path: string; width: string } | null {
 
 function setLook(look: PictureLook, more: Record<string, unknown> = {}): void {
   // Nothing left: no look at all (the figure's JSON as before).
-  const clean = Object.fromEntries(Object.entries(look).filter(([, v]) => v !== undefined && v !== 0 && v !== '' && !(Array.isArray(v) && v.every(x => !x))))
+  // (Saturation 0 is a grey picture, not none.)
+  const clean = Object.fromEntries(Object.entries(look).filter(([k, v]) => v !== undefined && (v !== 0 || k === 'saturation') && v !== '' && !(Array.isArray(v) && v.every(x => !x))))
   run(C.setFigureAttrs({ look: Object.keys(clean).length ? clean : null, ...more }))
   sync()
 }
@@ -118,21 +120,33 @@ function resetPicture(): void {
 
 // ---------------------------------------------------------------- crop / size
 
-async function cropDialog(): Promise<void> {
+// Crop: with the mouse on the figure itself (editor/views.ts), as Word.
+function crop(): void {
+  const e = editor()
+  const f = e && C.currentFigure(e.view.state)
+  if (!e || !f) { status(t('Click a picture first.')); return }
+  if (!toggleFigureCrop(e.view, f.pos)) { status(t('Crop works on a figure of one picture.')); return }
+  status(t('Crop: drag the black handles; Enter or a click elsewhere crops, Esc leaves it as it was.'))
+}
+
+// Picture Corrections Options…: any brightness, contrast and saturation.
+async function correctionsDialog(): Promise<void> {
   const cur = current()
   if (!cur) return
-  const c = cur.look.crop ?? [0, 0, 0, 0]
-  const pc = (v: number) => String(Math.round(v * 100))
-  const r = await officeDialog(t('Crop'), [
-    { key: 'l', label: t('Left (% cut off)'), value: pc(c[0]), type: 'number' },
-    { key: 't', label: t('Top (% cut off)'), value: pc(c[1]), type: 'number' },
-    { key: 'r', label: t('Right (% cut off)'), value: pc(c[2]), type: 'number' },
-    { key: 'b', label: t('Bottom (% cut off)'), value: pc(c[3]), type: 'number', help: t('LaTeX trims the picture (adjustbox); the file is not changed. 0 everywhere takes the crop away.') },
+  const pc = (v: number | undefined, d: number) => String(Math.round((v ?? d) * 100))
+  const r = await officeDialog(t('Picture Corrections'), [
+    { key: 'b', label: t('Brightness (%, -100 to +100)'), value: pc(cur.look.brightness, 0), type: 'number' },
+    { key: 'c', label: t('Contrast (%, -100 to +100)'), value: pc(cur.look.contrast, 0), type: 'number' },
+    { key: 's', label: t('Saturation (%, 0 to 400; 100 as taken)'), value: pc(cur.look.saturation, 1), type: 'number',
+      help: t('The picture is adjusted into a copy; Reset Figure goes back to the original.') },
   ])
   if (!r) return
-  const v = (k: string) => Math.max(0, Math.min(45, Number(r.values[k]) || 0)) / 100
-  const crop: [number, number, number, number] = [v('l'), v('t'), v('r'), v('b')]
-  setLook({ ...cur.look, crop: crop.some(x => x > 0) ? crop : undefined })
+  const v = (k: string, lo: number, hi: number, d: number) => {
+    const n = parseFloat(String(r.values[k]).replace(',', '.'))
+    return Math.max(lo, Math.min(hi, Number.isFinite(n) ? n : d)) / 100
+  }
+  const b = v('b', -100, 100, 0), c = v('c', -100, 100, 0), sat = v('s', 0, 400, 100)
+  await adjust({ brightness: b || undefined, contrast: c || undefined, saturation: sat === 1 ? undefined : sat })
 }
 
 async function sizeDialog(): Promise<void> {
@@ -173,7 +187,8 @@ export const PIC_SATURATION = [0, 0.33, 0.66, 1, 1.5, 2]
 const actions: Record<string, Handler> = {
   pic_change: () => changePicture(),
   pic_reset: () => resetPicture(),
-  pic_crop: () => cropDialog(),
+  pic_crop: () => crop(),
+  pic_corrections_more: () => correctionsDialog(),
   pic_crop_none: () => { const c = current(); if (c) setLook({ ...c.look, crop: undefined }) },
   pic_size: () => sizeDialog(),
   pic_rot_more: () => rotateDialog(),

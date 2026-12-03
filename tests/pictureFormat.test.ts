@@ -60,3 +60,17 @@ describe('corrections in the pixels', () => {
     expect(hasAdjust({ recolor: 'sepia' })).toBe(true)
   })
 })
+
+describe('crop with the mouse', () => {
+  it('moves the edge each handle holds, as shares of the whole picture', async () => {
+    const { croppedEdges } = await import('../src/editor/views.ts')
+    expect(croppedEdges('w', [0, 0, 0, 0], 0.2, 0.5)).toEqual([0.2, 0, 0, 0])
+    expect(croppedEdges('se', [0.1, 0, 0, 0], -0.25, -0.1)).toEqual([0.1, 0, 0.25, 0.1])
+    expect(croppedEdges('n', [0, 0.3, 0, 0], 0, -0.5)).toEqual([0, 0, 0, 0])
+  })
+  it('keeps at least 5 % of the picture', async () => {
+    const { croppedEdges } = await import('../src/editor/views.ts')
+    const [l, , r] = croppedEdges('e', [0.5, 0, 0, 0], -0.9, 0)
+    expect(1 - l - r).toBeCloseTo(0.05)
+  })
+})
