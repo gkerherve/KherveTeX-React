@@ -221,7 +221,9 @@ setProjectHooks({
   onSingleTitle: () => session.onSingleTitle(),
   onLayoutMode,
   dropAt: (x, y, paths) => {
-    if (!dockVisible) return false
+    // Only into an open project: with one document open, a dropped
+    // document opens (as in Word) rather than making this one a project.
+    if (!dockVisible || session.project === null) return false
     const el = document.elementFromPoint(x, y)
     if (!el?.closest('.documents-dock')) return false
     if (!session.sidebar.droppedFiles(paths).length) return false

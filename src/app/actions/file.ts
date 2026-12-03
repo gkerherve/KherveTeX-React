@@ -608,6 +608,16 @@ async function splitIntoDocuments(): Promise<void> {
 // save it); further documents open in windows of their own.
 // TODO(visual editor): pictures go into the document as figures
 // (editor.drop_image_file).
+// Is any of these files a project (a .kdocproj.json, or a .ktex holding
+// its project's list of documents)?
+async function anyProject(paths: string[]): Promise<boolean> {
+  for (const p of paths) {
+    if (isProjectPathName(p)) return true
+    if (isKdoczPath(p) && (await readProjectJson(p, fileAccess()).catch(() => null)) !== null) return true
+  }
+  return false
+}
+
 export async function openDropped(paths: string[]): Promise<void> {
   const docs: string[] = []
   const refused: string[] = []
@@ -1048,15 +1058,22 @@ export async function startFileService(): Promise<boolean> {
       const y = ev.payload.position.y / r
       // The Insert ▸ Figure window takes the pictures dropped on it.
       const target = pictureTarget()
-      if (target && ev.payload.paths.some(isImageName)) { target(ev.payload.paths.filter(isImageName)); return }
-      if (projectHooks?.dropAt(x, y, ev.payload.paths)) return
-      // Pictures (a file from Finder, the screenshot thumbnail) go into the
-      // document where they were dropped; documents open.
-      const pictures = ev.payload.paths.filter(isImageName)
-      if (pictures.length && isWritingTab(appStore().get().tab)) {
-        void import('../pictures.ts').then(m => m.insertPicturePaths(pictures, m.positionAt(x, y)))
-      }
-      void openDropped(ev.payload.paths)
+      const paths = ev.payload.paths
+      if (target && paths.some(isImageName)) { target(paths.filter(isImageName)); return }
+      void (async () => {
+        // A project (a thesis's main document) dropped anywhere opens: it is
+        // never added to the open document as one of its documents (it
+        // made the open document a project holding the thesis's front
+        // matter, and the thesis did not open).
+        if (!(await anyProject(paths)) && projectHooks?.dropAt(x, y, paths)) return
+        // Pictures (a file from Finder, the screenshot thumbnail) go into the
+        // document where they were dropped; documents open.
+        const pictures = paths.filter(isImageName)
+        if (pictures.length && isWritingTab(appStore().get().tab)) {
+          void import('../pictures.ts').then(m => m.insertPicturePaths(pictures, m.positionAt(x, y)))
+        }
+        void openDropped(paths)
+      })()
     })
   } else {
     window.addEventListener('beforeunload', (e) => {
