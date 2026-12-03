@@ -278,9 +278,10 @@ jobs:
         run: node scripts/smoke_test.mjs src-tauri/target/${{ matrix.target }}/release/bundle/macos/kTeX.app
 
       # latest.json reads the Mac updater bundles by their architecture
-      # (kTeX_aarch64.app.tar.gz, kTeX_x64.app.tar.gz, each with its .sig):
-      # uploaded under those names when the action has not, with the DMG's
-      # checksum.
+      # (..._aarch64.app.tar.gz, ..._x64.app.tar.gz, each with its .sig).
+      # tauri-action uploads them so (kTeX_N.0.0_aarch64.app.tar.gz); only
+      # when it has not are they put there, never a second copy (latest.json
+      # refuses two bundles for one Mac). And the DMG's checksum.
       - name: Put the Mac updater bundle and the DMG's checksum on the release
         if: runner.os == 'macOS'
         env:
@@ -291,11 +292,13 @@ jobs:
           B=src-tauri/target/${{ matrix.target }}/release/bundle
           SHORT=$([ "${{ matrix.target }}" = aarch64-apple-darwin ] && echo aarch64 || echo x64)
           OUT=$RUNNER_TEMP/mac; mkdir -p "$OUT"
-          cp "$B/macos/kTeX.app.tar.gz" "$OUT/kTeX_$SHORT.app.tar.gz"
-          cp "$B/macos/kTeX.app.tar.gz.sig" "$OUT/kTeX_$SHORT.app.tar.gz.sig"
+          HAVE=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets" --paginate --jq '.[].name')
+          if ! grep -qE "_${SHORT}\.app\.tar\.gz$" <<<"$HAVE"; then
+            cp "$B/macos/kTeX.app.tar.gz" "$OUT/kTeX_$SHORT.app.tar.gz"
+            cp "$B/macos/kTeX.app.tar.gz.sig" "$OUT/kTeX_$SHORT.app.tar.gz.sig"
+          fi
           DMG=$(ls "$B"/dmg/*.dmg | head -1)
           (cd "$(dirname "$DMG")" && shasum -a 256 "$(basename "$DMG")") > "$OUT/$(basename "$DMG").sha256"
-          HAVE=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets" --paginate --jq '.[].name')
           grep -qxF "$(basename "$DMG")" <<<"$HAVE" || cp "$DMG" "$OUT/"
           for f in "$OUT"/*; do
             n=$(basename "$f")
