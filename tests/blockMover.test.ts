@@ -1,12 +1,13 @@
 // Moving boxes and tables (blockMover.ts, C.moveBlock) and leaving a box
 // with Cmd/Ctrl+Enter or Shift+Enter.
 import { describe, expect, it } from 'vitest'
-import { EditorState, TextSelection } from 'prosemirror-state'
+import { EditorState, NodeSelection, TextSelection } from 'prosemirror-state'
 import * as M from '../src/core/model.ts'
 import * as C from '../src/editor/commands.ts'
 import { docFromPM, docToPM } from '../src/editor/convert.ts'
 import { keyCommands } from '../src/editor/keymap.ts'
 import { blockUnits, moveBlocks } from '../src/editor/blockMover.ts'
+import { widgetText } from '../src/core/widgets.ts'
 
 const t = (s: string) => [M.text(s)]
 const doc = () => M.document([
@@ -27,6 +28,19 @@ const at = (s: EditorState, n: number) => {
 const run = (s: EditorState, c: C.Command) => { let out = s; c(s, tr => { out = s.apply(tr) }); return out }
 
 describe('moving boxes and tables', () => {
+  it('moves the selected element, not the one just before it (two elements back to back)', () => {
+    const sec = (title: string) => M.rawLatex(widgetText('cvsection', { title, rows: [['2020', '', title]] }))
+    const s = EditorState.create({ doc: docToPM(M.document([M.paragraph(t('A')), sec('One'), sec('Two'), sec('Three')])) })
+    let pos = 0
+    s.doc.forEach((_n, p, i) => { if (i === 2) pos = p })
+    const picked = s.apply(s.tr.setSelection(NodeSelection.create(s.doc, pos)))
+    const order = (st: EditorState) => { const o: string[] = []; st.doc.forEach(n => o.push(/"title":"(\w+)"/.exec(n.textContent)?.[1] ?? n.textContent)); return o }
+    const down = run(picked, C.moveBlock(1))
+    expect(order(down)).toEqual(['A', 'One', 'Three', 'Two'])
+    expect(/"title":"(\w+)"/.exec((down.selection as NodeSelection).node.textContent)?.[1]).toBe('Two')
+    expect(order(run(picked, C.moveBlock(-1)))).toEqual(['A', 'Two', 'One', 'Three'])
+  })
+
   const s0 = EditorState.create({ doc: docToPM(doc()) })
 
   it('groups a box as one movable unit, and a table', () => {

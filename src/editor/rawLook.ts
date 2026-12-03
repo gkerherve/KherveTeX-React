@@ -4,6 +4,7 @@
 // are drawn here; any other block is shown as its own piece of the
 // compiled PDF (app/rawPictures.ts) once there is one, and a block that
 // prints nothing (\appendix, \vspace) takes no room on the page.
+import { rubricElement } from './rubricView.ts'
 import type { Node as PMNode } from 'prosemirror-model'
 import { NodeSelection, Plugin, PluginKey, TextSelection, type EditorState } from 'prosemirror-state'
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view'
@@ -217,29 +218,20 @@ function ecvContent(el: HTMLElement, s: string, fontPx: number): void {
   })
 }
 
-// curve's rubric as printed: its name centred and bold, then each entry
-// with its key (a date) in a column on the left and a bullet before the
-// text. Sizes and steps from curve's PDF, in its 10 pt body's ems.
+// curve's rubric as printed (rubricView.ts), its LaTeX read here.
 function rubricLook(text: string, fontPx: number): HTMLElement | null {
   const m = /^\s*\\begin\{rubric\}\{([^{}]*)\}([\s\S]*?)\\end\{rubric\}\s*$/.exec(text.replace(/(?<!\\)%.*$/gm, ''))
   if (!m) return null
   const parts = m[2].split(/\\entry\*?/)
   if (parts[0].trim()) return null
-  const box = div('kt-rl kt-rl-rubric')
-  box.style.fontSize = `${fontPx}px`
-  lines(box, m[1], fontPx, 'kt-rub-head')
-  const grid = div('kt-rub-grid', box)
+  const entries: { key: string; text: string }[] = []
   for (const part of parts.slice(1)) {
     const e = /^\s*(?:\[([^\]]*)\])?([\s\S]*)$/.exec(part)!
     if (/\\(?:subrubric|noentry|text)\b/.test(e[2])) return null
-    lines(grid, e[1] ?? '', fontPx, 'kt-rub-key')
-    const body = div('kt-rub-text', grid)
-    const dot = document.createElement('span')
-    dot.className = 'kt-rub-dot'
-    dot.textContent = '•'
-    body.appendChild(dot)
-    inlineInto(body, e[2].trim(), fontPx)
+    entries.push({ key: e[1] ?? '', text: e[2].trim() })
   }
+  const box = rubricElement('kt-rl kt-rl-rubric', m[1], entries, (el, s) => inlineInto(el, s, fontPx))
+  box.style.fontSize = `${fontPx}px`
   return box
 }
 
@@ -392,7 +384,8 @@ export function rawLookOf(node: PMNode, doc: PMNode, meta: DocMeta | null, fontP
   const cls = (meta.documentclass || '').toLowerCase()
   if (cls === 'letter' || cls === 'akletter' || cls.startsWith('scrlttr')) return letterLook(text, meta, fontPx)
   if (cls === 'europasscv') return europassLook(text, meta, fontPx)
-  if (cls === 'curve') return rubricLook(text, fontPx)
+  // (A CV Section element is drawn by its own view.)
+  if (cls === 'curve') return parseWidget(text) ? null : rubricLook(text, fontPx)
   if (cls === 'exam') {
     const q = parseQuestions(text)
     if (q && /^\s*\\begin\{questions\}/.test(text) && /\\end\{questions\}\s*$/.test(text)) return questionsLook(q, fontPx)

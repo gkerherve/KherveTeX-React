@@ -2,6 +2,7 @@
 // extreport (any type size), artikel3, IEEEconf, amsproc, nature, octavo;
 // and the office ones of v693: akletter, curve, meetingmins.
 import * as M from '../model.ts'
+import { widgetText } from '../widgets.ts'
 
 const t = (s: string) => [M.text(s)]
 const p = (s: string) => M.paragraph(t(s))
@@ -138,28 +139,28 @@ export function businessLetter(): M.Document {
   }))
 }
 
-// curve: a CV in rubrics, the dates in the margin.
-const rubric = (name: string, entries: [string, string][]) =>
-  M.rawLatex(`\\begin{rubric}{${name}}\n${entries.map(([when, what]) => `\\entry*[${when}] ${what}`).join('\n')}\n\\end{rubric}`)
+// curve: a CV in rubrics, the dates in the margin - each a CV Section
+// element (office.ts), edited in its own window.
+const section = (title: string, rows: string[][]) => M.rawLatex(widgetText('cvsection', { title, rows }))
 
 export function curveCv(): M.Document {
   return M.document([
     M.title(t('Priya Raman')),
-    rubric('Experience', [
-      ['2022--', '\\textbf{Office Manager}, Calder \\& Webb Architects, Manchester. Runs a studio of 35: facilities, budgets, suppliers and the move to new premises in 2024.'],
-      ['2018--2022', '\\textbf{Team Administrator}, Northern Rail Projects. Diaries, travel and meetings for a project board of eight.'],
-      ['2016--2018', '\\textbf{Receptionist}, Albert Square Dental Practice.'],
+    section('Experience', [
+      ['2022–', 'Office Manager', 'Calder & Webb Architects, Manchester. Runs a studio of 35: facilities, budgets, suppliers and the move to new premises in 2024.'],
+      ['2018–2022', 'Team Administrator', 'Northern Rail Projects. Diaries, travel and meetings for a project board of eight.'],
+      ['2016–2018', 'Receptionist', 'Albert Square Dental Practice.'],
     ]),
-    rubric('Education', [
-      ['2016', 'Level 3 Diploma in Business Administration, Manchester College.'],
-      ['2014', 'A levels: English, Business Studies, Psychology.'],
+    section('Education', [
+      ['2016', '', 'Level 3 Diploma in Business Administration, Manchester College.'],
+      ['2014', '', 'A levels: English, Business Studies, Psychology.'],
     ]),
-    rubric('Skills', [
-      ['Office', 'Word, Excel (pivot tables, macros), PowerPoint, Outlook, SharePoint.'],
-      ['Finance', 'Purchase ledger, Sage 50, budgets up to \\pounds 400{,}000.'],
-      ['Languages', 'English (native), Tamil (fluent), French (conversational).'],
+    section('Skills', [
+      ['Office', '', 'Word, Excel (pivot tables, macros), PowerPoint, Outlook, SharePoint.'],
+      ['Finance', '', 'Purchase ledger, Sage 50, budgets up to £400,000.'],
+      ['Languages', '', 'English (native), Tamil (fluent), French (conversational).'],
     ]),
-    rubric('Interests', [['', 'Fell running, community choir, restoring old furniture.']]),
+    section('Interests', [['', '', 'Fell running, community choir, restoring old furniture.']]),
   ], meta({
     documentclass: 'curve', body_font_pt: 11, title: 'Priya Raman', author: '',
     preamble_extras: '\\subtitle{Office Manager}\n\\leftheader{14 Elm Grove\\\\Manchester M20 6RT}\n'

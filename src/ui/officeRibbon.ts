@@ -40,6 +40,7 @@ const ABOUT: [OfficeKind, string, string, string][] = [
   ['cards', 'Business cards or name badges, ten to an A4 sheet', 'Business cards (85 × 55 mm, ten to an A4 sheet) with name, role, phone, email, organisation and address, or name badges with the name large. One card a person, or tick Fill the sheet to repeat each card; cut lines show where to cut.', 'A page of its own, each card placed with TikZ.'],
   ['mailmerge', 'One letter, label or certificate for each recipient', 'A mail merge: list your recipients and their details (name, address, amount...) in Edit…, and type the fields in your text as {{Name}}, {{Address}}. In the PDF everything after this element is printed once for each recipient, each copy on a new page, the fields filled in. Put it before the letter, certificate or label text to repeat.', 'The text after it repeated by kTeX for each recipient.'],
   ['contactline', 'Phone, email, website and address with their icons', 'A line of contact details, each after its icon: phone, email, website, address and LinkedIn - under a letterhead, at the foot of a letter or on a CV. Centred, left or right.', 'fontawesome5\'s icons.'],
+  ['cvsection', 'A CV section: a heading and its entries, the dates in the margin', 'A section of a CV (Experience, Education, Skills...): its heading, then one entry a row - when, what in bold, the details - with a bullet, the dates in a column on the left. Made for the curve class; in another class it looks the same.', 'curve\'s rubric environment; in other classes a stand-in of the same look.'],
   ['epigraph', 'A quotation and its author at the head of a chapter', 'An epigraph: a short quotation, set to the right with a rule and its author under it, as books open their chapters. Put it just under a chapter\'s title.', 'The epigraph package\'s \\epigraph.'],
   ['poem', 'A poem set as verse, stanza by stanza', 'A poem: its title and its lines, a blank line between stanzas, set as poetry is printed (no justification, stanzas spaced).', 'The verse package\'s verse environment and \\poemtitle.'],
   ['chaptoc', 'The contents of this chapter, with page numbers', 'Chapter contents: under a chapter\'s title, a small list of that chapter\'s sections with their pages, filled in by LaTeX.', 'The etoc package\'s \\localtableofcontents.'],
@@ -164,7 +165,7 @@ const g = (label: string, ids: string[]) => ({ label, large: ids.map(k => `of_${
 // Admin & Office (after Insert): letters, meetings, forms, planning
 // (timeline, progress bars, steps) and the lab's safety and notebook.
 export const ADMIN_TAB: RibbonTab = { name: 'Office', groups: [
-  { label: 'Letters', large: ['of_letterhead', 'of_signature', 'of_stamp'], rows: [['of_contactline'], ['of_clauses']], text: true }, g('Meetings', ['agenda', 'actions', 'calendar']), g('Forms', ['formfields', 'certificate']),
+  { label: 'Letters', large: ['of_letterhead', 'of_signature', 'of_stamp'], rows: [['of_contactline'], ['of_clauses'], ['of_cvsection']], text: true }, g('Meetings', ['agenda', 'actions', 'calendar']), g('Forms', ['formfields', 'certificate']),
   { label: 'Plan', large: ['ins_timeline', 'ins_progress', 'ins_steps'] },
   { label: 'Safety & Lab', large: ['sci_notebook'], rows: [['sci_risk'], ['sci_signs']], text: true },
   { label: 'Finance', large: ['of_finance', 'of_business', 'of_mail'] },
@@ -181,7 +182,7 @@ const OPTIONS: Partial<Record<OfficeKind, string[][]>> = {
 }
 
 // Elements with no colour of their own: no Colour button on their tab.
-const NO_COLOUR = new Set<OfficeKind>(['barcode', 'chess', 'animals'])
+const NO_COLOUR = new Set<OfficeKind>(['barcode', 'chess', 'animals', 'cvsection'])
 
 export const OFFICE_CONTEXT_TABS: RibbonTab[] = ABOUT.map(([k]) => ({
   name: OFFICE_NAMES[k], context: k, groups: [

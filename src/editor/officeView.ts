@@ -3,6 +3,8 @@
 // drawing as SVG.
 import { OFFICE_KINDS, officeRender, type OfficeKind, type TableSpec } from '../core/office.ts'
 import { drawingSvg } from './widgetView.ts'
+import { rubricElement } from './rubricView.ts'
+import type { CvSectionData } from '../core/office.ts'
 
 export const isOfficeKind = (k: string): k is OfficeKind => (OFFICE_KINDS as readonly string[]).includes(k)
 
@@ -50,6 +52,18 @@ function table(t: TableSpec): HTMLElement {
 }
 
 export function officeView(body: HTMLElement, kind: OfficeKind, data: unknown) {
+  // A CV section: drawn as curve prints its rubric, the title of each
+  // entry in bold.
+  if (kind === 'cvsection') {
+    const d = data as CvSectionData
+    const rows = (d.rows ?? []).map(r => [0, 1, 2].map(i => String(r[i] ?? '').trim())).filter(r => r.some(Boolean))
+    body.appendChild(rubricElement<[string, string]>('kt-rub-box', [d.title.trim(), ''], rows.map(([when, what, more]) => ({ key: ['', when], text: [what, more] })),
+      (el, [bold, rest]) => {
+        if (bold) { const b = document.createElement('b'); b.textContent = bold; el.appendChild(b) }
+        if (rest) el.append(bold ? `, ${rest}` : rest)
+      }))
+    return
+  }
   const o = officeRender(kind, data)
   if (o.table) body.appendChild(table(o.table))
   else if (o.drawing) body.appendChild(drawingSvg(o.drawing))

@@ -261,6 +261,12 @@ const SPECS: Record<OfficeKind, Spec> = {
       f('linkedin', t('LinkedIn'), d.linkedin), f('align', t('Placed'), d.align, { type: 'select', options: ['center', 'left', 'right'] })],
     grids: () => [], apply: (d, v) => { Object.assign(d, { phone: v.phone, email: v.email, web: v.web, address: v.address, linkedin: v.linkedin, align: v.align }) },
   },
+  cvsection: {
+    title: N_('CV section'), fields: d => [f('title', t('Heading'), d.title)],
+    grids: d => [{ label: t('Entries'), help: t('One a row: when (2018–2022, or a word such as Languages), what is set in bold (a post, a degree), then the details. In the curve class the "when" goes in the margin column.'),
+      cols: [{ name: t('When'), width: 7 }, { name: t('Title (bold)'), width: 12 }, { name: t('Details'), width: 22 }], rows: d.rows }],
+    apply: (d, v, g) => { d.title = v.title; d.rows = g[0] },
+  },
   epigraph: {
     title: N_('Epigraph'), fields: d => [f('quote', t('Quotation'), d.quote, { type: 'textarea' }), f('source', t('Who said or wrote it'), d.source)],
     grids: () => [], apply: (d, v) => { d.quote = v.quote; d.source = v.source },

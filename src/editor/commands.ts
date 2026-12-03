@@ -571,7 +571,10 @@ export function moveBlock(dir: -1 | 1): Command {
   return (state, dispatch) => {
     const units = blockUnits(state)
     const pos = state.selection.from
-    const i = units.findIndex(u => u.movable && pos >= u.from && pos <= u.to)
+    // Two elements back to back share a boundary: the one that starts at
+    // the selection (a selected element) before the one that ends there.
+    let i = units.findIndex(u => u.movable && pos >= u.from && pos < u.to)
+    if (i < 0) i = units.findIndex(u => u.movable && pos >= u.from && pos <= u.to)
     if (i < 0) return false
     const other = units[i + dir]
     if (!other) return false

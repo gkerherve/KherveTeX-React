@@ -1354,6 +1354,11 @@ body.kt-latex-source .kt-rl-pdf, body.kt-latex-source .kt-rl-silent { display: n
 .kt-rub-grid { display: grid; grid-template-columns: max-content 1fr; column-gap: 1.998em; }
 .kt-rub-text { text-align: justify; padding-left: 1.114em; text-indent: -1.114em; }
 .kt-rub-dot { display: inline-block; width: 1.114em; text-indent: 0; }
+/* The CV Section element: the same, in a widget box (its border kept for
+   hover and selection, the vertical margins and padding taken away). */
+.kt-widget.kt-widget-cvsection { margin-top: 0; margin-bottom: 0; padding-top: 0; padding-bottom: 0; }
+.kt-rub-box { line-height: 1.2048; padding-top: var(--kt-rub-top, 1.587em); text-align: left; }
+.kt-rub-head b { font-weight: inherit; }
 
 /* Verbatim (and listings) as printed: typewriter, line for line, edited in
    place; the \begin / \end lines hidden (rawLook.ts). */

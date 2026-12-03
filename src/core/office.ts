@@ -14,7 +14,7 @@ import { FANCY_DEFAULTS, FANCY_KINDS, FANCY_NAMES, fancyPackages, fancyRender, t
 
 export const OFFICE_KINDS = [
   // Admin & Office
-  'letterhead', 'signature', 'formfields', 'agenda', 'actions', 'certificate', 'stamp', 'calendar', 'contactline',
+  'letterhead', 'signature', 'formfields', 'agenda', 'actions', 'certificate', 'stamp', 'calendar', 'contactline', 'cvsection',
   // Accountants
   'fintable', 'invoice', 'budget', 'loan', 'kpi', 'waterfall', 'quote', 'expenses', 'timesheet',
   // Business
@@ -34,7 +34,7 @@ export type OfficeKind = typeof OFFICE_KINDS[number]
 
 export const OFFICE_NAMES: Record<OfficeKind, string> = {
   letterhead: 'Letterhead', signature: 'Signature Block', formfields: 'Fillable Form', agenda: 'Meeting Agenda',
-  actions: 'Action Items', certificate: 'Certificate', stamp: 'Stamp', calendar: 'Calendar', contactline: 'Contact Line',
+  actions: 'Action Items', certificate: 'Certificate', stamp: 'Stamp', calendar: 'Calendar', contactline: 'Contact Line', cvsection: 'CV Section',
   fintable: 'Financial Statement', invoice: 'Invoice', budget: 'Budget vs Actual', loan: 'Loan Schedule',
   kpi: 'KPI Cards', waterfall: 'Waterfall Chart', quote: 'Quote / Estimate', expenses: 'Expense Claim', timesheet: 'Timesheet',
   orgchart: 'Org Chart', swot: 'SWOT Matrix', compare: 'Comparison Table',
@@ -82,6 +82,9 @@ export interface CardsData { style: 'card' | 'badge'; org: string; address: stri
 export interface MailMergeData { fields: string; rows: string[][]; newpage: boolean; color: string } // fields: names, separated by commas
 export interface ContactLineData { phone: string; email: string; web: string; address: string; linkedin: string; align: 'center' | 'left' | 'right'; color: string }
 export interface EpigraphData { quote: string; source: string; color: string }
+// A CV's section (curve's rubric): a heading and its entries, each [when,
+// what (in bold), details].
+export interface CvSectionData { title: string; rows: string[][] }
 export interface PoemData { title: string; text: string; color: string }        // text: a line each, a blank line between stanzas
 export interface ChapTocData { title: string; color: string }
 export interface EndnotesData { color: string }
@@ -96,6 +99,7 @@ export interface OfficeData extends FieldData, FancyData {
   orgchart: OrgChartData; swot: SwotData; compare: CompareData
   labels: LabelsData; envelope: EnvelopeData; cards: CardsData; mailmerge: MailMergeData
   epigraph: EpigraphData; poem: PoemData; chaptoc: ChapTocData; endnotes: EndnotesData
+  cvsection: CvSectionData
   floorplan: FloorPlanData; titleblock: TitleBlockData; scalebar: ScaleBarData; rooms: RoomsData; revisions: RevisionsData
 }
 
@@ -163,6 +167,9 @@ export const OFFICE_DEFAULTS: OfficeData = {
     ['Ms Priya Shah', '7 Mill Lane | York YO1 7HU', '£240']] },
   contactline: { phone: '0117 496 0123', email: 'hello@northbridge.example', web: 'northbridge.example', address: '12 Harbour Street, Bristol BS1 4QA',
     linkedin: '', align: 'center', color: '1F6FB5' },
+  cvsection: { title: 'Experience', rows: [
+    ['2021–', 'Project Manager', 'Northbridge Consulting, Bristol. Surveys and planning applications for clients across the South West.'],
+    ['2017–2021', 'Assistant Surveyor', 'Harbour & Co., Plymouth.']] },
   epigraph: { quote: 'The good thing about science is that it is true whether or not you believe in it.', source: 'Neil deGrasse Tyson', color: '333333' },
   poem: { title: 'The Tide', color: '333333', text: 'The tide comes in along the sand,\nand slowly smooths what we had planned;\n\nit leaves a shell, it takes a stone,\nand leaves the shore once more alone.' },
   chaptoc: { title: 'In this chapter', color: '333333' },
@@ -1156,6 +1163,28 @@ function contactDrawing(d: ContactLineData): Drawing {
 // Established packages, as their manuals use them: epigraph, verse, etoc,
 // endnotes. The page shows a picture of what they print.
 
+// A CV's section, written as curve's rubric: \entry*[when] then the text
+// (curve sets each entry's key in the margin column, a bullet before the
+// text). Other classes get a stand-in rubric of the same look (officeDefs).
+const cvRows = (d: CvSectionData) => (d.rows ?? []).map(r => [0, 1, 2].map(i => String(r[i] ?? '').trim())).filter(r => r.some(Boolean))
+
+function cvSectionLatex(d: CvSectionData): string {
+  const entries = cvRows(d).map(([when, what, more]) => {
+    const key = tex(when).replace(/–/g, '--').replace(/—/g, '---').replace(/[[\]]/g, c => `{${c}}`)
+    const text = [what && `\\textbf{${tex(what)}}`, more && tex(more)].filter(Boolean).join(', ')
+    return `\\entry*[${key}] ${text}`
+  })
+  return `\\begin{rubric}{${tex(d.title.trim())}}\n${(entries.length ? entries : ['\\entry*[]~']).join('\n')}\n\\end{rubric}`
+}
+
+// For the Word export: the heading, then a row an entry.
+function cvSectionTable(d: CvSectionData): TableSpec {
+  return {
+    title: d.title.trim(), color: '333333', cols: [{ align: 'l' }, { align: 'l', width: 12 }],
+    rows: cvRows(d).map(([when, what, more]) => ({ cells: [when, [what, more].filter(Boolean).join(', ')] })),
+  }
+}
+
 function epigraphLatex(d: EpigraphData): string {
   return `\\epigraph{${tex(d.quote.trim())}}{\\textit{${tex(d.source.trim())}}}`
 }
@@ -1239,6 +1268,7 @@ export function officeRender(kind: OfficeKind, data: unknown): OfficeOut {
     case 'envelope': return { drawing: envelopeDrawing(d), latex: envelopeLatex(d) }
     case 'cards': return { drawing: cardsDrawing(d), latex: cardsLatex(d) }
     case 'epigraph': return { drawing: epigraphDrawing(d), latex: epigraphLatex(d) }
+    case 'cvsection': return { latex: cvSectionLatex(d), table: cvSectionTable(d) }
     case 'poem': return { drawing: poemDrawing(d), latex: poemLatex(d) }
     case 'chaptoc': return { drawing: chapTocDrawing(d), latex: chapTocLatex(d) }
     case 'endnotes': return { drawing: endnotesDrawing(d), latex: '\\theendnotes' }
@@ -1278,6 +1308,11 @@ export function officeDefs(kinds: Set<string>): string[] {
   const defs = [...fieldPackages(kinds).defs, ...fancyPackages(kinds).defs]
   // Notes (Endnotes): the footnotes are collected for it.
   if (kinds.has('endnotes')) defs.push('\\let\\footnote=\\endnote')
+  // A CV section outside curve: a rubric of the same look - the heading
+  // centred, each entry's key in a 2.2 cm column and a bullet.
+  if (kinds.has('cvsection')) defs.push(
+    '\\ProvideDocumentCommand\\ktRubEntry{s o}{\\par\\noindent\\hangindent=2.6cm\\hangafter=1\\makebox[2.2cm][l]{\\IfValueT{#2}{#2}}\\makebox[0.4cm][l]{\\textbullet}}',
+    '\\ProvideDocumentEnvironment{rubric}{m +b}{\\par\\bigskip{\\centering\\large\\bfseries #1\\par}\\medskip\\begingroup\\parindent=0pt\\let\\entry\\ktRubEntry #2\\par\\endgroup\\medskip}{}')
   return defs
 }
 
