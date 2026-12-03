@@ -152,6 +152,34 @@ export function updateDropCap(fn: (d: DropCap) => void): Command {
   }
 }
 
+// Move up / Move down for a margin note: to the end of the paragraph
+// before, or the start of the one after (the margin beside it).
+export function moveSpecial(dir: -1 | 1): Command {
+  return (state, dispatch) => {
+    const sel = state.selection
+    if (!(sel instanceof NodeSelection) || sel.node.type !== N.inline_raw) return false
+    const $p = state.doc.resolve(sel.from)
+    const here = $p.before($p.depth)
+    let target: number | null = null
+    state.doc.descendants((n, pos) => {
+      if (!n.isTextblock) return true
+      if (n.type === N.raw_latex) return false
+      if (dir < 0 && pos < here) target = pos + n.nodeSize - 1
+      if (dir > 0 && pos > here && target === null) target = pos + 1
+      return false
+    })
+    if (target === null) return false
+    if (dispatch) {
+      const tr = state.tr.delete(sel.from, sel.to)
+      const at = tr.mapping.map(target)
+      tr.insert(at, sel.node)
+      tr.setSelection(NodeSelection.create(tr.doc, at))
+      dispatch(tr.scrollIntoView())
+    }
+    return true
+  }
+}
+
 // A margin note at the caret (after the selection), selected.
 export function insertMarginNote(note: MarginNote): Command {
   return (state, dispatch) => {

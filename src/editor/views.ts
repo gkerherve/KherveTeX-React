@@ -1034,7 +1034,7 @@ function menuKeysElement(dom: HTMLElement, mk: MenuKeys, latex: string) {
 function renderInlineRaw(dom: HTMLElement, latex: string, host: ViewHost) {
   // Layout ▸ Margin Note and Insert ▸ Drop Cap: drawn as the PDF shows them.
   const note = parseMarginNote(latex)
-  if (note) { marginNoteElement(dom, note); return }
+  if (note && !note.cmd) { marginNoteElement(dom, note); return }
   // \\marginnote{...}, \\sidenote{...}, \\marginpar{...} written in LaTeX
   // (the Tufte classes, a thesis): the note in the right margin too.
   const plain = /^\\(marginnote|sidenote|marginpar)\*?\s*(?:\[[^\]]*\])?\s*\{([\s\S]*)\}\s*$/.exec(latex.trim())

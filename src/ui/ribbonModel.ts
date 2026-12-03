@@ -1166,6 +1166,8 @@ const cmds: Command[] = [
   { id: 'box_title', text: 'Title…', icon: 'picture_edit', tooltip: 'The text in the box\'s title bar' },
   { id: 'box_style', text: 'Name & Colour…', icon: 'callout', tooltip: 'Change the box\'s name and colour (also: click its title bar)' },
   { id: 'box_para_after', text: 'Text after box', icon: 'formatting_marks', tooltip: 'A new ordinary paragraph after the box' },
+  { id: 'mn_up', text: 'Move up', icon: 'move_up', tooltip: 'Move the note to the end of the paragraph before: the margin beside it' },
+  { id: 'mn_down', text: 'Move down', icon: 'move_down', tooltip: 'Move the note to the start of the paragraph after' },
   { id: 'block_up', text: 'Move up', icon: 'move_up', tooltip: 'Move it above the block before it (or drag its grip ⋮⋮ in the margin)' },
   { id: 'block_down', text: 'Move down', icon: 'move_down', tooltip: 'Move it below the block after it (or drag its grip ⋮⋮ in the margin)' },
   { id: 'box_remove', text: 'Remove box', icon: 'clear_format', tooltip: 'Remove the box, keep its text' },
@@ -1452,6 +1454,7 @@ export const RIBBON_TABS: RibbonTab[] = [
   { name: 'Margin Note', context: 'marginnote', groups: [
     { label: 'Note', large: ['w_edit'] },
     { label: 'Style', large: ['mn_plain', 'mn_line', 'mn_box', 'w_color'] },
+    { label: 'Move', large: ['mn_up', 'mn_down'] },
     { label: 'Page', large: ['mn_room'] },
     { label: 'Margin Note', large: ['w_delete', 'w_close'] },
   ] },

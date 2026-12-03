@@ -18,7 +18,8 @@ import { editScience } from './science.ts'
 import { editGeometry, editScience2 } from './science2.ts'
 import { editOffice } from './office.ts'
 import { appStore, editDoc } from '../store.ts'
-import { t } from '../../i18n/index.ts'
+import { N_, t } from '../../i18n/index.ts'
+import { NATIVE_NOTES, type MarginNote, type MarginNoteStyle, type NativeNote } from '../../core/widgets.ts'
 
 const run = (cmd: C.Command): boolean => editor()?.run(cmd) ?? false
 const sync = () => editor()?.syncToolbar()
@@ -38,6 +39,30 @@ function upd<K extends WidgetKind>(fn: (d: any) => void, kind?: K): Handler {
 
 const lines = (s: string) => s.split('\n').map(l => l.trim()).filter(l => l)
 
+// The names of the class's own notes in the Edit window.
+const NATIVE_NOTE_NAMES: Record<NativeNote, string> = {
+  sidenote: N_('Side note, numbered (\\sidenote)'), marginnote: N_('Margin note (\\marginnote)'), marginpar: N_('Margin paragraph (\\marginpar)'),
+}
+
+// A style or colour for the class's own note makes it one of kTeX's
+// (\kMarginNote) - when its text is plain text; LaTeX in it stays the
+// class's. True when the note can take one.
+function ownNote(n: MarginNote): boolean {
+  if (!n.cmd) return true
+  if (/[\\$]/.test(n.text)) { status(t('This note is written in LaTeX: it keeps the class\'s look. Edit… changes it.')); return false }
+  run(W.updateMarginNote(x => { delete x.cmd; delete x.opt; x.color = '1F6FB5' }))
+  return true
+}
+
+function noteStyle(style: MarginNoteStyle): void {
+  const s = state()
+  const sp = s && W.currentInlineSpecial(s)
+  if (sp?.kind === 'marginnote' && sp.note.cmd && style === 'plain') return
+  if (sp?.kind === 'marginnote' && !ownNote(sp.note)) return
+  run(W.updateMarginNote(n => { n.style = style }))
+  sync()
+}
+
 async function editWidget(): Promise<void> {
   if (await editMore()) return
   if (await editScience()) return
@@ -48,8 +73,28 @@ async function editWidget(): Promise<void> {
   if (!s) return
   const sp = W.currentInlineSpecial(s)
   if (sp?.kind === 'marginnote') {
-    const r = await formDialog(t('Margin note'), [{ key: 'text', label: t('Text of the note:'), value: sp.note.text, type: 'textarea', rows: 5 }])
-    if (r) { run(W.updateMarginNote(n => { n.text = r.text.trim() })); sync() }
+    const n0 = sp.note
+    if (n0.cmd) {
+      // The class's own note: its LaTeX text and which command.
+      const kinds = NATIVE_NOTES.map(k => [k, t(NATIVE_NOTE_NAMES[k])] as const)
+      const r = await formDialog(t('Margin note'), [
+        { key: 'text', label: t('Text of the note (LaTeX):'), value: n0.text, type: 'textarea', rows: 5 },
+        { key: 'kind', label: t('Kind:'), value: t(NATIVE_NOTE_NAMES[n0.cmd]), type: 'select', options: kinds.map(k => k[1]),
+          help: t('A side note is numbered, like a footnote, and only the Tufte classes have it; a margin note has no number.') },
+      ])
+      if (!r || !r.text.trim()) return
+      const cmd = kinds.find(k => k[1] === r.kind)?.[0] ?? n0.cmd
+      run(W.updateMarginNote(n => { n.text = r.text.trim(); if (cmd !== n.cmd) { n.cmd = cmd; n.opt = '' } }))
+    } else {
+      const styles = [['plain', t('Plain text')], ['line', t('A line beside it')], ['box', t('In a box')]] as const
+      const r = await formDialog(t('Margin note'), [
+        { key: 'text', label: t('Text of the note:'), value: n0.text, type: 'textarea', rows: 5 },
+        { key: 'style', label: t('Style:'), value: styles.find(s => s[0] === n0.style)?.[1] ?? styles[0][1], type: 'select', options: styles.map(s => s[1]) },
+      ])
+      if (!r || !r.text.trim()) return
+      run(W.updateMarginNote(n => { n.text = r.text.trim(); n.style = styles.find(s => s[1] === r.style)?.[0] ?? n.style }))
+    }
+    sync()
     return
   }
   if (sp?.kind === 'dropcap') {
@@ -125,7 +170,7 @@ function setColor(hex: string): void {
   if (!s) return
   const c = hex.replace('#', '').toUpperCase()
   const sp = W.currentInlineSpecial(s)
-  if (sp?.kind === 'marginnote') run(W.updateMarginNote(n => { n.color = c }))
+  if (sp?.kind === 'marginnote') { if (ownNote(sp.note)) run(W.updateMarginNote(n => { n.color = c })) }
   else if (sp?.kind === 'dropcap') run(W.updateDropCap(d => { d.color = c }))
   else if (sp?.kind === 'icon') run(W.updateIcon(i => { i.color = c }))
   else run(W.updateWidget(d => { if ('color' in d) (d as { color: string }).color = c }))
@@ -233,9 +278,11 @@ const actions: Record<string, Handler> = {
   cd_frame: upd((d: CodeData) => { d.frame = !d.frame }, 'code'),
 
   // Margin note
-  mn_plain: () => { run(W.updateMarginNote(n => { n.style = 'plain' })); sync() },
-  mn_line: () => { run(W.updateMarginNote(n => { n.style = 'line' })); sync() },
-  mn_box: () => { run(W.updateMarginNote(n => { n.style = 'box' })); sync() },
+  mn_plain: () => noteStyle('plain'),
+  mn_line: () => noteStyle('line'),
+  mn_box: () => noteStyle('box'),
+  mn_up: () => { if (!run(W.moveSpecial(-1))) status(t('There is no paragraph before it.')); sync() },
+  mn_down: () => { if (!run(W.moveSpecial(1))) status(t('There is no paragraph after it.')); sync() },
   // A right margin wide enough for notes (the notes take its width).
   mn_room: () => {
     const m = meta()

@@ -374,14 +374,35 @@ export function untex(s: string): string {
 // ------------------------------------------------------------ margin notes
 
 export type MarginNoteStyle = 'plain' | 'line' | 'box'
-export interface MarginNote { color: string; style: MarginNoteStyle; text: string }
+// The class's own notes, kept as written: \marginnote (Tufte, the
+// marginnote package), \sidenote (Tufte, numbered like a footnote) and
+// \marginpar. Their text is LaTeX; `opt` keeps a star and [options].
+export type NativeNote = 'marginnote' | 'sidenote' | 'marginpar'
+export const NATIVE_NOTES: NativeNote[] = ['sidenote', 'marginnote', 'marginpar']
+export interface MarginNote { color: string; style: MarginNoteStyle; text: string; cmd?: NativeNote; opt?: string }
+export const NATIVE_NOTE_COLOR = '222222'
 
-export const marginNoteLatex = (n: MarginNote): string =>
-  `\\kMarginNote[${hex(n.color)}]{${n.style}}{${tex(n.text).replace(/\n+/g, ' ')}}`
+export const marginNoteLatex = (n: MarginNote): string => n.cmd
+  ? `\\${n.cmd}${n.opt ?? ''}{${n.text.trim().replace(/\n\s*\n+/g, ' ')}}`
+  : `\\kMarginNote[${hex(n.color)}]{${n.style}}{${tex(n.text).replace(/\n+/g, ' ')}}`
+
+const bracesBalanced = (s: string): boolean => {
+  let d = 0
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] === '\\') { i++; continue }
+    if (s[i] === '{') d++
+    else if (s[i] === '}' && --d < 0) return false
+  }
+  return d === 0
+}
 
 export function parseMarginNote(latex: string): MarginNote | null {
-  const m = /^\\kMarginNote\[([0-9A-Fa-f]{6})\]\{(plain|line|box)\}\{([\s\S]*)\}$/.exec(latex.trim())
-  return m ? { color: m[1].toUpperCase(), style: m[2] as MarginNoteStyle, text: untex(m[3]) } : null
+  const src = latex.trim()
+  const m = /^\\kMarginNote\[([0-9A-Fa-f]{6})\]\{(plain|line|box)\}\{([\s\S]*)\}$/.exec(src)
+  if (m) return { color: m[1].toUpperCase(), style: m[2] as MarginNoteStyle, text: untex(m[3]) }
+  const n = /^\\(marginnote|sidenote|marginpar)((?:\*?\s*)(?:\[[^\]]*\]\s*){0,2})\{([\s\S]*)\}$/.exec(src)
+  if (n && bracesBalanced(n[3])) return { color: NATIVE_NOTE_COLOR, style: 'plain', text: n[3], cmd: n[1] as NativeNote, opt: n[2].replace(/\s+/g, '') }
+  return null
 }
 
 // --------------------------------------------------------------- drop caps
