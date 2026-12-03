@@ -150,6 +150,19 @@ async function sizeDialog(): Promise<void> {
   if (width) { run(C.setFigureAttrs({ width })); sync() }
 }
 
+// More Rotation Options…: any angle, clockwise, as Word's Rotation box.
+async function rotateDialog(): Promise<void> {
+  const cur = current()
+  if (!cur) return
+  const r = await officeDialog(t('Rotation'), [
+    { key: 'deg', label: t('Rotation (degrees, clockwise)'), value: String(cur.look.rotate ?? 0), type: 'number',
+      help: t('Any angle: 15, 45, -30... LaTeX turns the picture (adjustbox) and fits the turned picture to its width.') },
+  ])
+  if (!r) return
+  const deg = ((Math.round((Number(r.values.deg) || 0) * 10) / 10) % 360 + 360) % 360
+  setLook({ ...cur.look, rotate: deg || undefined })
+}
+
 // ---------------------------------------------------------------- actions
 
 const BORDER_COLOURS: [string, string][] = [['000000', N_('Black')], ['808080', N_('Grey')], ['1F6FB5', N_('Blue')], ['2E7D32', N_('Green')], ['C62828', N_('Red')], ['E65100', N_('Orange')]]
@@ -163,6 +176,7 @@ const actions: Record<string, Handler> = {
   pic_crop: () => cropDialog(),
   pic_crop_none: () => { const c = current(); if (c) setLook({ ...c.look, crop: undefined }) },
   pic_size: () => sizeDialog(),
+  pic_rot_more: () => rotateDialog(),
   pic_rot_r: () => { const c = current(); if (c) setLook({ ...c.look, rotate: ((c.look.rotate ?? 0) + 90) % 360 || undefined }) },
   pic_rot_l: () => { const c = current(); if (c) setLook({ ...c.look, rotate: ((c.look.rotate ?? 0) + 270) % 360 || undefined }) },
   pic_flip_h: () => { const c = current(); if (c) setLook({ ...c.look, flip: c.look.flip === 'h' ? undefined : 'h' }) },

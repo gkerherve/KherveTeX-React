@@ -229,7 +229,8 @@ export function showContextMenu(ed: EditorController, e: MouseEvent): boolean {
         })), '-', { text: t('Size…'), run: go('pic_size') }] },
       { text: t('Crop'), items: [{ text: t('Crop…'), run: go('pic_crop') }, { text: t('Remove Crop'), run: go('pic_crop_none'), disabled: !look.crop }] },
       { text: t('Rotate'), items: [{ text: t('Rotate Right 90°'), run: go('pic_rot_r') }, { text: t('Rotate Left 90°'), run: go('pic_rot_l') }, '-',
-        { text: t('Flip Vertical'), checked: look.flip === 'v', run: go('pic_flip_v') }, { text: t('Flip Horizontal'), checked: look.flip === 'h', run: go('pic_flip_h') }] },
+        { text: t('Flip Vertical'), checked: look.flip === 'v', run: go('pic_flip_v') }, { text: t('Flip Horizontal'), checked: look.flip === 'h', run: go('pic_flip_h') }, '-',
+        { text: t('More Rotation Options…'), run: go('pic_rot_more') }] },
       { text: t('Position'), items: [
         { text: t('Align left'), checked: align === 'left', run: go('fig_left') },
         { text: t('Center'), checked: align === 'center', run: go('fig_center') },

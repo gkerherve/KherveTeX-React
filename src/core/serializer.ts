@@ -391,7 +391,7 @@ export function pictureInclude(width: string, path: string, look?: PictureLook):
   let pic = crop || rot
     ? `\\adjincludegraphics[${[
       ...(crop ? [`trim={{${f(crop[0])}\\width} {${f(crop[3])}\\height} {${f(crop[2])}\\width} {${f(crop[1])}\\height}}`, 'clip'] : []),
-      ...(rot ? [`angle=${-rot}`] : []), `width=${width}`].join(',')}]{${path}}`
+      ...(rot ? [`angle=${f(-rot)}`] : []), `width=${width}`].join(',')}]{${path}}`
     : `\\includegraphics[width=${width}]{${path}}`
   if (look?.flip === 'h') pic = `\\reflectbox{${pic}}`
   else if (look?.flip === 'v') pic = `\\scalebox{1}[-1]{${pic}}`

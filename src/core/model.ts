@@ -80,7 +80,7 @@ export interface FigureImage { path: string; height?: string; width?: string }
 export interface PictureLook {
   // Left, top, right, bottom: the share of the picture cut off each side.
   crop?: [number, number, number, number]
-  // Clockwise, in degrees: 90, 180 or 270.
+  // Clockwise, in degrees (any angle; Rotate right / left add 90).
   rotate?: number
   flip?: 'h' | 'v'
   // The border's width in points (none when absent) and colour (hex).

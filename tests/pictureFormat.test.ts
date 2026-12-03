@@ -17,6 +17,9 @@ describe('the picture\'s look in LaTeX', () => {
       .toBe('\\adjincludegraphics[trim={{0.1\\width} {0.05\\height} {0\\width} {0.2\\height}},clip,angle=-90,width=0.5\\textwidth]{a.png}')
     expect(lookPackages({ rotate: 90 })).toEqual(['adjustbox'])
   })
+  it('any angle', () => {
+    expect(pictureInclude('4cm', 'a.png', { rotate: 30 })).toBe('\\adjincludegraphics[angle=-30,width=4cm]{a.png}')
+  })
   it('flipped and framed', () => {
     const t = pictureInclude('4cm', 'a.png', { flip: 'h', border: 1.5, border_color: 'c62828' })
     expect(t).toContain('\\reflectbox{\\includegraphics[width=4cm]{a.png}}')

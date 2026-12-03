@@ -205,9 +205,11 @@ function styledPicture(src: string, look: PictureLook, widthPx: number, onError:
   im.onload = () => {
     const nw = im.naturalWidth || 1, nh = im.naturalHeight || 1
     const cw = nw * Math.max(0.05, 1 - l - r), ch = nh * Math.max(0.05, 1 - t0 - b)
-    const turned = rot % 180 !== 0
-    const s = widthPx / (turned ? ch : cw)
-    const H = (turned ? cw : ch) * s
+    // Turned by any angle: the box LaTeX makes round the turned picture,
+    // sized to the figure's width.
+    const a = rot * Math.PI / 180, cos = Math.abs(Math.cos(a)), sin = Math.abs(Math.sin(a))
+    const s = widthPx / (cw * cos + ch * sin)
+    const H = (cw * sin + ch * cos) * s
     box.style.height = `${H}px`
     Object.assign(clip.style, { width: `${cw * s}px`, height: `${ch * s}px`, left: `${(widthPx - cw * s) / 2}px`, top: `${(H - ch * s) / 2}px`,
       transform: `scale(${look.flip === 'h' ? -1 : 1}, ${look.flip === 'v' ? -1 : 1}) rotate(${rot}deg)` })
