@@ -72,7 +72,7 @@ const nodes: Record<string, NodeSpec> = {
     attrs: {
       path: { default: '' }, caption: { default: '' }, label: { default: null },
       width: { default: '0.8\\textwidth' }, source: { default: '' }, align: { default: 'center' },
-      height: { default: '' }, extra: { default: [] }, placement: { default: '' }, ...ORIG,
+      height: { default: '' }, extra: { default: [] }, placement: { default: '' }, look: { default: null }, ...ORIG,
     },
     // The attributes go with a copy, so a copied figure pastes back as a
     // figure (in this document, another one, another window); the page

@@ -14,7 +14,7 @@ import {
   HF_FIELD_RE, HIGHLIGHT_COLORS, hfPlacement, THEOREM_KINDS, CALLOUT_KINDS, calloutColor, isCallout, citedKeys, classSupportsChapter,
 } from './model.ts'
 import type {
-  Block, ChapterEntry, DocMeta, Document, Figure, Inline, Keywords, List, Paragraph, Project, Table,
+  Block, ChapterEntry, DocMeta, Document, Figure, Inline, Keywords, List, Paragraph, PictureLook, Project, Table,
 } from './model.ts'
 import { byCode } from './pageSizes.ts'
 import { pdftexNeeds, unicodeHex } from './pdftexChars.ts'
@@ -381,6 +381,36 @@ export function figureIncludes(node: Figure, vectorExt: string): string {
 
 const maybeLabel = (label: string | null) => (label ? `\\label{${label}}\n` : '')
 
+// A figure's picture as the Picture tab left it: cropped and turned by
+// adjustbox (its trim takes shares of the picture: \width, \height),
+// flipped, and in a border. Plain \includegraphics when untouched.
+export function pictureInclude(width: string, path: string, look?: PictureLook): string {
+  const crop = look?.crop && look.crop.some(v => v > 0) ? look.crop : null
+  const rot = ((look?.rotate ?? 0) % 360 + 360) % 360
+  const f = (v: number) => String(Math.round(v * 10000) / 10000)
+  let pic = crop || rot
+    ? `\\adjincludegraphics[${[
+      ...(crop ? [`trim={{${f(crop[0])}\\width} {${f(crop[3])}\\height} {${f(crop[2])}\\width} {${f(crop[1])}\\height}}`, 'clip'] : []),
+      ...(rot ? [`angle=${-rot}`] : []), `width=${width}`].join(',')}]{${path}}`
+    : `\\includegraphics[width=${width}]{${path}}`
+  if (look?.flip === 'h') pic = `\\reflectbox{${pic}}`
+  else if (look?.flip === 'v') pic = `\\scalebox{1}[-1]{${pic}}`
+  if (look?.border) {
+    const c = /^#?[0-9a-fA-F]{6}$/.test(look.border_color ?? '') ? look.border_color!.replace('#', '').toUpperCase() : '000000'
+    pic = `{\\setlength{\\fboxsep}{0pt}\\setlength{\\fboxrule}{${f(look.border)}pt}\\fcolorbox[HTML]{${c}}{FFFFFF}{${pic}}}`
+  }
+  return pic
+}
+
+// The packages a figure's look needs.
+export function lookPackages(look?: PictureLook): string[] {
+  if (!look) return []
+  const out: string[] = []
+  if ((look.crop && look.crop.some(v => v > 0)) || look.rotate) out.push('adjustbox')
+  if (look.border) out.push('xcolor')
+  return out
+}
+
 const ALIGN_ENVS: Record<string, string> = { left: 'flushleft', center: 'center', right: 'flushright' }
 
 // Consecutive Theorem paragraphs gathered into one environment.
@@ -661,7 +691,7 @@ export function serializeBlock(node: Grouped, opts: { hasChapters?: boolean; flo
       const lab = node.label ? maybeLabel(node.label) : ''
       return `\\begin{figure}${placementArg(floatH, node.placement)}\n`
         + `  ${FIGURE_ALIGN[node.align] ?? '\\centering'}\n`
-        + `  ${(node.extra && node.extra.length) || node.height ? figureIncludes(node, '.pdf') : `\\includegraphics[width=${node.width}]{${path}}`}\n`
+        + `  ${(node.extra && node.extra.length) || node.height ? figureIncludes(node, '.pdf') : pictureInclude(node.width, path, node.look)}\n`
         // No caption, no label: no "Figure N:" under the picture (an
         // imported screenshot or icon); a label needs the numbered caption.
         + (node.caption || node.label ? `  \\caption{${node.caption}}\n` : '')
@@ -1695,6 +1725,8 @@ export function serializeDocument(doc: Document): string {
   if (!pkgList.includes('float') && !isJournal) pkgList.push('float')
   // [H] on a figure or table of its own needs the float package (a journal).
   if (!pkgList.includes('float') && doc.children.some(b => (b.type === 'Figure' || b.type === 'Table') && (b.placement || '').includes('H'))) pkgList.push('float')
+  // A picture cropped, turned or framed on the Picture tab.
+  for (const b of doc.children) if (b.type === 'Figure') for (const p of lookPackages(b.look)) if (!pkgList.includes(p)) pkgList.push(p)
   if (usesBooktabs(doc) && !pkgList.includes('booktabs') && !m.preamble_extras.includes('{booktabs}')) {
     pkgList.push('booktabs')
   }

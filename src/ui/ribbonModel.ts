@@ -1101,6 +1101,39 @@ const cmds: Command[] = [
   })),
   { id: 'caption', text: 'Insert Caption', icon: 'caption' },
   { id: 'fig_edit', text: 'Edit drawing', icon: 'picture_edit' },
+  // The Picture tab, as Word's Picture Format (app/actions/pictureFormat.ts).
+  { id: 'pic_change', text: 'Change Picture…', icon: 'office', iconArg: 'pic_change', tooltip: 'Show another picture file in this figure, keeping its size, crop, caption and place' },
+  { id: 'pic_reset', text: 'Reset Picture', icon: 'office', iconArg: 'pic_reset', tooltip: 'Take back the crop, turn, border and corrections: the picture as it was inserted' },
+  { id: 'pic_corrections', text: 'Corrections', icon: 'office', iconArg: 'pic_corrections', popup: 'instant',
+    tooltip: 'Brightness and contrast, as Word\'s Corrections. The picture is adjusted into a copy; Reset Picture goes back to the original',
+    menu: [
+      { text: 'Brightness', items: [-40, -20, 0, 20, 40].map((v): MenuItem => ({ text: `${v > 0 ? '+' : ''}${v}%`, command: `pic_bright_${v}` })) },
+      { text: 'Contrast', items: [-40, -20, 0, 20, 40].map((v): MenuItem => ({ text: `${v > 0 ? '+' : ''}${v}%`, command: `pic_contrast_${v}` })) },
+      '-', { text: 'Reset Corrections', command: 'pic_corrections_reset' },
+    ] },
+  { id: 'pic_color', text: 'Color', icon: 'office', iconArg: 'pic_color', popup: 'instant',
+    tooltip: 'Saturation and recolour: grayscale, sepia, washout, black and white',
+    menu: [
+      { text: 'Saturation', items: [0, 33, 66, 100, 150, 200].map((v): MenuItem => ({ text: `${v}%`, command: `pic_sat_${v}` })) },
+      '-', { text: 'Grayscale', command: 'pic_recolor_grayscale' }, { text: 'Sepia', command: 'pic_recolor_sepia' },
+      { text: 'Washout', command: 'pic_recolor_washout' }, { text: 'Black and white', command: 'pic_recolor_bw' },
+      '-', { text: 'No Recolor', command: 'pic_recolor_none' },
+    ] },
+  { id: 'pic_border', text: 'Picture Border', icon: 'office', iconArg: 'pic_border', popup: 'instant',
+    tooltip: 'A line round the picture: its weight and colour',
+    menu: [
+      { text: 'No Outline', command: 'pic_border_0' }, '-',
+      { text: 'Thin (¾ pt)', command: 'pic_border_75' }, { text: 'Medium (1½ pt)', command: 'pic_border_150' }, { text: 'Thick (3 pt)', command: 'pic_border_300' }, '-',
+      ...([['000000', 'Black'], ['808080', 'Grey'], ['1F6FB5', 'Blue'], ['2E7D32', 'Green'], ['C62828', 'Red'], ['E65100', 'Orange']] as const)
+        .map(([c, n]): MenuItem => ({ text: n, icon: 'color_swatch', iconArg: `#${c}`, command: `pic_bcolor_${c}` })),
+    ] },
+  { id: 'pic_rotate', text: 'Rotate', icon: 'office', iconArg: 'pic_rotate', popup: 'instant', tooltip: 'Turn or flip the picture',
+    menu: [{ text: 'Rotate Right 90°', command: 'pic_rot_r' }, { text: 'Rotate Left 90°', command: 'pic_rot_l' }, '-',
+      { text: 'Flip Vertical', command: 'pic_flip_v' }, { text: 'Flip Horizontal', command: 'pic_flip_h' }] },
+  { id: 'pic_crop', text: 'Crop', icon: 'office', iconArg: 'pic_crop', popup: 'split', tooltip: 'Cut off the edges of the picture: how much of each side',
+    menu: [{ text: 'Crop…', command: 'pic_crop' }, { text: 'Remove Crop', command: 'pic_crop_none' }] },
+  { id: 'pic_width', text: 'Width', icon: 'picture_width', iconArg: '0.75', popup: 'instant', tooltip: 'The picture\'s width: a share of the text width, or in cm',
+    menu: [...[25, 50, 75, 100].map((v): MenuItem => ({ text: `${v}%`, command: `fig_w${v}` })), '-', { text: 'Size…', command: 'pic_size' }] },
   { id: 'fig_delete', text: 'Delete Picture', icon: 'picture_delete' },
 
   // Equation
@@ -1346,11 +1379,13 @@ export const RIBBON_TABS: RibbonTab[] = [
     { label: 'Caption', large: ['caption'] },
   ] },
   { name: 'Picture', context: 'figure', groups: [
-    { label: 'Arrange', large: ['fig_left', 'fig_center', 'fig_right'] },
-    { label: 'Size', large: ['fig_w25', 'fig_w50', 'fig_w75', 'fig_w100'] },
+    { label: 'Adjust', large: ['pic_corrections', 'pic_color'], rows: [['pic_change'], ['pic_reset'], ['fig_edit']], text: true },
+    { label: 'Picture Styles', large: ['pic_border'] },
+    { label: 'Arrange', large: ['pic_rotate'], rows: [['fig_left'], ['fig_center'], ['fig_right']], text: true },
+    { label: 'Size', large: ['pic_crop', 'pic_width'] },
     { label: 'Caption', large: ['caption'] },
     { label: 'Move', large: ['block_up', 'block_down'] },
-    { label: 'Picture', large: ['fig_edit', 'fig_delete'] },
+    { label: 'Picture', large: ['fig_delete'] },
   ] },
   { name: 'Theorem', context: 'theorem', groups: [
     { label: 'Type', rows: [thmKinds.slice(0, 3), thmKinds.slice(3, 6), thmKinds.slice(6)], text: true },

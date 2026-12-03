@@ -72,6 +72,27 @@ export interface List { ordered: boolean; items: ListItem[]; type: 'List'; style
 // caption and label. Each is sized by `height` (3.4cm) or, without one,
 // by `width` (0.3\textwidth).
 export interface FigureImage { path: string; height?: string; width?: string }
+// The Picture tab's changes to a figure's one picture, as Word makes them.
+// crop / rotate / flip / border are drawn by LaTeX (adjustbox, graphicx,
+// \fcolorbox); brightness, contrast, saturation and recolour are made in
+// a copy of the picture (the figure's path), the untouched file kept as
+// `original` for Reset Picture. Absent when the picture is as inserted.
+export interface PictureLook {
+  // Left, top, right, bottom: the share of the picture cut off each side.
+  crop?: [number, number, number, number]
+  // Clockwise, in degrees: 90, 180 or 270.
+  rotate?: number
+  flip?: 'h' | 'v'
+  // The border's width in points (none when absent) and colour (hex).
+  border?: number
+  border_color?: string
+  // -0.4 to 0.4 (Word's -40 % to +40 %); saturation 0 (grey) to 2.
+  brightness?: number
+  contrast?: number
+  saturation?: number
+  recolor?: 'grayscale' | 'sepia' | 'washout' | 'bw'
+  original?: string
+}
 export interface Figure {
   path: string; caption: string; label: string | null; width: string
   // Height of the main picture in a row (replaces `width`); left out when
@@ -87,6 +108,7 @@ export interface Figure {
   // LaTeX's float placement ("H", "htbp", "!t"...); absent = the
   // document's default ([H] with the float package, else [htbp]).
   placement?: string
+  look?: PictureLook
   type: 'Figure'
 }
 export interface Table {
@@ -200,6 +222,7 @@ export const figure = (o: Partial<Omit<Figure, 'type'>> = {}): Figure => ({
   ...(o.height ? { height: o.height } : {}),
   ...(o.extra && o.extra.length ? { extra: o.extra } : {}),
   ...(o.placement ? { placement: o.placement } : {}),
+  ...(o.look && Object.keys(o.look).length ? { look: o.look } : {}),
   type: 'Figure',
 })
 export const table = (o: Partial<Omit<Table, 'type'>> = {}): Table => ({
@@ -487,7 +510,7 @@ function buildBlock(d: Json): Block {
       path: get(d, 'path', ''), caption: get(d, 'caption', ''), label: get(d, 'label', null),
       width: get(d, 'width', '0.8\\textwidth'), source: get(d, 'source', ''), align: get(d, 'align', 'center'),
       height: get(d, 'height', ''), extra: get<FigureImage[]>(d, 'extra', []),
-      placement: get(d, 'placement', ''),
+      placement: get(d, 'placement', ''), look: get<PictureLook | undefined>(d, 'look', undefined),
     })
     case 'Table': return table({
       rows: get<unknown[][]>(d, 'rows', []).map((row) => row.map((c) => pyStr(c))),

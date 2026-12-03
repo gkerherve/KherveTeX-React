@@ -1407,3 +1407,8 @@ body.kt-moving .kt-tbl-grip, body.kt-moving .kt-tbl-close { display: none !impor
 .kt-mk-menu .kt-mk-sep::before { content: '»'; font-family: 'KTeX LMSans10', sans-serif; font-size: 0.85em; color: #555; margin: 0 0.05em; }
 .kt-mk-directory .kt-mk-item { font-family: 'Latin Modern Mono', 'Courier New', monospace; }
 .kt-mk-directory .kt-mk-sep { font-size: 0.6em; margin: 0 0.15em; vertical-align: 0.15em; }
+
+/* A picture cropped, turned or framed on the Picture tab (views.ts). */
+.kt-pic-box { display: inline-block; position: relative; overflow: hidden; vertical-align: top; max-width: 100%; }
+.kt-pic-clip { position: absolute; overflow: hidden; transform-origin: center center; }
+.kt-pic-clip img { position: absolute; max-width: none; }

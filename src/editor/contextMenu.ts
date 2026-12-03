@@ -18,7 +18,7 @@ import type { Node as PMNode } from 'prosemirror-model'
 import type { EditorController } from './controller.ts'
 import { t } from '../i18n/index.ts'
 
-interface Item { text: string; run?: () => void; disabled?: boolean; checked?: boolean }
+interface Item { text: string; run?: () => void; disabled?: boolean; checked?: boolean; items?: Entry[] }
 type Entry = Item | '-'
 
 let open: HTMLElement | null = null
@@ -40,6 +40,23 @@ function onKey(e: KeyboardEvent): void {
 
 function show(entries: Entry[], x: number, y: number): void {
   close()
+  const menu = buildMenu(entries, x, y)
+  document.body.appendChild(menu)
+  fitOnScreen(menu)
+  open = menu
+  document.addEventListener('mousedown', onDown, true)
+  document.addEventListener('keydown', onKey, true)
+}
+
+function fitOnScreen(menu: HTMLElement): void {
+  const r = menu.getBoundingClientRect()
+  if (r.right > innerWidth) menu.style.left = `${Math.max(0, innerWidth - r.width - 4)}px`
+  if (r.bottom > innerHeight) menu.style.top = `${Math.max(0, innerHeight - r.height - 4)}px`
+}
+
+// A menu (or a submenu: an item with `items` opens its own beside it on
+// hover, as Word's Size ▸ and Rotate ▸).
+function buildMenu(entries: Entry[], x: number, y: number): HTMLElement {
   const menu = document.createElement('div')
   menu.className = 'qmenu kt-context-menu'
   menu.setAttribute('role', 'menu')
@@ -60,22 +77,37 @@ function show(entries: Entry[], x: number, y: number): void {
     label.className = 'qmenu-text'
     label.textContent = (e.checked !== undefined ? (e.checked ? '✓ ' : '   ') : '') + e.text
     it.appendChild(label)
+    if (e.items) {
+      const arrow = document.createElement('span')
+      arrow.className = 'qmenu-sub-arrow'
+      arrow.textContent = '▸'
+      arrow.style.marginLeft = 'auto'
+      arrow.style.paddingLeft = '12px'
+      it.appendChild(arrow)
+      it.setAttribute('aria-haspopup', 'menu')
+    }
+    it.addEventListener('mouseenter', () => {
+      menu.querySelectorAll(':scope > .kt-context-sub').forEach(m => m.remove())
+      if (!e.items || e.disabled) return
+      const r = it.getBoundingClientRect(), mr = menu.getBoundingClientRect()
+      const sub = buildMenu(e.items, r.right - mr.left - 2, r.top - mr.top - 4)
+      sub.classList.add('kt-context-sub')
+      sub.style.position = 'absolute'
+      menu.appendChild(sub)
+      const sr = sub.getBoundingClientRect()
+      if (sr.right > innerWidth) sub.style.left = `${-sr.width + 2}px`
+      if (sr.bottom > innerHeight) sub.style.top = `${Math.max(-mr.top, innerHeight - mr.top - sr.height - 4)}px`
+    })
     it.addEventListener('mousedown', ev => ev.preventDefault())
-    it.addEventListener('click', () => {
-      if (e.disabled) return
+    it.addEventListener('click', ev => {
+      ev.stopPropagation()
+      if (e.disabled || e.items) return
       close()
       e.run?.()
     })
     menu.appendChild(it)
   }
-  document.body.appendChild(menu)
-  // Keep it on screen.
-  const r = menu.getBoundingClientRect()
-  if (r.right > innerWidth) menu.style.left = `${Math.max(0, innerWidth - r.width - 4)}px`
-  if (r.bottom > innerHeight) menu.style.top = `${Math.max(0, innerHeight - r.height - 4)}px`
-  open = menu
-  document.addEventListener('mousedown', onDown, true)
-  document.addEventListener('keydown', onKey, true)
+  return menu
 }
 
 dateHooks.remove = () => { void runAction('show_date') }
@@ -184,16 +216,40 @@ export function showContextMenu(ed: EditorController, e: MouseEvent): boolean {
     const align = a.align || 'center'
     const w = /^([\d.]+)\\textwidth$/.exec((a.width || '').trim())
     const share = w ? parseFloat(w[1]) : null
+    const look = a.look ?? {}
+    const go = (id: string) => () => { void runAction(id) }
+    const pct = (v: number) => `${v > 0 ? '+' : ''}${v}%`
     entries.unshift(
+      { text: t('Change Picture…'), run: go('pic_change') },
+      { text: t('Reset Picture'), run: go('pic_reset'), disabled: !Object.keys(look).length }, '-',
       captionItem, '-',
-      { text: t('Align left'), checked: align === 'left', run: () => { void runAction('fig_left') } },
-      { text: t('Center'), checked: align === 'center', run: () => { void runAction('fig_center') } },
-      { text: t('Align right'), checked: align === 'right', run: () => { void runAction('fig_right') } }, '-',
-      ...[0.25, 0.5, 0.75, 1].map((f): Item => ({
-        text: t('{0}% width', f * 100), checked: share !== null && Math.abs(share - f) < 0.005,
-        run: () => { void runAction(`fig_w${f * 100}`) },
-      })), '-',
-      { text: t('Delete picture'), run: () => { void runAction('fig_delete') } }, '-')
+      { text: t('Size'), items: [
+        ...[0.25, 0.5, 0.75, 1].map((f): Item => ({
+          text: t('{0}% width', f * 100), checked: share !== null && Math.abs(share - f) < 0.005, run: go(`fig_w${f * 100}`),
+        })), '-', { text: t('Size…'), run: go('pic_size') }] },
+      { text: t('Crop'), items: [{ text: t('Crop…'), run: go('pic_crop') }, { text: t('Remove Crop'), run: go('pic_crop_none'), disabled: !look.crop }] },
+      { text: t('Rotate'), items: [{ text: t('Rotate Right 90°'), run: go('pic_rot_r') }, { text: t('Rotate Left 90°'), run: go('pic_rot_l') }, '-',
+        { text: t('Flip Vertical'), checked: look.flip === 'v', run: go('pic_flip_v') }, { text: t('Flip Horizontal'), checked: look.flip === 'h', run: go('pic_flip_h') }] },
+      { text: t('Position'), items: [
+        { text: t('Align left'), checked: align === 'left', run: go('fig_left') },
+        { text: t('Center'), checked: align === 'center', run: go('fig_center') },
+        { text: t('Align right'), checked: align === 'right', run: go('fig_right') }, '-',
+        { text: t('Move up'), run: go('block_up') }, { text: t('Move down'), run: go('block_down') }] }, '-',
+      { text: t('Corrections'), items: [
+        { text: t('Brightness'), items: [-40, -20, 0, 20, 40].map((v): Item => ({ text: pct(v), checked: Math.round((look.brightness ?? 0) * 100) === v, run: go(`pic_bright_${v}`) })) },
+        { text: t('Contrast'), items: [-40, -20, 0, 20, 40].map((v): Item => ({ text: pct(v), checked: Math.round((look.contrast ?? 0) * 100) === v, run: go(`pic_contrast_${v}`) })) }] },
+      { text: t('Color'), items: [
+        { text: t('Saturation'), items: [0, 33, 66, 100, 150, 200].map((v): Item => ({ text: `${v}%`, checked: Math.round((look.saturation ?? 1) * 100) === v, run: go(`pic_sat_${v}`) })) }, '-',
+        ...([['grayscale', 'Grayscale'], ['sepia', 'Sepia'], ['washout', 'Washout'], ['bw', 'Black and white']] as const).map(([k, n]): Item => ({ text: t(n), checked: look.recolor === k, run: go(`pic_recolor_${k}`) })),
+        '-', { text: t('No Recolor'), run: go('pic_recolor_none') }] },
+      { text: t('Picture Border'), items: [
+        { text: t('No Outline'), checked: !look.border, run: go('pic_border_0') },
+        { text: t('Thin (¾ pt)'), checked: look.border === 0.75, run: go('pic_border_75') },
+        { text: t('Medium (1½ pt)'), checked: look.border === 1.5, run: go('pic_border_150') },
+        { text: t('Thick (3 pt)'), checked: look.border === 3, run: go('pic_border_300') }, '-',
+        ...([['000000', 'Black'], ['808080', 'Grey'], ['1F6FB5', 'Blue'], ['2E7D32', 'Green'], ['C62828', 'Red'], ['E65100', 'Orange']] as const)
+          .map(([c, n]): Item => ({ text: t(n), checked: !!look.border && (look.border_color ?? '000000') === c, run: go(`pic_bcolor_${c}`) }))] }, '-',
+      { text: t('Delete picture'), run: go('fig_delete') }, '-')
   }
   // A right-click in a box: its name and colour, its type, remove or delete it.
   const kind = C.currentTheoremKind(state)

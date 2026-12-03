@@ -13,7 +13,7 @@ import { Plugin, TextSelection } from 'prosemirror-state'
 import { Decoration, DecorationSet } from 'prosemirror-view'
 import { placementButton } from './placement.ts'
 import { inlineInto } from './rawLook.ts'
-import type { Inline } from '../core/model.ts'
+import type { Inline, PictureLook } from '../core/model.ts'
 import { renderMath } from '../math/render.ts'
 import { captionHtml, cellDisplayText, cellLook, cellPictures } from './convert.ts'
 import type { ReferenceResolver } from '../core/references.ts'
@@ -186,6 +186,40 @@ export function widthSpec(w: number, textW: number): string {
   return `${frac.toFixed(2)}\\textwidth`
 }
 
+// A picture as the Picture tab left it (core PictureLook): what LaTeX
+// draws with adjustbox's trim and angle, \reflectbox and \fcolorbox.
+const lookDrawn = (look: PictureLook | null | undefined): boolean =>
+  !!look && (!!look.rotate || !!look.flip || !!look.border || !!look.crop?.some(v => v > 0))
+
+function styledPicture(src: string, look: PictureLook, widthPx: number, onError: () => void): HTMLElement {
+  const box = document.createElement('span')
+  box.className = 'kt-pic-box'
+  box.style.width = `${widthPx}px`
+  const clip = document.createElement('span')
+  clip.className = 'kt-pic-clip'
+  const im = document.createElement('img')
+  im.draggable = false
+  im.onerror = onError
+  const [l, t0, r, b] = look.crop ?? [0, 0, 0, 0]
+  const rot = ((look.rotate ?? 0) % 360 + 360) % 360
+  im.onload = () => {
+    const nw = im.naturalWidth || 1, nh = im.naturalHeight || 1
+    const cw = nw * Math.max(0.05, 1 - l - r), ch = nh * Math.max(0.05, 1 - t0 - b)
+    const turned = rot % 180 !== 0
+    const s = widthPx / (turned ? ch : cw)
+    const H = (turned ? cw : ch) * s
+    box.style.height = `${H}px`
+    Object.assign(clip.style, { width: `${cw * s}px`, height: `${ch * s}px`, left: `${(widthPx - cw * s) / 2}px`, top: `${(H - ch * s) / 2}px`,
+      transform: `scale(${look.flip === 'h' ? -1 : 1}, ${look.flip === 'v' ? -1 : 1}) rotate(${rot}deg)` })
+    Object.assign(im.style, { width: `${nw * s}px`, left: `${-l * nw * s}px`, top: `${-t0 * nh * s}px` })
+  }
+  im.src = src
+  if (look.border) box.style.boxShadow = `0 0 0 ${look.border * 96 / 72.27}px #${/^#?[0-9a-fA-F]{6}$/.test(look.border_color ?? '') ? look.border_color!.replace('#', '') : '000000'}`
+  clip.appendChild(im)
+  box.appendChild(clip)
+  return box
+}
+
 class FigureView implements NodeView {
   dom: HTMLElement
   private node: PMNode
@@ -221,7 +255,7 @@ class FigureView implements NodeView {
     // The text width only with an image: a figure built while the editor
     // view itself is still being made has none yet, and asking crashed.
     const extra: { path: string; height?: string; width?: string }[] = a.extra ?? []
-    const key = [src ?? '', a.path, a.width, a.height, JSON.stringify(extra), a.caption, a.label, a.align, a.placement,
+    const key = [src ?? '', a.path, a.width, a.height, JSON.stringify(extra), JSON.stringify(a.look ?? null), a.caption, a.label, a.align, a.placement,
       src ? this.host.textWidthPx() : 0].join('\n')
     if (key === this.shown) return
     this.shown = key
@@ -251,6 +285,20 @@ class FigureView implements NodeView {
         row.appendChild(im)
       }
       img.appendChild(row)
+    } else if (src && lookDrawn(a.look)) {
+      // Cropped, turned, flipped or framed (the Picture tab): drawn as
+      // LaTeX does - the crop, then the turn, sized to the figure's width.
+      const frame = document.createElement('span')
+      frame.className = 'kt-figure-frame'
+      frame.appendChild(styledPicture(src, a.look as PictureLook, figureWidthPx(a.width, this.host.textWidthPx()), () => missing(`[${t('Image not found: {0}', a.path)}]`)))
+      for (const h of HANDLES) {
+        const d = document.createElement('span')
+        d.className = 'kt-handle'
+        d.dataset.h = h
+        d.addEventListener('pointerdown', e => this.startResize(e, h, frame.firstElementChild as HTMLElement))
+        frame.appendChild(d)
+      }
+      img.appendChild(frame)
     } else if (src) {
       const im = document.createElement('img')
       im.src = src
@@ -292,7 +340,7 @@ class FigureView implements NodeView {
   }
   // Drag a handle: the picture follows the mouse, its share of the text
   // width shown; on release the width goes into the document.
-  private startResize(e: PointerEvent, handle: string, im: HTMLImageElement) {
+  private startResize(e: PointerEvent, handle: string, im: HTMLElement) {
     if (e.button !== 0) return
     e.preventDefault()
     e.stopPropagation()
