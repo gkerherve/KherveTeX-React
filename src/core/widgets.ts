@@ -343,7 +343,12 @@ export function widgetPreamble(texts: string[]): [string[], string] {
     defs.push(MARGIN_NOTE_DEF)
   }
   if (drop) pkgs.push('lettrine')
-  if (keys) pkgs.push('menukeys')
+  if (keys) {
+    pkgs.push('menukeys')
+    // quantikz (a quantum circuit) takes \\ctrl for its controls: the key
+    // comes back for \\keys{\\ctrl + S}, the circuit not needing the name.
+    if (kinds.has('quantum')) defs.push('\\makeatletter\\let\\ctrl\\relax\\tw@make@key@macro*{\\ctrl}\\makeatother')
+  }
   if (js) {
     defs.push('\\lstdefinelanguage{JavaScript}{morekeywords={break,case,catch,class,const,continue,default,delete,do,else,'
       + 'export,extends,false,finally,for,function,if,import,in,instanceof,let,new,null,return,switch,this,throw,true,try,'

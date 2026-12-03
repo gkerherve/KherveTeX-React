@@ -7,9 +7,11 @@
 // (render_pdf_pages) is pdf.js in src/preview/.
 
 import {
-  abstract, affiliation, author, docMeta, document, keywords, list, listItem,
-  mathBlock, mathInline, paragraph, section, table, text, title,
+  abstract, affiliation, author, docMeta, document, figure, inlineRaw, keywords, list, listItem,
+  mathBlock, mathInline, paragraph, rawLatex, section, table, text, title,
 } from './model.ts'
+import { DEFAULTS, defaultWidgetText, dropCapLatex, iconLatex, ICONS, marginNoteLatex, type WidgetKind } from './widgets.ts'
+import { menuKeysLatex } from './menuKeys.ts'
 import { standaloneDoc, templateAlgorithm } from './flowchart.ts'
 import type { Document } from './model.ts'
 import { basename, isAbsolute, join, normalize, suffix } from './paths.ts'
@@ -52,6 +54,10 @@ export interface CompilerHost {
 // cwd, so we rewrite relative paths to absolute against source_dir before
 // writing the .tex into the temp build dir.
 export const INCLUDEGRAPHICS_RE = /\\includegraphics(\*?)(\[[^\]]*\])?\{([^}]+)\}/g
+// A picture cropped or turned (the Figure tab: adjustbox's
+// \adjincludegraphics, whose trim reads \width and \height): its path is
+// resolved, or the picture boxed when missing, as \includegraphics's.
+export const ADJINCLUDEGRAPHICS_RE = /\\adjincludegraphics(\[[^\]]*\])?\{([^}]+)\}/g
 
 // The absolute path an \includegraphics target resolves to, or null when
 // it cannot resolve (relative with no source dir).
@@ -67,6 +73,10 @@ export function includegraphicsTargets(texSource: string, sourceDir: string | nu
   const out = new Set<string>()
   for (const m of texSource.matchAll(INCLUDEGRAPHICS_RE)) {
     const t = graphicTarget(m[3], sourceDir)
+    if (t !== null) out.add(t)
+  }
+  for (const m of texSource.matchAll(ADJINCLUDEGRAPHICS_RE)) {
+    const t = graphicTarget(m[2], sourceDir)
     if (t !== null) out.add(t)
   }
   return [...out]
@@ -93,13 +103,16 @@ export function rewriteIncludegraphics(texSource: string, sourceDir: string | nu
       .replaceAll('%', '\\%').replaceAll('&', '\\&')
     return '\\fbox{\\texttt{\\small [missing image: ' + safe + ']}}'
   }
-  return texSource.replace(INCLUDEGRAPHICS_RE, (whole, star: string, opts: string | undefined, path: string) => {
+  const resolve = (whole: string, path: string, cmd: string): string => {
     if (isAbsolute(path)) return exists(path) ? whole : placeholder(path)
     if (sourceDir === null) return placeholder(path)
     const resolved = normalize(join(sourceDir, path))
     if (!exists(resolved)) return placeholder(path)
-    return `\\includegraphics${star}${opts ?? ''}{${resolved.replaceAll('\\', '/')}}`
-  })
+    return `${cmd}{${resolved.replaceAll('\\', '/')}}`
+  }
+  return texSource
+    .replace(INCLUDEGRAPHICS_RE, (whole, star: string, opts: string | undefined, path: string) => resolve(whole, path, `\\includegraphics${star}${opts ?? ''}`))
+    .replace(ADJINCLUDEGRAPHICS_RE, (whole, opts: string | undefined, path: string) => resolve(whole, path, `\\adjincludegraphics${opts ?? ''}`))
 }
 
 export function draftImages(tex: string): string {
@@ -415,6 +428,8 @@ export function bundleDocuments(templateChoices: readonly string[]): [string, st
   // under every class it offers: the class fallbacks pull in extra files
   // (blx-bibtex.def, DejaVu, TeX Gyre Heros...) that must ship too.
   for (const c of templateChoices) docs.push([`template ${c}`, serializeDocument(templateSampleDocument(c))])
+  // Every element and option, for the packages only they load.
+  docs.push(['every element', everyElementDocument()], ['inline elements', inlineElementsDocument()])
   return docs
 }
 
@@ -490,8 +505,9 @@ export async function downloadTectonicBundle(host: CompilerHost, workdir: string
 // Replace every \includegraphics with a lightweight placeholder box so
 // tectonic skips image embedding entirely — much faster for drafts.
 export function stripImages(texSource: string): string {
-  return texSource.replace(INCLUDEGRAPHICS_RE, (_w, _s, _o, path: string) =>
-    '\\fbox{\\texttt{\\footnotesize ' + path.replaceAll('\\', '/').replaceAll('_', '\\_') + '}}')
+  const box = (path: string) => '\\fbox{\\texttt{\\footnotesize ' + path.replaceAll('\\', '/').replaceAll('_', '\\_') + '}}'
+  return texSource.replace(INCLUDEGRAPHICS_RE, (_w, _s, _o, path: string) => box(path))
+    .replace(ADJINCLUDEGRAPHICS_RE, (_w, _o, path: string) => box(path))
 }
 
 export const COMPILE_START = '% ===== KHERVETEX COMPILE START ====='
@@ -960,4 +976,31 @@ export function stemOf(path: string): string {
   const name = basename(path)
   const s = suffix(name)
   return s ? name.slice(0, -s.length) : name
+}
+
+// Every element kTeX inserts, as inserted (Insert, Science, Office and the
+// optional tabs), and a picture cropped, turned, flipped and framed; the
+// inline ones (Menu & Keys, an icon, a drop cap, a margin note) in a
+// document of their own. The packages each loads go into the bundled TeX
+// cache (scripts/warm_extra.mjs) and the smoke test compiles both offline,
+// as it does the examples. The picture is absent, swapped for its box as
+// in a document with no folder.
+export function everyElementDocument(): string {
+  const blocks = (Object.keys(DEFAULTS) as WidgetKind[]).map(k => rawLatex(defaultWidgetText(k)))
+  const pic = figure({ path: 'picture.png', caption: 'A picture cropped, turned, flipped and framed', width: '0.5\\textwidth',
+    look: { crop: [0.1, 0, 0.1, 0.05], rotate: 15, flip: 'h', border: 1.5, border_color: '1F6FB5' } })
+  const doc = document([title([text('Every element')]), pic, ...blocks], docMeta({ title: 'Every element' }))
+  return rewriteIncludegraphics(serializeDocument(doc), null, () => false)
+}
+
+export function inlineElementsDocument(): string {
+  const inline = paragraph([
+    text('Keys '), inlineRaw(menuKeysLatex('keys', 'Ctrl + Shift + S')), text(', a menu '), inlineRaw(menuKeysLatex('menu', 'File > Save As')),
+    text(', a folder '), inlineRaw(menuKeysLatex('directory', 'Documents/kTeX')), text(' and an icon '),
+    inlineRaw(iconLatex({ color: '1F6FB5', size: 'large', name: ICONS[0][0] })), text('.'),
+    inlineRaw(marginNoteLatex({ color: '1F6FB5', style: 'box', text: 'A margin note.' })),
+  ])
+  const cap = paragraph([inlineRaw(dropCapLatex({ lines: 3, letter: 'O', rest: 'nce', color: '1F6FB5', margin: false, smallcaps: true })),
+    text(' upon a time, a paragraph long enough to run beside its drop cap for three lines of text and a little more besides.')])
+  return serializeDocument(document([inline, cap], docMeta()))
 }

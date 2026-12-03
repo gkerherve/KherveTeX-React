@@ -485,7 +485,8 @@ function quantumLatex(d: QuantumData): string {
     const cs = row.map(c => {
       switch (c.kind) {
         case 'gate': return `\\gate{${mathOf(c.name)}}`
-        case 'ctrl': return `\\ctrl{${c.to - 1 - i}}`
+        // quantikz's \ctrl{n}, spelled out: \ctrl is also menukeys' Ctrl key.
+        case 'ctrl': return `\\control{} \\vqw{${c.to - 1 - i}}`
         case 'targ': return '\\targ{}'
         case 'meter': return '\\meter{}'
         case 'swap': return `\\swap{${c.to - 1 - i}}`

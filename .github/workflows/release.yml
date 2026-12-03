@@ -1,8 +1,9 @@
-# NOV 2026: no macOS jobs here any more. Mac DMGs are
-# built on the user's own Mac, Apple Silicon and Intel, and uploaded to the
-# draft by scripts/mac_release.sh vN (before it is published, so latest.json
-# lists them); this builds Windows and Linux (AppImage and .deb), all signed
-# for the in-app updater.
+# DEC 2026: every installer is built here again, on GitHub's runners (the
+# repository is public, so the macOS ones cost nothing): Windows, Linux
+# (AppImage and .deb), and both Macs - Apple Silicon, and Intel
+# cross-compiled on the same runner as mac-intel.yml does - all signed for
+# the in-app updater. scripts/mac_release.sh still builds the Macs on the
+# owner's Mac when wanted.
 
 name: Release
 
@@ -124,6 +125,16 @@ jobs:
             runner: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
             bundles: appimage,deb
+          - name: macOS Apple Silicon
+            runner: macos-latest
+            target: aarch64-apple-darwin
+            bundles: app,dmg
+          # Cross-compiled on the Apple Silicon runner (tectonic and the TeX
+          # cache are those for x86_64), as mac-intel.yml has built it.
+          - name: macOS Intel
+            runner: macos-latest
+            target: x86_64-apple-darwin
+            bundles: app,dmg
     name: build (${{ matrix.name }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
@@ -260,9 +271,40 @@ jobs:
           test -f "$B"/macos/kTeX.app.tar.gz.sig
           ls -la "$B"/dmg "$B"/macos
 
+      # The Intel app is checked by its build (every binary x86_64, the TeX
+      # cache bundled): it cannot run on the Apple Silicon runner.
       - name: Smoke-test the macOS app
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' && matrix.target == 'aarch64-apple-darwin'
         run: node scripts/smoke_test.mjs src-tauri/target/${{ matrix.target }}/release/bundle/macos/kTeX.app
+
+      # latest.json reads the Mac updater bundles by their architecture
+      # (kTeX_aarch64.app.tar.gz, kTeX_x64.app.tar.gz, each with its .sig):
+      # uploaded under those names when the action has not, with the DMG's
+      # checksum.
+      - name: Put the Mac updater bundle and the DMG's checksum on the release
+        if: runner.os == 'macOS'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ needs.create-release.outputs.release_id }}
+        run: |
+          set -euo pipefail
+          B=src-tauri/target/${{ matrix.target }}/release/bundle
+          SHORT=$([ "${{ matrix.target }}" = aarch64-apple-darwin ] && echo aarch64 || echo x64)
+          OUT=$RUNNER_TEMP/mac; mkdir -p "$OUT"
+          cp "$B/macos/kTeX.app.tar.gz" "$OUT/kTeX_$SHORT.app.tar.gz"
+          cp "$B/macos/kTeX.app.tar.gz.sig" "$OUT/kTeX_$SHORT.app.tar.gz.sig"
+          DMG=$(ls "$B"/dmg/*.dmg | head -1)
+          (cd "$(dirname "$DMG")" && shasum -a 256 "$(basename "$DMG")") > "$OUT/$(basename "$DMG").sha256"
+          HAVE=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets" --paginate --jq '.[].name')
+          grep -qxF "$(basename "$DMG")" <<<"$HAVE" || cp "$DMG" "$OUT/"
+          for f in "$OUT"/*; do
+            n=$(basename "$f")
+            grep -qxF "$n" <<<"$HAVE" && continue
+            for i in 1 2 3; do
+              gh api --method POST -H "Content-Type: application/octet-stream" --input "$f" \
+                "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?name=$n" --jq .name && break || sleep 15
+            done
+          done
 
       - name: Check the Windows installer
         if: runner.os == 'Windows'

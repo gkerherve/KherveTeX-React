@@ -1362,6 +1362,15 @@ const FONT_FAMILY_PACKAGES: Record<string, string> = {
 // Emitted as-is: some classes accept non-standard sizes.
 const bodyFontPtClassOption = (pt: number) => `${pt}pt`
 
+// hyperref after the packages it patches (verse, etoc, endnotes...): a
+// Fillable Form's hyperref before a Poem's verse stopped the compile. Only
+// when an element's package comes after it, so other documents keep their
+// order.
+function hyperrefLast(pkgList: string[], widgetPkgs: string[]): void {
+  const h = pkgList.indexOf('hyperref')
+  if (h >= 0 && widgetPkgs.some(p => pkgList.indexOf(p) > h)) { pkgList.splice(h, 1); pkgList.push('hyperref') }
+}
+
 const STANDARD_SERIALIZER_CLASSES = new Set([
   'article', 'report', 'book', 'letter', 'memoir', 'beamer',
   'scrartcl', 'scrreprt', 'scrbook',
@@ -1763,6 +1772,7 @@ export function serializeDocument(doc: Document): string {
   // Insert ▸ Illustrations' elements, margin notes and drop caps.
   const [widgetPkgs, widgetDefs] = widgetPreamble(rawTexts(doc.children))
   for (const p of widgetPkgs) if (!pkgList.includes(p) && !m.preamble_extras.includes(`{${p}}`)) pkgList.push(p)
+  hyperrefLast(pkgList, widgetPkgs)
   const pkgLines = pkgList.map(usePackage).join('\n')
   let packages = geometry ? strip(geometry + '\n' + pkgLines) : pkgLines
   if (preambleExtras) packages += '\n' + preambleExtras
@@ -2320,6 +2330,7 @@ export function serializeProjectMaster(proj: Project, chapterDocs: Document[] | 
   // Insert ▸ Illustrations' elements, margin notes and drop caps.
   const [widgetPkgs, widgetDefs] = widgetPreamble((chapterDocs ?? []).flatMap(d => rawTexts(d.children)))
   for (const p of widgetPkgs) if (!pkgList.includes(p) && !m.preamble_extras.includes(`{${p}}`)) pkgList.push(p)
+  hyperrefLast(pkgList, widgetPkgs)
   const pkgLines = pkgList.map(usePackage).join('\n')
   let packages = geometry ? strip(geometry + '\n' + pkgLines) : pkgLines
   if (widgetDefs) packages += '\n' + widgetDefs
