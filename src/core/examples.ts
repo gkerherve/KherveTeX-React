@@ -27,7 +27,7 @@ import {
   mnrasPaper,
   springerNaturePaper,
 } from './exampleDocs/journalClasses.ts'
-import { amsProceedings, artikelNote, ieeeConfPaper, largePrintHandout, largePrintReport, natureManuscript, octavoBook } from './exampleDocs/moreClasses.ts'
+import { amsProceedings, artikelNote, ieeeConfPaper, largePrintHandout, largePrintReport, natureManuscript, octavoBook, businessLetter, curveCv, minutesOfMeeting } from './exampleDocs/moreClasses.ts'
 import {
   acsArticle,
   elsevierPreprint,
@@ -283,10 +283,14 @@ export const GALLERY: [string, string, Factory, string][] = [
     'A submission letter to an editor, in the letter class.'],
   ['Letters & CV', 'KOMA-Script letter', komaLetter,
     'A job-application cover letter in scrlttr2.'],
+  ['Letters & CV', 'Business letter (akletter)', businessLetter,
+    'An office letter on a letterhead, with your and our reference and a subject line.'],
   ['Letters & CV', 'Academic CV', cv,
     'An academic CV in moderncv: education, posts, publications, skills.'],
   ['Letters & CV', 'Europass CV', europassCv,
     'A Europass CV with the CEFR language grid.'],
+  ['Letters & CV', 'CV (curve)', curveCv,
+    'A one-page CV in rubrics, the dates in the margin.'],
   ['Letters & CV', 'Technical memo', memo,
     'An internal memo with a risk table.'],
   ['Letters & CV', 'How-to guide', recipe,
@@ -311,6 +315,8 @@ export const GALLERY: [string, string, Factory, string][] = [
     'A landscape wall calendar for this month.'],
   ['Planning', 'Meeting minutes', meetingMinutes,
     'Attendees, agenda, decisions and action items.'],
+  ['Planning', 'Minutes (meetingmins)', minutesOfMeeting,
+    'Minutes in the meetingmins class: the committee, who was present and absent, items and actions.'],
 ]
 
 // Every example as (label, factory), the welcome tour first: what the welcome

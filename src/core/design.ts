@@ -134,7 +134,7 @@ const CHAPTER_LINE = ['report', 'book', 'extreport', 'extbook', 'memoir', 'amsbo
 // Classes whose headings titlesec cannot take over (they fail to compile
 // with it): their headings keep the class's look; letters, CVs and posters
 // have none to restyle.
-const NO_TITLESEC = ['apa7', 'llncs', 'disser', 'moderncv', 'europasscv', 'letter', 'scrlttr2', 'tikzposter', 'a0poster', 'beamer']
+const NO_TITLESEC = ['apa7', 'llncs', 'disser', 'moderncv', 'europasscv', 'letter', 'scrlttr2', 'akletter', 'curve', 'tikzposter', 'a0poster', 'beamer']
 function headingsByTitlesec(cls: string): boolean {
   return !NO_TITLESEC.includes(cls)
 }

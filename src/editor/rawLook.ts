@@ -217,6 +217,32 @@ function ecvContent(el: HTMLElement, s: string, fontPx: number): void {
   })
 }
 
+// curve's rubric as printed: its name centred and bold, then each entry
+// with its key (a date) in a column on the left and a bullet before the
+// text. Sizes and steps from curve's PDF, in its 10 pt body's ems.
+function rubricLook(text: string, fontPx: number): HTMLElement | null {
+  const m = /^\s*\\begin\{rubric\}\{([^{}]*)\}([\s\S]*?)\\end\{rubric\}\s*$/.exec(text.replace(/(?<!\\)%.*$/gm, ''))
+  if (!m) return null
+  const parts = m[2].split(/\\entry\*?/)
+  if (parts[0].trim()) return null
+  const box = div('kt-rl kt-rl-rubric')
+  box.style.fontSize = `${fontPx}px`
+  lines(box, m[1], fontPx, 'kt-rub-head')
+  const grid = div('kt-rub-grid', box)
+  for (const part of parts.slice(1)) {
+    const e = /^\s*(?:\[([^\]]*)\])?([\s\S]*)$/.exec(part)!
+    if (/\\(?:subrubric|noentry|text)\b/.test(e[2])) return null
+    lines(grid, e[1] ?? '', fontPx, 'kt-rub-key')
+    const body = div('kt-rub-text', grid)
+    const dot = document.createElement('span')
+    dot.className = 'kt-rub-dot'
+    dot.textContent = '•'
+    body.appendChild(dot)
+    inlineInto(body, e[2].trim(), fontPx)
+  }
+  return box
+}
+
 function europassLook(text: string, meta: DocMeta, fontPx: number): HTMLElement | null {
   const pre = meta.preamble_extras || ''
   const box = div('kt-rl kt-rl-ecv')
@@ -364,8 +390,9 @@ export function rawLookOf(node: PMNode, doc: PMNode, meta: DocMeta | null, fontP
   const text = node.textContent
   if (!meta) return null
   const cls = (meta.documentclass || '').toLowerCase()
-  if (cls === 'letter' || cls.startsWith('scrlttr')) return letterLook(text, meta, fontPx)
+  if (cls === 'letter' || cls === 'akletter' || cls.startsWith('scrlttr')) return letterLook(text, meta, fontPx)
   if (cls === 'europasscv') return europassLook(text, meta, fontPx)
+  if (cls === 'curve') return rubricLook(text, fontPx)
   if (cls === 'exam') {
     const q = parseQuestions(text)
     if (q && /^\s*\\begin\{questions\}/.test(text) && /\\end\{questions\}\s*$/.test(text)) return questionsLook(q, fontPx)
@@ -492,7 +519,7 @@ export function rawLookPlugin(meta: (state: EditorState) => DocMeta | null, font
     const cls = (m?.documentclass || '').toLowerCase()
     const decos: Decoration[] = verbatimDecos(state.doc)
     if (!m) return DecorationSet.create(state.doc, decos)
-    const native = cls === 'letter' || cls.startsWith('scrlttr') || cls === 'exam' || cls === 'europasscv'
+    const native = cls === 'letter' || cls === 'akletter' || cls.startsWith('scrlttr') || cls === 'exam' || cls === 'europasscv' || cls === 'curve'
     const { from, to } = state.selection
     // How many times each block's text has come up (the same LaTeX twice
     // is two pictures).

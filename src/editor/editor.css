@@ -1325,6 +1325,15 @@ body.kt-latex-source .kt-rl-pdf, body.kt-latex-source .kt-rl-silent { display: n
 .kt-ecv-langs tr > th:first-child { border: 0; text-align: right; color: #0e4194; }
 .kt-rl-ecv [data-color='ecvtextcolor'] { color: #3f3a38; font-size: .93em; }
 
+/* curve's rubrics drawn as printed (rawLook.ts), in its body's ems (10 pt):
+   a 12 pt line, the heading 14.35 pt, the bullet 19.9 pt after the
+   longest key and the text 11.1 pt after the bullet. */
+.kt-rl.kt-rl-rubric, .kt-rl.kt-rl-rubric.kt-widget { line-height: 1.2048; padding-top: var(--kt-rub-top, 1.587em); padding-bottom: 0; text-align: left; }
+.kt-rub-head { font-weight: 700; font-size: 1.441em; line-height: 1.2; text-align: center; margin-bottom: var(--kt-rub-gap, .58em); }
+.kt-rub-grid { display: grid; grid-template-columns: max-content 1fr; column-gap: 1.998em; }
+.kt-rub-text { text-align: justify; padding-left: 1.114em; text-indent: -1.114em; }
+.kt-rub-dot { display: inline-block; width: 1.114em; text-indent: 0; }
+
 /* Verbatim (and listings) as printed: typewriter, line for line, edited in
    place; the \begin / \end lines hidden (rawLook.ts). */
 .kt-flow pre.kt-raw.kt-raw-verbatim { position: relative; color: #111; background: transparent; font-family: 'Latin Modern Mono', 'CMU Typewriter Text', Menlo, Consolas, monospace;

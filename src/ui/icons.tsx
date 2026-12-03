@@ -1797,11 +1797,11 @@ export function ClassThumbnail({ arg = 'article', size,
       out.push(<line x1={x0 + 4} y1={yy} x2={x0 + pw * 0.8} y2={yy}
         stroke={ink} strokeWidth={1} />)
     }
-  } else if (c === 'letter' || c === 'scrlttr2') {
+  } else if (c === 'letter' || c === 'scrlttr2' || c === 'akletter') {
     lines(x0 + pw * 0.55, y0, pw * 0.45, 3, 3.2, 1)
     lines(x0, y0 + 13, pw * 0.4, 3, 3.2, 1)
     lines(x0, y0 + 26, pw, 8)
-  } else if (c === 'moderncv' || c === 'europasscv') {
+  } else if (c === 'moderncv' || c === 'europasscv' || c === 'curve') {
     bar(x0, y0, pw * 0.6, 4, acc)
     for (let k = 0; k < 4; k++) {
       const yy = y0 + 10 + k * 12

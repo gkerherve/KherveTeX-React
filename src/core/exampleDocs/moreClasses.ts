@@ -1,5 +1,6 @@
 // A short document for each of the classes added in v690: extarticle and
-// extreport (any type size), artikel3, IEEEconf, amsproc, nature, octavo.
+// extreport (any type size), artikel3, IEEEconf, amsproc, nature, octavo;
+// and the office ones of v693: akletter, curve, meetingmins.
 import * as M from '../model.ts'
 
 const t = (s: string) => [M.text(s)]
@@ -110,4 +111,82 @@ export function octavoBook(): M.Document {
     p('With the longer days came the first visitors, walking out along the causeway at low tide to ask whether they might see the great lens turning.'),
     p('The keeper showed them the brass and the glass, and told them how the light could be seen from twenty miles out on a clear night.'),
   ], meta({ documentclass: 'octavo', title: 'The Lighthouse Keeper\'s Almanac', author: 'Margaret Holloway' }))
+}
+
+// akletter: an office letter on a letterhead, with the references line.
+export function businessLetter(): M.Document {
+  return M.document([
+    M.rawLatex('\\begin{letter}{Mr Daniel Price\\\\Purchasing Department\\\\Harbour Engineering Ltd\\\\4 Quay Street\\\\Bristol BS1 4DJ}\n\\opening{Dear Mr Price,}'),
+    p('Thank you for your order of 18 November for forty office chairs and ten height-adjustable desks. I am writing to confirm the delivery arrangements we discussed on the telephone this morning.'),
+    p('The chairs will be delivered on Tuesday 9 December between 8 and 10 am, and the desks on the following Thursday. Our fitters will assemble the desks on site and take the packaging away with them.'),
+    M.list(false, [M.listItem(t('Delivery is to the goods entrance on Quay Street; please let reception know.')),
+      M.listItem(t('Each delivery needs about two hours, with lift access to the second floor.')),
+      M.listItem(t('The invoice follows by post once both deliveries are complete.'))]),
+    p('If either date does not suit you, please call me on the number above and we will find another.'),
+    M.rawLatex('\\closing{Yours sincerely,}\n\\cc{Accounts, Harbour Engineering Ltd}\n\\end{letter}'),
+  ], meta({
+    documentclass: 'akletter', body_font_pt: 11, title: '', author: '',
+    preamble_extras: '\\name{Helen Carter}\n\\signature{Helen Carter\\\\Customer Services Manager}\n'
+      + '\\telephone{0113 496 0123}\n\\telefax{0113 496 0124}\n\\email{h.carter@northgate.example}\n\\yref{Order 5521}\n\\myref{HC/0417}\n'
+      + '\\subject{Delivery of your order of 18 November}\n\\date{2 December 2026}\n'
+      + '\\AtBeginDocument{\\sbox{\\firm}{Northgate Office Supplies}'
+      + '\\sbox{\\firmreturn}{\\underline{\\scriptsize\\hskip5mm Northgate Office Supplies \\textperiodcentered\\ 12 Mill Lane \\textperiodcentered\\ Leeds LS1 4AB\\hskip5mm}}'
+      + '\\sbox{\\FIRMHEAD}{\\parbox{\\textwidth}{{\\Large\\bfseries Northgate Office Supplies}\\hfill '
+      + '{\\small 12 Mill Lane, Leeds LS1 4AB}\\\\[-0.6ex]\\rule{\\textwidth}{0.6pt}}}'
+      + '\\sbox{\\firmfoot}{\\parbox{\\textwidth}{\\centering\\footnotesize Northgate Office Supplies Ltd \\textperiodcentered\\ '
+      + 'Registered in England No.\\ 04417215 \\textperiodcentered\\ VAT GB 271 4419 06}}}\n',
+  }))
+}
+
+// curve: a CV in rubrics, the dates in the margin.
+const rubric = (name: string, entries: [string, string][]) =>
+  M.rawLatex(`\\begin{rubric}{${name}}\n${entries.map(([when, what]) => `\\entry*[${when}] ${what}`).join('\n')}\n\\end{rubric}`)
+
+export function curveCv(): M.Document {
+  return M.document([
+    M.title(t('Priya Raman')),
+    rubric('Experience', [
+      ['2022--', '\\textbf{Office Manager}, Calder \\& Webb Architects, Manchester. Runs a studio of 35: facilities, budgets, suppliers and the move to new premises in 2024.'],
+      ['2018--2022', '\\textbf{Team Administrator}, Northern Rail Projects. Diaries, travel and meetings for a project board of eight.'],
+      ['2016--2018', '\\textbf{Receptionist}, Albert Square Dental Practice.'],
+    ]),
+    rubric('Education', [
+      ['2016', 'Level 3 Diploma in Business Administration, Manchester College.'],
+      ['2014', 'A levels: English, Business Studies, Psychology.'],
+    ]),
+    rubric('Skills', [
+      ['Office', 'Word, Excel (pivot tables, macros), PowerPoint, Outlook, SharePoint.'],
+      ['Finance', 'Purchase ledger, Sage 50, budgets up to \\pounds 400{,}000.'],
+      ['Languages', 'English (native), Tamil (fluent), French (conversational).'],
+    ]),
+    rubric('Interests', [['', 'Fell running, community choir, restoring old furniture.']]),
+  ], meta({
+    documentclass: 'curve', body_font_pt: 11, title: 'Priya Raman', author: '',
+    preamble_extras: '\\subtitle{Office Manager}\n\\leftheader{14 Elm Grove\\\\Manchester M20 6RT}\n'
+      + '\\rightheader{07700 900 418\\\\priya.raman@example.org}\n\\AtBeginDocument{\\makeheaders[c]}\n',
+  }))
+}
+
+// meetingmins: the minutes of a meeting, the committee and who came.
+export function minutesOfMeeting(): M.Document {
+  return M.document([
+    M.title(t('Riverside Business Park Tenants\' Committee')),
+    h(1, 'Minutes of the last meeting'),
+    p('The minutes of the meeting of 4 November were approved without change.'),
+    h(1, 'Car parking'),
+    p('The landlord has agreed to repaint the bays in the north car park during the Christmas closure. Visitors\' spaces will move next to the main entrance.'),
+    M.list(true, [M.listItem(t('Sarah Okafor to tell all tenants of the closure dates by 12 December.')),
+      M.listItem(t('Tom Lindqvist to ask the landlord about two electric charging points.'))]),
+    h(1, 'Security'),
+    p('There were no incidents in November. The new gate fob system is working well; four tenants still need fobs for new staff.'),
+    h(1, 'Any other business'),
+    p('The committee thanked James Mitchell, who leaves the park at the end of the year, for six years as treasurer.'),
+    h(1, 'Next meeting'),
+    p('The next meeting is on Thursday 8 January at 10 am in the Unit 4 meeting room.'),
+  ], meta({
+    documentclass: 'meetingmins', body_font_pt: 11, title: 'Riverside Business Park Tenants\' Committee', author: '',
+    preamble_extras: '\\setmembers{\\chair{Sarah Okafor}, \\secretary{Tom Lindqvist}, James Mitchell, Anna Kowalski, Raj Patel}\n'
+      + '\\setpresent{\\chair{Sarah Okafor}, \\secretary{Tom Lindqvist}, James Mitchell, Raj Patel}\n'
+      + '\\setabsent{Anna Kowalski}\n\\setdate{2 December 2026}\n',
+  }))
 }

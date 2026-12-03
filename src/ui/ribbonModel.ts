@@ -130,14 +130,15 @@ export interface RibbonTab {
 export const TEMPLATE_CHOICES = [
   'article', 'report', 'book', 'letter', 'beamer', 'memoir',
   'extarticle', 'extreport', 'artikel3',
-  'scrartcl', 'scrreprt', 'scrbook', 'scrlttr2',
+  'scrartcl', 'scrreprt', 'scrbook', 'scrlttr2', 'akletter',
   'elsarticle', 'IEEEtran', 'IEEEconf', 'revtex4-2', 'achemso', 'amsart', 'amsproc',
   'llncs', 'acmart', 'sn-jnl', 'mnras', 'nature',
   'tufte-handout', 'tufte-book', 'mimosis',
   'hepthesis', 'suftesi', 'toptesi', 'disser',
   'amsbook', 'elegantbook', 'octavo',
   'apa7',
-  'moderncv', 'europasscv',
+  'moderncv', 'europasscv', 'curve',
+  'meetingmins',
   'tikzposter', 'a0poster',
   'exam',
   'standalone',
@@ -197,12 +198,12 @@ export const GALLERY: [string, string, string[]][] = [
     'Battery / electrochemistry paper', 'Clinical trial (CONSORT)',
     'Ecology field study', 'Grant proposal (work packages)',
     'Response to reviewers', 'Lab SOP / risk assessment']],
-  ['Letters & CV', 'letter', ['Letter', 'KOMA-Script letter', 'Academic CV',
-    'Europass CV', 'Technical memo', 'How-to guide']],
+  ['Letters & CV', 'letter', ['Letter', 'KOMA-Script letter', 'Business letter (akletter)', 'Academic CV',
+    'Europass CV', 'CV (curve)', 'Technical memo', 'How-to guide']],
   ['Slides & posters', 'beamer', ['Presentation (beamer)',
     'Poster (tikzposter)', 'Poster (a0poster)', 'Standalone figure (TikZ)']],
   ['Planning', 'article', ['Daily planner', 'Weekly planner',
-    'Monthly planner', 'Calendar', 'Meeting minutes']],
+    'Monthly planner', 'Calendar', 'Meeting minutes', 'Minutes (meetingmins)']],
 ]
 
 const cmds: Command[] = [

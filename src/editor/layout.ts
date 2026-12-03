@@ -20,6 +20,7 @@ import { baselineskipPt, pdfFont, type ScreenFont } from './latexFonts.ts'
 // Where Qt puts the baseline within a fixed-height line, from the line's
 // top (Latin Modern's ascent over its line height).
 import { tocBlock } from './toc.ts'
+import { curveHead, minutesHead } from './minutesHead.ts'
 import { rawFloats } from '../core/references.ts'
 import { parseWidget } from '../core/widgets.ts'
 // 1 -> A, 26 -> Z, 27 -> AA (LaTeX's \\Alph stops at Z).
@@ -405,7 +406,13 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
   // Date switched off (Insert > Date, or \\date{} in the preamble): the page
   // shows none.
   const noDate = meta.show_date === false || inlineTitle || /\\date\{\s*\}/.test(meta.preamble_extras || '')
-  const look = noDate ? { ...scaled, date: undefined } : scaled
+  const lookOwn = noDate ? { ...scaled, date: undefined } : scaled
+  // curve: \makeheaders' address lines above the name set it 40.5 pt
+  // lower than the class was measured with (its PDF).
+  const cv = /^curve$/i.test((meta.documentclass || '').trim())
+    ? curveHead(meta.preamble_extras || '', /\\makeheaders/.test((meta.preamble_extras || '') + doc.textContent)) : null
+  const look = cv && (cv.left.length || cv.right.length) && lookOwn.title?.top
+    ? { ...lookOwn, title: { ...lookOwn.title, top: lookOwn.title.top + 40.48 } } : lookOwn
   const g = look.geometry
   const pt = PT_PX
   const page = byCode(meta.page_size)
@@ -548,9 +555,65 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
     }
   }
 
+  // meetingmins prints "Minutes for <date>" and who was present and
+  // absent under its committee (the title): painted there as the date is,
+  // the room for them kept before the next block. Steps measured in its
+  // PDF (pt): title to that line, to the first name list, between lists
+  // (one line each), and from the last list to a heading after it.
+  const mins = /^meetingmins$/i.test((meta.documentclass || '').trim())
+    ? minutesHead(meta.preamble_extras || '', meta.class_options || '') : null
+  const headLabels: PaintedLabel[] = []
+  let headGap: number | null = null
+  if (cv && look.title) {
+    // curve's PDF: the header lines 50 pt above the name, 12 pt apart (the
+    // right one set flush right); the subtitle 24.9 pt under it.
+    const roman: LabelSpec = { text: '', font: look.body.font, size: look.body.size, color: '#000000' }
+    const textPx = geometry.widthPx - geometry.leftPx - geometry.rightPx
+    cv.left.forEach((l, k) => headLabels.push(labelEntry(roman, l, (49.88 - k * look.body.leading) * pt, false)))
+    cv.right.forEach((l, k) => {
+      const e = labelEntry(roman, l, (50.93 - k * look.body.leading) * pt, false)
+      headLabels.push({ ...e, left: textPx - textWidth(e.text, e) })
+    })
+    if (cv.subtitle) headLabels.push(labelEntry({ text: '', font: 'LMRoman12-Italic', size: 20.66, color: '#000000' }, cv.subtitle, -24.91 * pt, true))
+    // The first rubric's own top space (its CSS) comes on top of this.
+    headGap = cv.subtitle ? 16.6 : 0
+  }
+  if (mins) {
+    const roman: LabelSpec = { text: '', font: look.body.font, size: look.body.size, color: '#000000' }
+    const bold: LabelSpec = { ...roman, font: look.h1?.font ?? look.body.font }
+    const textPx = geometry.widthPx - geometry.leftPx - geometry.rightPx
+    const date = mins.date ?? formatDate(meta.date_format ?? '', TODAY(), false, documentLanguage(meta))
+    let y = 16.25
+    headLabels.push(labelEntry(roman, `${mins.heading} ${date}`, -y * pt, true))
+    y += 34.02 - 19.93
+    for (const [lab, text] of mins.items) {
+      y += 19.93
+      const head = labelEntry(bold, lab, -y * pt, false)
+      headLabels.push(head)
+      const r = labelEntry(roman, '', 0, false)
+      // Its description list: the names after the label, wrapped lines
+      // from the list's left margin (25 pt).
+      let x = textWidth(lab, head) + 4.9 * pt
+      let line = ''
+      for (const w of text.split(' ').filter(Boolean)) {
+        const t = line ? `${line} ${w}` : w
+        if (line && x + textWidth(t, r) > textPx) {
+          headLabels.push({ ...r, text: line, up: -y * pt, left: x })
+          y += look.body.leading
+          x = 25 * pt
+          line = w
+        } else line = t
+      }
+      if (line) headLabels.push({ ...r, text: line, up: -y * pt, left: x })
+    }
+    headGap = y + (mins.items.length ? 34.30 : 18.5) - (look.h1?.above ?? 23.9)
+  }
+  // The room under the title for the date (or the lines painted there).
+  const dateGap: number | null = look.date?.gap ?? headGap
+
   // ---- _date_blocks ----
   let dateLine = -1, afterDate = -1
-  if (look.date) {
+  if (look.date || headLabels.length) {
     let last = -1
     for (let i = 0; i < blocks.length; i++) {
       const b = blocks[i]
@@ -711,7 +774,7 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
     }
     // A LaTeX block right under the title (a table of contents, an exam's
     // cover) keeps the room for the date the title prints over it.
-    if (state === S.RAW && i === afterDate && look.date && !out[dateLine]?.spans) L.top = Math.max(L.top, look.date.gap * pt)
+    if (state === S.RAW && i === afterDate && dateGap !== null && !out[dateLine]?.spans) L.top = Math.max(L.top, dateGap * pt)
     L.breakBefore = startsSheet
     // Later rules (a break before it, a chapter) make it a break of the text.
     L.pdfBreak = pdfOnly && !textBreak
@@ -800,6 +863,8 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
       // Across the columns the date must sit inside the title block: the
       // gap before the first body block would push down only its column.
       if (L.spans) L.padBottom = d.gap * pt
+    } else if (i === dateLine && headLabels.length) {
+      labels.push(...headLabels)
     }
     L.above = labels
     const onOwnLine = key === 'h1' && !!look.chapter_label && /^(?:Chapter|Appendix) /.test(number)
@@ -892,7 +957,7 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
         const indents = followsPara || body.indent_first
         L.indent = indents ? (body.parindent || 0) * pt : 0
         L.bottom = 0
-        L.top = i === afterDate && look.date ? (out[dateLine]?.spans ? 0 : look.date.gap * pt) : followsPara ? (body.parskip || 0) * pt : 0
+        L.top = i === afterDate && dateGap !== null ? (out[dateLine]?.spans ? 0 : dateGap * pt) : followsPara ? (body.parskip || 0) * pt : 0
       } else {
         L.indent = 0
         L.bottom = extrasParskip ?? 0.8 * emPx
@@ -1055,7 +1120,7 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
       const t = number ? `${word} ${parts[parts.length - 1]}`.trim() : ''
       if (t) labels.push(labelEntry(lab, t, up * pt, !!lab.centred))
     }
-    if (underTitle && above !== null && look.date) above += look.date.gap
+    if (underTitle && above !== null && dateGap !== null) above += dateGap
     if (startsSheet || firstBlock || above === null) {
       // Top of a sheet: measured down from the top of the text block.
       // Only the title page and a chapter's opening page set their first

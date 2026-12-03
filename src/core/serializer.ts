@@ -1451,7 +1451,7 @@ export function headerFooterLatex(m: DocMeta): string[] {
   // empty with a return address; KOMA's scrlttr2: empty): the same header
   // and footer there.
   const cls = (m.documentclass || '').trim()
-  if (cls === 'letter') lines.push(`\\fancypagestyle{firstpage}{${first.join('')}}`)
+  if (cls === 'letter' || cls === 'akletter') lines.push(`\\fancypagestyle{firstpage}{${first.join('')}}`)
   if (cls === 'letter' || cls === 'scrlttr2') lines.push(`\\fancypagestyle{empty}{${first.join('')}}`)
   if (hf.different_first) lines.push('\\AtBeginDocument{\\thispagestyle{plain}}')
   const set: string[] = []
@@ -1602,7 +1602,22 @@ function classFallbacks(cls: string): string {
       '\\renewcommand{\\smallcapsspacing}[1]{#1}')
   }
   if (cls === 'llncs') lines.push(LLNCS_SUBPARAGRAPH)
-  if (cls === 'letter' || cls === 'scrlttr2' || cls === 'octavo') {
+  // curve (a CV) has no quote, which the abstract stand-in uses, nor
+  // \paragraph. Its rubrics are meant to be files set by \makerubric (ltxtable sizes
+  // their columns): each rubric in the document is written to one and set
+  // from it.
+  if (cls === 'curve') lines.push('\\makeatletter\\newwrite\\kt@rubfile\\newcount\\kt@rubn'
+    + '\\let\\kt@rubric\\rubric\\let\\endkt@rubric\\endrubric'
+    + '\\RenewDocumentEnvironment{rubric}{m +b}{\\global\\advance\\kt@rubn\\@ne'
+    + '\\immediate\\openout\\kt@rubfile=\\jobname-rubric\\the\\kt@rubn.tex'
+    + '\\immediate\\write\\kt@rubfile{\\unexpanded{\\begin{kt@rubric}{#1}#2\\end{kt@rubric}}}'
+    + '\\immediate\\closeout\\kt@rubfile\\makerubric{\\jobname-rubric\\the\\kt@rubn}}{}'
+    + '\\@ifundefined{quote}{\\newenvironment{quote}{\\list{}{\\rightmargin\\leftmargin}\\item\\relax}{\\endlist}}{}'
+    + '\\providecommand{\\paragraph}{\\@ifstar{\\kt@head\\bfseries}{\\kt@head\\bfseries}}\\providecommand{\\subparagraph}{\\@ifstar{\\kt@head\\itshape}{\\kt@head\\itshape}}\\makeatother')
+  // meetingmins heads the minutes with its committee: the title, unless
+  // the document sets one (\setcommittee).
+  if (cls === 'meetingmins') lines.push('\\makeatletter\\AtBeginDocument{\\@ifundefined{@committee}{\\def\\@committee{\\@title}}{}}\\makeatother')
+  if (cls === 'letter' || cls === 'scrlttr2' || cls === 'akletter' || cls === 'octavo') {
     lines.splice(lines.length - 1, 0, '\\providecommand{\\maketitle}{\\begin{center}'
       + '{\\LARGE\\@title\\par}\\medskip{\\large\\@author\\par}\\end{center}}')
   }

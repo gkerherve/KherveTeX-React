@@ -17,7 +17,7 @@ export const BETA_CLASSES: ReadonlySet<string> = new Set([
   // New: not yet checked page by page against their PDFs.
   'IEEEconf', 'amsproc', 'nature', 'octavo',
   // Not flowing pages either: letters, a CV grid, posters.
-  'letter', 'scrlttr2', 'moderncv', 'tikzposter', 'a0poster',
+  'letter', 'scrlttr2', 'akletter', 'moderncv', 'tikzposter', 'a0poster',
 ])
 
 // Gallery examples (examples.GALLERY labels) that differ, including those

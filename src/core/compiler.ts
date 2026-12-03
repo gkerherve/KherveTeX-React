@@ -352,6 +352,7 @@ export function bundleDocuments(templateChoices: readonly string[]): [string, st
     ['scrreprt', cls('scrreprt') + COMMON_PACKAGES + BODY],
     ['scrbook', cls('scrbook') + COMMON_PACKAGES + BODY],
     ['scrlttr2', cls('scrlttr2') + LETTER],
+    ['akletter', cls('akletter') + LETTER],
     // Journal / conference
     ['elsarticle', cls('elsarticle') + HELLO],
     ['IEEEtran', cls('IEEEtran') + HELLO],
@@ -379,6 +380,9 @@ export function bundleDocuments(templateChoices: readonly string[]): [string, st
     // CV / résumé
     ['moderncv', cls('moderncv') + '\\moderncvstyle{classic}\\name{A}{B}\\begin{document}\\makecvtitle\\end{document}\n'],
     ['europasscv', cls('europasscv') + '\\begin{document}Hello\\end{document}\n'],
+    ['curve', cls('curve') + HELLO],
+    // Office
+    ['meetingmins', cls('meetingmins') + '\\setcommittee{C}\\begin{document}\\maketitle Hello\\end{document}\n'],
     // Poster
     ['tikzposter', cls('tikzposter') + '\\title{T}\\author{A}\\institute{I}\\begin{document}\\maketitle'
       + '\\begin{columns}\\column{0.5}\\block{B}{Hello}\\end{columns}\\end{document}\n'],

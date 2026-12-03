@@ -279,7 +279,7 @@ function labelWidget(L: BlockLayout, firstBaseline: number): HTMLElement | null 
     }
     box.appendChild(el)
   }
-  for (const item of L.above) put(item, 0, firstBaseline - item.up)
+  for (const item of L.above) put(item, item.left ?? 0, firstBaseline - item.up)
   if (L.runIn) put(L.runIn, L.runIn.left ?? 0, firstBaseline)
   return box
 }
@@ -296,7 +296,7 @@ function firstBaselineOf(L: BlockLayout, body: CharStyle): number {
 // Classes whose Heading 1 is a \\section (articles, journals, letters,
 // slides, posters): no chapters there. Any other class (report, book, a
 // thesis class, a university's own .cls) may have them.
-const NO_CHAPTERS_RE = /^(?:article|extarticle|scrartcl|amsart|ltxdoc|letter|scrlttr2|beamer|moderncv|europasscv|tikzposter|a0poster|exam|standalone|tufte-handout|elsarticle|ieeetran|revtex4(?:-\d)?|achemso|llncs|sn-jnl|acmart|mnras|apa7|iucr|aastex\d*|artikel3|amsproc|ieeeconf|nature|svjour3|jss|interact|copernicus|rsc|wiley\w*|mdpi)$/
+const NO_CHAPTERS_RE = /^(?:article|extarticle|scrartcl|amsart|ltxdoc|letter|scrlttr2|beamer|moderncv|europasscv|tikzposter|a0poster|exam|standalone|tufte-handout|elsarticle|ieeetran|revtex4(?:-\d)?|achemso|llncs|sn-jnl|acmart|mnras|apa7|iucr|aastex\d*|artikel3|amsproc|ieeeconf|nature|akletter|curve|meetingmins|svjour3|jss|interact|copernicus|rsc|wiley\w*|mdpi)$/
 function hasChapters(cls: string): boolean {
   const c = cls.toLowerCase().split(',')[0].trim()
   return classSupportsChapter(c) || (!!c && !NO_CHAPTERS_RE.test(c))
