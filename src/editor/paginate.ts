@@ -36,6 +36,8 @@ interface Unit {
   page?: number
   // A row of a drawn table of contents (kind 'toc').
   row?: number
+  // Set in the middle of the sheet it starts (report's abstract page).
+  centre?: boolean
   // Starts a right-hand page (a book's chapter): an even page before it
   // stays blank.
   odd?: boolean
@@ -337,6 +339,13 @@ function collectUnits(view: EditorView, y0: (clientY: number) => number, floats 
     if (r.height > 0.5) units.push({ top: y(r.top), bottom: y(r.bottom), pos: view.state.doc.content.size, kind: 'block', forced: false, gap: cssGap(bib) })
   }
   for (const u of units) if (u.kind === 'block' && oddAt.has(u.pos)) u.odd = true
+  // Centred down its sheet (report's abstract page), however the block
+  // was measured (whole, or line by line).
+  for (const u of units) {
+    if (u.kind !== 'block') continue
+    const dom = view.nodeDOM(u.pos)
+    if (dom instanceof HTMLElement && dom.dataset.centre === '1') u.centre = true
+  }
   return { units, spanEnd }
 }
 
@@ -671,6 +680,14 @@ export function computeSpacers(view: EditorView, geo: PageGeometry, page: HTMLEl
       // The figures waiting go to the top of the new sheet, this unit
       // under them.
       want += placePending(k + 1 + skip)
+      // Down the sheet as report sets its abstract page: \\vfil above it,
+      // \\vfil and the ragged bottom's \\vfil below - a third of the room
+      // above, two thirds below.
+      if (u.centre) {
+        let end = u.bottom
+        for (let j = i + 1; j < nextForced[i]; j++) end = Math.max(end, units[j].bottom)
+        want += Math.max(0, (capacity - (end - u.top) - u.gap) / 3)
+      }
       // A spacer before a block sits above its margin; a page that ran
       // long (PDF paging) leaves its next start where it is.
       const h = Math.max(0, want - t)

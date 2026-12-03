@@ -228,7 +228,9 @@ export function docSettingsDialog(meta: DocMeta): Promise<DocMeta | null> {
       const [docclass, setDocclass] = useState(meta.documentclass)
       const [visual, setVisual] = useState(meta.visual_font_family)
       const [family, setFamily] = useState(FONT_FAMILIES.some(([c]) => c === meta.body_font_family) ? meta.body_font_family : 'default')
-      const [pt, setPt] = useState([10, 11, 12].includes(meta.body_font_pt) ? meta.body_font_pt : 12)
+      // extarticle and extreport (extsizes) set 8 to 20 pt; other classes 10, 11, 12.
+      const sizesFor = (cls: string) => (/^ext/i.test(cls) ? [8, 9, 10, 11, 12, 14, 17, 20] : [10, 11, 12])
+      const [pt, setPt] = useState(sizesFor(meta.documentclass).includes(meta.body_font_pt) ? meta.body_font_pt : 12)
       const [spacing, setSpacing] = useState(meta.line_spacing)
       const [indent, setIndent] = useState(meta.paragraph_indent)
       const [m, setM] = useState([meta.margin_top_cm, meta.margin_bottom_cm, meta.margin_left_cm, meta.margin_right_cm])
@@ -294,7 +296,7 @@ export function docSettingsDialog(meta: DocMeta): Promise<DocMeta | null> {
                 </select>
                 <label>{t('Body size:')}</label>
                 <select value={pt} onChange={e => setPt(Number(e.target.value))}>
-                  {[10, 11, 12].map(v => <option key={v} value={v}>{t('{0} pt', v)}</option>)}
+                  {sizesFor(docclass).map(v => <option key={v} value={v}>{t('{0} pt', v)}</option>)}
                 </select>
                 <label>{t('Line spacing:')}</label>
                 <input type='number' min={0.8} max={3} step={0.1} value={spacing}

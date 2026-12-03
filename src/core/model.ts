@@ -629,7 +629,7 @@ export function projectFromJson(s: string): Project {
 export const CHAPTER_CLASSES = [
   'report', 'book', 'memoir', 'scrreprt', 'scrbook', 'mimosis',
   'hepthesis', 'suftesi', 'toptesi', 'disser', 'amsbook', 'elegantbook',
-  'tufte-book',
+  'tufte-book', 'extreport', 'octavo',
 ]
 
 export function classSupportsChapter(className: string): boolean {

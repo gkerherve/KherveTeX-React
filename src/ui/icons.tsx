@@ -1637,11 +1637,11 @@ export function NumberedHeadingTile({ width = 70, height = 40 }: IconProps) {
   )
 }
 
-const TWO_COL = new Set(['ieeetran', 'revtex4-2', 'acmart', 'mnras', 'sn-jnl',
+const TWO_COL = new Set(['ieeetran', 'ieeeconf', 'revtex4-2', 'acmart', 'mnras', 'sn-jnl',
   'elsarticle', 'achemso'])
 const BOOKISH = new Set(['book', 'report', 'memoir', 'scrbook', 'scrreprt',
   'amsbook', 'elegantbook', 'mimosis', 'hepthesis', 'suftesi', 'toptesi',
-  'disser'])
+  'disser', 'extreport', 'octavo'])
 
 // A miniature first page showing the class's layout, like the page
 // previews in Word's template picker. Drawn on a 52 x 66 canvas.

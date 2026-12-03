@@ -221,7 +221,7 @@ export function showContextMenu(ed: EditorController, e: MouseEvent): boolean {
     const pct = (v: number) => `${v > 0 ? '+' : ''}${v}%`
     entries.unshift(
       { text: t('Change Picture…'), run: go('pic_change') },
-      { text: t('Reset Picture'), run: go('pic_reset'), disabled: !Object.keys(look).length }, '-',
+      { text: t('Reset Figure'), run: go('pic_reset'), disabled: !Object.keys(look).length }, '-',
       captionItem, '-',
       { text: t('Size'), items: [
         ...[0.25, 0.5, 0.75, 1].map((f): Item => ({
@@ -243,14 +243,14 @@ export function showContextMenu(ed: EditorController, e: MouseEvent): boolean {
         { text: t('Saturation'), items: [0, 33, 66, 100, 150, 200].map((v): Item => ({ text: `${v}%`, checked: Math.round((look.saturation ?? 1) * 100) === v, run: go(`pic_sat_${v}`) })) }, '-',
         ...([['grayscale', 'Grayscale'], ['sepia', 'Sepia'], ['washout', 'Washout'], ['bw', 'Black and white']] as const).map(([k, n]): Item => ({ text: t(n), checked: look.recolor === k, run: go(`pic_recolor_${k}`) })),
         '-', { text: t('No Recolor'), run: go('pic_recolor_none') }] },
-      { text: t('Picture Border'), items: [
+      { text: t('Figure Border'), items: [
         { text: t('No Outline'), checked: !look.border, run: go('pic_border_0') },
         { text: t('Thin (¾ pt)'), checked: look.border === 0.75, run: go('pic_border_75') },
         { text: t('Medium (1½ pt)'), checked: look.border === 1.5, run: go('pic_border_150') },
         { text: t('Thick (3 pt)'), checked: look.border === 3, run: go('pic_border_300') }, '-',
         ...([['000000', 'Black'], ['808080', 'Grey'], ['1F6FB5', 'Blue'], ['2E7D32', 'Green'], ['C62828', 'Red'], ['E65100', 'Orange']] as const)
           .map(([c, n]): Item => ({ text: t(n), checked: !!look.border && (look.border_color ?? '000000') === c, run: go(`pic_bcolor_${c}`) }))] }, '-',
-      { text: t('Delete picture'), run: go('fig_delete') }, '-')
+      { text: t('Delete figure'), run: go('fig_delete') }, '-')
   }
   // A right-click in a box: its name and colour, its type, remove or delete it.
   const kind = C.currentTheoremKind(state)

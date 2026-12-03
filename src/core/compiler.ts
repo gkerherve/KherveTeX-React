@@ -362,6 +362,13 @@ export function bundleDocuments(templateChoices: readonly string[]): [string, st
     ['acmart', cls('acmart') + HELLO],
     ['sn-jnl', cls('sn-jnl') + HELLO],
     ['mnras', cls('mnras', '[fleqn,usenatbib]') + HELLO],
+    ['IEEEconf', cls('IEEEconf') + HELLO],
+    ['amsproc', cls('amsproc') + COMMON_PACKAGES + BODY],
+    ['nature', cls('nature') + HELLO],
+    ['extarticle', cls('extarticle') + HELLO],
+    ['extreport', cls('extreport') + HELLO],
+    ['artikel3', cls('artikel3') + HELLO],
+    ['octavo', cls('octavo') + HELLO],
     // Thesis / long-form
     ['tufte-handout', cls('tufte-handout') + HELLO],
     ['tufte-book', cls('tufte-book') + HELLO],

@@ -180,6 +180,9 @@ export interface BlockLayout {
   // The new page is a right-hand one (a chapter in a two-sided book):
   // LaTeX leaves the left-hand page before it blank.
   oddPage?: boolean
+  // Set down its sheet as report sets its abstract on a page of its own
+  // (\\titlepage's \\vfil above it and below it, paginate.ts).
+  centreSheet?: boolean
   // CSS margin-top after Qt's margin collapsing.
   gap: number
   // A heading the next paragraph's first line continues on (\paragraph).
@@ -1012,6 +1015,11 @@ export function layoutDocument(doc: PMNode, meta: DocMeta, headingOffset: number
     const bodyLead = body.leading
     const labels: PaintedLabel[] = []
     const sameAsPrevious = state === prev && key === 'abstract'
+    // The abstract alone on a page between the title page and the first
+    // chapter: report's (and extreport's) titlepage centres it down the
+    // page (KOMA's scrreprt does not).
+    if (key === 'abstract' && !sameAsPrevious && /^(?:ext)?report$/i.test(meta.documentclass || '') && look.title && look.h1 && (spec.page ?? 0) > (look.title.page ?? 0)
+      && (look.h1.page ?? 0) > (spec.page ?? 0)) L.centreSheet = true
     L.bottom = 0
     let above = spec.above ?? null
     if (key === 'correspondence') above = lead  // printed as a footnote; keep the lines together

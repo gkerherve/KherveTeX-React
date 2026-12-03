@@ -129,12 +129,13 @@ export interface RibbonTab {
 
 export const TEMPLATE_CHOICES = [
   'article', 'report', 'book', 'letter', 'beamer', 'memoir',
+  'extarticle', 'extreport', 'artikel3',
   'scrartcl', 'scrreprt', 'scrbook', 'scrlttr2',
-  'elsarticle', 'IEEEtran', 'revtex4-2', 'achemso', 'amsart',
-  'llncs', 'acmart', 'sn-jnl', 'mnras',
+  'elsarticle', 'IEEEtran', 'IEEEconf', 'revtex4-2', 'achemso', 'amsart', 'amsproc',
+  'llncs', 'acmart', 'sn-jnl', 'mnras', 'nature',
   'tufte-handout', 'tufte-book', 'mimosis',
   'hepthesis', 'suftesi', 'toptesi', 'disser',
-  'amsbook', 'elegantbook',
+  'amsbook', 'elegantbook', 'octavo',
   'apa7',
   'moderncv', 'europasscv',
   'tikzposter', 'a0poster',
@@ -1103,7 +1104,7 @@ const cmds: Command[] = [
   { id: 'fig_edit', text: 'Edit drawing', icon: 'picture_edit' },
   // The Picture tab, as Word's Picture Format (app/actions/pictureFormat.ts).
   { id: 'pic_change', text: 'Change Picture…', icon: 'office', iconArg: 'pic_change', tooltip: 'Show another picture file in this figure, keeping its size, crop, caption and place' },
-  { id: 'pic_reset', text: 'Reset Picture', icon: 'office', iconArg: 'pic_reset', tooltip: 'Take back the crop, turn, border and corrections: the picture as it was inserted' },
+  { id: 'pic_reset', text: 'Reset Figure', icon: 'office', iconArg: 'pic_reset', tooltip: 'Take back the crop, turn, border and corrections: the picture as it was inserted' },
   { id: 'pic_corrections', text: 'Corrections', icon: 'office', iconArg: 'pic_corrections', popup: 'instant',
     tooltip: 'Brightness and contrast, as Word\'s Corrections. The picture is adjusted into a copy; Reset Picture goes back to the original',
     menu: [
@@ -1119,7 +1120,7 @@ const cmds: Command[] = [
       { text: 'Washout', command: 'pic_recolor_washout' }, { text: 'Black and white', command: 'pic_recolor_bw' },
       '-', { text: 'No Recolor', command: 'pic_recolor_none' },
     ] },
-  { id: 'pic_border', text: 'Picture Border', icon: 'office', iconArg: 'pic_border', popup: 'instant',
+  { id: 'pic_border', text: 'Figure Border', icon: 'office', iconArg: 'pic_border', popup: 'instant',
     tooltip: 'A line round the picture: its weight and colour',
     menu: [
       { text: 'No Outline', command: 'pic_border_0' }, '-',
@@ -1135,7 +1136,7 @@ const cmds: Command[] = [
     menu: [{ text: 'Crop…', command: 'pic_crop' }, { text: 'Remove Crop', command: 'pic_crop_none' }] },
   { id: 'pic_width', text: 'Width', icon: 'picture_width', iconArg: '0.75', popup: 'instant', tooltip: 'The picture\'s width: a share of the text width, or in cm',
     menu: [...[25, 50, 75, 100].map((v): MenuItem => ({ text: `${v}%`, command: `fig_w${v}` })), '-', { text: 'Size…', command: 'pic_size' }] },
-  { id: 'fig_delete', text: 'Delete Picture', icon: 'picture_delete' },
+  { id: 'fig_delete', text: 'Delete Figure', icon: 'picture_delete', tooltip: 'Remove the figure: its picture and caption (Ctrl+Z brings it back)' },
 
   // Equation
   { id: 'eq_edit', text: 'Edit Equation', icon: 'equation_builder' },
@@ -1379,14 +1380,14 @@ export const RIBBON_TABS: RibbonTab[] = [
     { label: 'Data', large: ['tbl_sort_up', 'tbl_sort_down', 'tbl_chart'] },
     { label: 'Caption', large: ['caption'] },
   ] },
-  { name: 'Picture', context: 'figure', groups: [
+  { name: 'Figure', context: 'figure', groups: [
     { label: 'Adjust', large: ['pic_corrections', 'pic_color'], rows: [['pic_change'], ['pic_reset'], ['fig_edit']], text: true },
-    { label: 'Picture Styles', large: ['pic_border'] },
+    { label: 'Figure Styles', large: ['pic_border'] },
     { label: 'Arrange', large: ['pic_rotate'], rows: [['fig_left'], ['fig_center'], ['fig_right']], text: true },
     { label: 'Size', large: ['pic_crop', 'pic_width'] },
     { label: 'Caption', large: ['caption'] },
     { label: 'Move', large: ['block_up', 'block_down'] },
-    { label: 'Picture', large: ['fig_delete'] },
+    { label: 'Figure', large: ['fig_delete'] },
   ] },
   { name: 'Theorem', context: 'theorem', groups: [
     { label: 'Type', rows: [thmKinds.slice(0, 3), thmKinds.slice(3, 6), thmKinds.slice(6)], text: true },

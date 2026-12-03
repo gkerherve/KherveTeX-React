@@ -1058,7 +1058,7 @@ export const TEXT_FALLBACKS: Record<string, string> = {
 // Classes whose figure and table environments take an optional argument
 // of their own, not a placement (IUCr's preprint figure: a [htbp] there
 // printed "Fig. htbp"): no placement written, the class places them.
-const OWN_FLOAT_ARGS = new Set(['iucr'])
+const OWN_FLOAT_ARGS = new Set(['iucr', 'nature'])
 let floatArgs = true
 
 function placementArg(floatH: boolean | undefined, own?: string): string {
@@ -1366,6 +1366,8 @@ const STANDARD_SERIALIZER_CLASSES = new Set([
   'article', 'report', 'book', 'letter', 'memoir', 'beamer',
   'scrartcl', 'scrreprt', 'scrbook',
   'elsarticle',
+  // article and report at any size (8 to 20 pt); artikel3's quieter article.
+  'extarticle', 'extreport', 'artikel3',
 ])
 
 // elsarticle's 1p, 3p and 5p options load geometry with the journal's own
@@ -1524,11 +1526,14 @@ const NAMES_ONLY_AUTHOR = new Set(['tufte-handout', 'tufte-book', 'revtex4-2', '
 // Packages a class forbids outright.
 const CLASS_FORBIDDEN_PACKAGES: Record<string, string[]> = {
   'revtex4-2': ['multicol'],
+  // AASTeX is built on revtex4-1.
+  aastex631: ['multicol'],
+  aastex63: ['multicol'],
   acmart: ['amssymb'],
 }
 
 // Classes that only accept the abstract before \maketitle.
-const ABSTRACT_BEFORE_TITLE = new Set(['revtex4-2', 'acmart'])
+const ABSTRACT_BEFORE_TITLE = new Set(['revtex4-2', 'acmart', 'aastex631', 'aastex63'])
 
 const CYR_NAMES = ('a b v g d e zh z i ishrt k l m n o p r s t u f h c ch sh '
   + 'shch hrdsn ery sftsn erev yu ya').split(' ')
@@ -1597,7 +1602,7 @@ function classFallbacks(cls: string): string {
       '\\renewcommand{\\smallcapsspacing}[1]{#1}')
   }
   if (cls === 'llncs') lines.push(LLNCS_SUBPARAGRAPH)
-  if (cls === 'letter' || cls === 'scrlttr2') {
+  if (cls === 'letter' || cls === 'scrlttr2' || cls === 'octavo') {
     lines.splice(lines.length - 1, 0, '\\providecommand{\\maketitle}{\\begin{center}'
       + '{\\LARGE\\@title\\par}\\medskip{\\large\\@author\\par}\\end{center}}')
   }
@@ -2055,8 +2060,8 @@ export function serializeDocument(doc: Document): string {
     }
     if (strip(rest)) body = `${head}${sep}\\block{}{\n${rest}}\n`
   }
-  if (clsLower === 'revtex4-2') {
-    // revtex reads its front matter inside the document body.
+  if (clsLower === 'revtex4-2' || clsLower.startsWith('aastex')) {
+    // revtex and AASTeX read their front matter inside the document body.
     body = preambleMeta + body
     preambleMeta = ''
   }
@@ -2220,7 +2225,26 @@ function llncsAuthors(children: Block[]): string {
 
 // Author text for the classes that lay out names and addresses in their
 // own commands, or "" to use the plain form.
+// The inside of \author{...} for AASTeX (aastex631): one \author per
+// person, each followed by its \affiliation (its \author takes no
+// affiliation lines inside), the correspondence as \email.
+function aastexAuthors(children: Block[]): string {
+  const out: string[] = []
+  for (const block of children) {
+    if (block.type !== 'Author' && block.type !== 'Affiliation' && block.type !== 'Correspondence') continue
+    const part = serializeInlines(block.children)
+    if (!part) continue
+    if (block.type === 'Author') out.push(`\\author{${part}}`)
+    else if (!out.length) continue
+    else out.push(block.type === 'Affiliation' ? `\\affiliation{${part}}` : `\\email{${part}}`)
+  }
+  if (!out.length) return ''
+  const commands = out.join('\n')
+  return commands.slice('\\author{'.length, commands.endsWith('}') ? -1 : undefined)
+}
+
 function classAuthors(cls: string, children: Block[]): string {
+  if (cls.startsWith('aastex')) return aastexAuthors(children)
   if (cls === 'acmart') return acmartAuthors(children)
   if (cls === 'llncs') return llncsAuthors(children)
   return ''
