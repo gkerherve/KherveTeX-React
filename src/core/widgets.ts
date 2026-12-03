@@ -23,7 +23,7 @@ import {
   type RiskData, type SignsData, type ForcesData, type OpticsData, type WaveData, type LevelsData, type FunctionData, type NumberLineData, type VennData, type TriangleData, type StatsData, type UnitCircleData,
 } from './science2.ts'
 import { geometryDrawing, GEOMETRY_DEFAULT, type GeometryData } from './geometry.ts'
-import { OFFICE_DEFAULTS, OFFICE_KINDS, OFFICE_NAMES, officeDefs, officeLatex, officePackages, type OfficeData, type OfficeKind } from './office.ts'
+import { OFFICE_DEFAULTS, OFFICE_KINDS, OFFICE_NAMES, officeDefs, officeLatex, officePackages, officeRender as officeRenderFor, type OfficeData, type OfficeKind } from './office.ts'
 
 export type WidgetKind = 'checklist' | 'progress' | 'timeline' | 'qrcode' | 'code'
   | 'pullquote' | 'sidebar' | 'rating' | 'gauge' | 'steps' | 'gantt' | 'chart'
@@ -435,4 +435,63 @@ export const iconLatex = (i: IconRef): string => `\\kIcon[${hex(i.color)}]{${i.s
 export function parseIcon(latex: string): IconRef | null {
   const m = /^\\kIcon\[([0-9A-Fa-f]{6})\]\{(normalsize|large|Large|huge)\}\{([a-z0-9-]+)\}$/.exec(latex.trim())
   return m ? { color: m[1].toUpperCase(), size: m[2] as IconSize, name: m[3] } : null
+}
+
+// --------------------------------------------------------- Word export
+
+// What the Word export writes for an element when the PDF's own picture of
+// it is not known (no compile with SyncTeX yet): a table as a Word table, a
+// drawing as a picture of the shapes the page draws, a list or a quote as
+// lines of text - never its LaTeX.
+export interface WidgetExport { title?: string; table?: import('./office.ts').TableSpec; drawing?: import('./draw.ts').Drawing; lines?: string[] }
+
+export function widgetExport(w: Widget): WidgetExport | null {
+  const d = w.data as never
+  if ((OFFICE_KINDS as readonly string[]).includes(w.kind)) {
+    const o = officeRenderFor(w.kind as OfficeKind, w.data)
+    if (o.table) return { table: o.table }
+    if (o.drawing) return { drawing: o.drawing }
+    return null
+  }
+  switch (w.kind) {
+    case 'rating': return { drawing: ratingDrawing(d) }
+    case 'gauge': return { drawing: gaugeDrawing(d) }
+    case 'gantt': return { drawing: ganttDrawing(d) }
+    case 'chart': return { drawing: chartDrawing(d) }
+    case 'plot': return { drawing: plotDrawing(d) }
+    case 'bohr': return { drawing: bohrDrawing(d) }
+    case 'element': return { drawing: elementTilesDrawing(d) }
+    case 'risk': return { drawing: riskDrawing(d) }
+    case 'signs': return { drawing: signsDrawing(d) }
+    case 'forces': return { drawing: forcesDrawing(d) }
+    case 'optics': return { drawing: opticsDrawing(d) }
+    case 'wave': return { drawing: waveDrawing(d) }
+    case 'levels': return { drawing: levelsDrawing(d) }
+    case 'function': return { drawing: functionDrawing(d) }
+    case 'numberline': return { drawing: numberLineDrawing(d) }
+    case 'venn': return { drawing: vennDrawing(d) }
+    case 'triangle': return { drawing: triangleDrawing(d) }
+    case 'stats': return { drawing: statsDrawing(d) }
+    case 'unitcircle': return { drawing: unitCircleDrawing(d) }
+    case 'geometry': return { drawing: geometryDrawing(d) }
+    case 'checklist': {
+      const c = w.data as ChecklistData
+      return { title: c.title || undefined, lines: c.items.map(i => `${i.done ? '☑' : '☐'} ${i.text}`) }
+    }
+    case 'progress': return { lines: (w.data as ProgressData).items.map(i => `${i.label}: ${pct(i.value)}%`) }
+    case 'timeline': return { lines: (w.data as TimelineData).events.map(e => `${e.date} — ${e.title}${e.text ? `: ${e.text}` : ''}`) }
+    case 'steps': return { lines: (w.data as StepsData).steps.map((s, i) => `${i + 1}. ${s.title}${s.text ? ` — ${s.text}` : ''}`) }
+    case 'pullquote': { const q = w.data as PullQuoteData; return { lines: [`“${q.text}”`, ...(q.author ? [`— ${q.author}`] : [])] } }
+    case 'sidebar': { const s = w.data as SidebarData; return { title: s.title || undefined, lines: s.text.split('\n').filter(Boolean) } }
+    case 'qrcode': { const q = w.data as QrData; return { lines: [q.caption ? `${q.caption}: ${q.url}` : q.url] } }
+    case 'algorithm': { const a = w.data as AlgorithmData; return { title: a.title || undefined, lines: a.code.split('\n').filter(l => l.trim()) } }
+    case 'hazard': { const h = w.data as HazardData; return { title: h.signal || undefined, lines: h.statements.split('\n').filter(l => l.trim()) } }
+    case 'notebook': {
+      const n = w.data as NotebookData
+      return { title: [n.date, n.title].filter(Boolean).join(' — ') || undefined, lines: (n.sections ?? []).flatMap(sec => [sec.heading, sec.text].filter(Boolean)) }
+    }
+  }
+  // Drawn only by its LaTeX package (a circuit, a Feynman or MO diagram,
+  // a reaction scheme): its name, not its code.
+  return { lines: [] }
 }

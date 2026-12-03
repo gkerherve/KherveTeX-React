@@ -8,6 +8,7 @@ import { DOMParser } from '@xmldom/xmldom'
 import { exportDocx, type DocxOptions } from '../src/core/docxExport.ts'
 import * as M from '../src/core/model.ts'
 import { declareLine } from '../src/core/abbreviations.ts'
+import { defaultWidgetText } from '../src/core/widgets.ts'
 import { memFs } from './docxMemFs.ts'
 
 // A 1x1 PNG.
@@ -108,4 +109,17 @@ describe('the Word export, as the PDF shows it', () => {
     expect(p['word/footer1.xml']).toContain('w:instr=" PAGE "')
     expect(p['word/document.xml']).toMatch(/<w:sectPr[^>]*><w:footerReference w:type="default" r:id="rId\d+"\/>/)
   })
+
+  it('kTeX\'s elements without a PDF picture: tables as Word tables, drawings as pictures, lists as text - never LaTeX', async () => {
+    const doc = M.document([M.rawLatex(defaultWidgetText('invoice')), M.rawLatex(defaultWidgetText('chart')), M.rawLatex(defaultWidgetText('checklist'))])
+    const d = (await parts(doc, { drawingPng: async () => PNG }))['word/document.xml']
+    expect(d).toContain('<w:tbl>')
+    expect(d).toContain('<w:drawing>')
+    expect(d).toContain('☑')
+    expect(d).not.toMatch(/\\(?:begin|draw|node|definecolor)/)
+    // No way to make a picture: the element's name, not its code.
+    const plain = (await parts(M.document([M.rawLatex(defaultWidgetText('chart'))])))['word/document.xml']
+    expect(plain).toContain('[Chart]')
+  })
 })
+

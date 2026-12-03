@@ -36,6 +36,9 @@ import { docNames } from './languages.ts'
 import { inlineRawLook } from '../editor/inlineRawLook.ts'
 import { elegantKind, elegantLabel, elegantLook } from '../editor/elegantTheorems.ts'
 import { classSupportsChapter } from './model.ts'
+import { parseWidget, widgetExport, WIDGET_NAMES } from './widgets.ts'
+import { drawingSvgMarkup } from './drawSvg.ts'
+import * as Mdl from './model.ts'
 
 // Optional progress callback: (current_block, total_blocks).
 export type ProgressCallback = ((current: number, total: number) => void) | null
@@ -53,6 +56,15 @@ export interface DocxOptions {
   // (one per page it runs over), their size and left offset in points.
   // Absent or null: no picture, the block is written as it can be.
   blockPicture?: BlockPictureSource
+  // A drawing's SVG (one of kTeX's elements, its shapes as the page draws
+  // them) made a PNG, for an element whose PDF picture is not known.
+  drawingPng?: DrawingRasterizer
+}
+
+export type DrawingRasterizer = (svg: string, widthCm: number, heightCm: number) => Promise<Uint8Array | null>
+let drawingRasterizer: DrawingRasterizer | null = null
+export function setDrawingRasterizer(r: DrawingRasterizer | null): void {
+  drawingRasterizer = r
 }
 
 export type BlockPicture = { png: Uint8Array; widthPt: number; heightPt: number; leftPt: number }
@@ -1038,6 +1050,9 @@ const tableCell = (tbl: El, r: number, c: number) => pyIndex(tableCells(tbl), c 
 function setCellText(tc: El, s: string): void {
   tc.kids.filter((k) => k.tag !== 'w:tcPr').forEach(detach)
   const p = append(tc, new El('w:p'))
+  // Rows as close as LaTeX's tabular sets them, not the body's space
+  // after every paragraph.
+  append(append(p, new El('w:pPr')), new El('w:spacing', [['w:before', '20'], ['w:after', '20'], ['w:line', '240'], ['w:lineRule', 'auto']]))
   const r = append(p, new El('w:r'))
   setRunText(r, s)
 }
@@ -1650,9 +1665,36 @@ export async function exportDocx(doc: Document, baseDir: string, fs: FileAccess,
             addPicture(b, addRun(p), `latex-block-${i + 1}-${k + 1}.png`, pc.png, pc.widthPt / 72)
           })
         } else {
-          const para = b.addParagraph()
-          const run = addRun(para, block.text)
-          setFontName(run, 'Courier New')
+          // One of kTeX's elements, its PDF picture not known (no compile
+          // with SyncTeX): a table as a Word table, a drawing as a picture
+          // of the shapes the page draws, a list or quote as text - not
+          // its LaTeX.
+          const w = parseWidget(block.text)
+          const ex = w ? widgetExport(w) : null
+          if (w && ex) {
+            if (ex.title) setBold(addRun(b.addParagraph(), ex.title), true)
+            if (ex.table) {
+              const t = ex.table
+              if (t.title) setBold(addRun(b.addParagraph(), t.title), true)
+              const rows = [...(t.header ? [t.header] : []), ...t.rows.map(r => r.cells)]
+              if (rows.length) exportTable(b, Mdl.table({ rows, header: !!t.header, style: 'booktabs', caption: '', label: null }), undefined)
+              if (t.note) addRun(b.addParagraph(), t.note)
+            } else if (ex.drawing) {
+              const d = ex.drawing
+              let png: Uint8Array | null = null
+              try { png = await (options.drawingPng ?? drawingRasterizer)?.(drawingSvgMarkup(d), d.w, d.h) ?? null } catch { png = null }
+              const p = b.addParagraph()
+              append(getOrAddPPr(p), new El('w:jc', [['w:val', 'center']]))
+              if (png) addPicture(b, addRun(p), `element-${i + 1}.png`, png, Math.min(d.w / 2.54, 6.3))
+              else addRun(p, `[${WIDGET_NAMES[w.kind]}]`)
+            }
+            for (const line of ex.lines ?? []) addRun(b.addParagraph(), line)
+            if (!ex.table && !ex.drawing && !ex.lines?.length && !ex.title) addRun(b.addParagraph(), `[${WIDGET_NAMES[w.kind]}]`)
+          } else {
+            const para = b.addParagraph()
+            const run = addRun(para, block.text)
+            setFontName(run, 'Courier New')
+          }
         }
       }
     } else if (block.type === 'Frame') {
