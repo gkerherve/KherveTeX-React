@@ -1,5 +1,5 @@
 // Two decoration layers over the document: the page layout (layout.ts —
-import { nextAttendMark } from '../core/office.ts'
+import { officeToggle } from '../core/office.ts'
 import { captionText } from './convert.ts'
 import { compileAgainAt, topBlocks } from './noCompile.ts'
 // each block's font, margins, numbers and labels, recomputed on every
@@ -357,10 +357,10 @@ function buildDecorations(doc: PMNode, layout: DocLayout, anchors: readonly Page
             selectBlockAt(p)(view.state, view.dispatch)
             updateWidget<'checklist'>(d => { if (d.items[i]) d.items[i].done = !d.items[i].done })(view.state, view.dispatch)
           })(),
-          // An attendance mark clicked: the next one (present, absent, late, none).
+          // A box clicked (an attendance mark, a journal's or lesson plan's tick).
           cell: (row: number, col: number) => act(p => {
             selectBlockAt(p)(view.state, view.dispatch)
-            updateWidget<'attendance'>(d => { const r = d.rows[row]; if (!r) return; while (r.length <= col) r.push(''); r[col] = nextAttendMark(r[col]) })(view.state, view.dispatch)
+            updateWidget(d => { officeToggle(w.kind, d as unknown as Record<string, unknown>, row, col) })(view.state, view.dispatch)
           })(),
         })
         if (wraps) dom.classList.add('kt-widget-wrap', `kt-wrap-${(w.data as { position?: string }).position === 'left' ? 'left' : 'right'}`)

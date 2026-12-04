@@ -51,7 +51,7 @@ function table(t: TableSpec, onCell?: (row: number, col: number) => void): HTMLE
       if (onCell && r.toggles?.[i] && r.src !== undefined) {
         const src = r.src
         td.classList.add('kt-o-toggle')
-        td.title = tx('Click: present, absent, late, empty')
+        td.title = r.cells[i] === '☐' || r.cells[i]?.startsWith('☐') || r.cells[i]?.startsWith('✓') ? tx('Click to tick or untick') : tx('Click: present, absent, late, empty')
         td.addEventListener('mousedown', ev => { ev.preventDefault(); ev.stopPropagation(); onCell(src, i) })
       }
     })

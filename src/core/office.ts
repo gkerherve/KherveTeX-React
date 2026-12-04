@@ -96,9 +96,9 @@ export interface PriceListData { title: string; currency: string; note: string; 
 export interface TicketsData { style: 'event' | 'raffle'; event: string; when: string; where: string; price: string; first: number; count: number; color: string }
 export interface RotaData { title: string; days: string; rows: string[][]; key: string; color: string } // [person, shift per day...]
 // todo: the priorities' text; hours: [hour, note] for the schedule; notes: notes and gratitude.
-export interface DayJournalData { date: string; start: number; end: number; priorities: number; habits: string; color: string; todo?: string[]; hours?: string[][]; notes?: string }
-export interface WeekJournalData { week: string; goals: number; habits: string; color: string }
-export interface LessonPlanData { title: string; info: string; objectives: string; rows: string[][]; color: string } // [time, activity, resources]
+export interface DayJournalData { date: string; start: number; end: number; priorities: number; habits: string; color: string; todo?: string[]; hours?: string[][]; notes?: string; done?: number[]; habitsDone?: string[] }
+export interface WeekJournalData { week: string; goals: number; habits: string; color: string; ticks?: string[] } // ticks: 'goal:i' and 'day:habit' ticked
+export interface LessonPlanData { title: string; info: string; objectives: string; rows: string[][]; color: string; met?: number[] } // met: the objectives ticked // [time, activity, resources]
 export interface WorksheetData { title: string; lines: number; rows: string[][]; color: string } // [question, marks]
 export interface RubricData { title: string; levels: string; rows: string[][]; color: string } // [criterion, level 1..4]
 export interface GradeBookData { title: string; tasks: string; outOf: string; rows: string[][]; color: string } // [student, marks...]
@@ -343,7 +343,7 @@ export function tableLatex(t: TableSpec): string {
       if (s === '✓') return `\\textcolor[HTML]{${GOOD}}{\\ensuremath{\\checkmark}}`
       if (s === '✗') return `\\textcolor[HTML]{${BAD}}{\\ensuremath{\\boldsymbol{\\times}}}`
       // ☐ (a journal's boxes to tick): amssymb's square, the text font has none.
-      let v = tex(s).replaceAll('☐', '\\ensuremath{\\square}')
+      let v = (s === '✓' ? s : tex(s).replaceAll('✓', '\\ensuremath{\\checkmark}')).replaceAll('☐', '\\ensuremath{\\square}')
         // A line to write on (a run of _): a rule to the cell's end.
         .replace(/(?:\\_){8,}/g, '\\hrulefill')
       const col = r.colors?.[i]
@@ -1225,7 +1225,7 @@ const list = (s: string) => s.split(',').map(x => x.trim()).filter(Boolean)
 const W_ = (n: number) => '_'.repeat(Math.max(8, n))
 
 function lessonPlanTable(d: LessonPlanData): TableSpec {
-  const rows: TableRow[] = [{ cells: ['Learning objectives'], style: 'heading' }, ...lines(d.objectives).map(o => ({ cells: ['☐', o, ''] })),
+  const rows: TableRow[] = [{ cells: ['Learning objectives'], style: 'heading' }, ...lines(d.objectives).map((o, i) => ({ cells: [(d.met ?? []).includes(i) ? '✓' : '☐', o, ''], src: TICK.lesson + i, toggles: [true, false, false] })),
     { cells: ['Activities'], style: 'heading' }, ...d.rows.filter(r => r.some(c => (c ?? '').trim())).map(r => ({ cells: [r[0] ?? '', r[1] ?? '', r[2] ?? ''] })),
     { cells: ['Reflection: what went well, what to change'], style: 'heading' }, { cells: ['', W_(40), ''] }, { cells: ['', W_(40), ''] }]
   return { title: d.title, info: [[d.info], []], cols: [{ align: 'l' }, { align: 'l', width: 9 }, { align: 'l', width: 4.5 }], header: ['Minutes', 'Activity', 'Resources'], rows, color: d.color }
@@ -1301,6 +1301,26 @@ function readingListTable(d: ReadingListData): TableSpec {
     rows.push({ cells: [r[1] ?? '', r[2] ?? '', r[3] ?? ''] })
   }
   return { title: d.title, cols: [{ align: 'l', width: 4.5 }, { align: 'l', width: 8.5 }, { align: 'r' }], header: ['Author', 'Title', 'Year'], rows, color: d.color }
+}
+
+// The boxes ticked on the page (TableRow.src): which element row a click
+// was on, the ranges keeping each kind of row apart.
+const TICK = { priority: 0, habit: 100, goal: 200, day: 300, lesson: 400 }
+const flip = <T,>(list: T[] | undefined, v: T): T[] => { const l = [...(list ?? [])]; const i = l.indexOf(v); if (i >= 0) l.splice(i, 1); else l.push(v); return l }
+
+// A box clicked on the page: the element's data changed as a tick does
+// (true when it was one of its boxes).
+export function officeToggle(kind: string, d: Record<string, any>, src: number, col: number): boolean {
+  switch (kind) {
+    case 'attendance': { const r = d.rows?.[src]; if (!r) return false; while (r.length <= col) r.push(''); r[col] = nextAttendMark(r[col]); return true }
+    case 'lessonplan': d.met = flip(d.met, src - TICK.lesson); return true
+    case 'dayjournal':
+      if (src >= TICK.habit) { const h = (d.habits as string).split(',').map(x => x.trim()).filter(Boolean)[src - TICK.habit]; if (h) d.habitsDone = flip(d.habitsDone, h) } else d.done = flip(d.done, src - TICK.priority)
+      return true
+    case 'weekjournal':
+      d.ticks = flip(d.ticks, src >= TICK.day ? `${src - TICK.day}:${col - 2}` : `goal:${src - TICK.goal}`); return true
+  }
+  return false
 }
 
 // An attendance mark, in the order a click goes through them.
@@ -1383,7 +1403,7 @@ function dayJournalTable(d: DayJournalData): TableSpec {
   const rows: TableRow[] = [{ cells: ['Top priorities'], style: 'heading' }]
   // Each priority's text when typed in, a line to write on otherwise.
   const todo = (d.todo ?? []).map(x => x.trim())
-  for (let i = 0; i < Math.max(1, Math.min(8, d.priorities, Math.max(d.priorities, todo.filter(Boolean).length))); i++) rows.push({ cells: ['☐', todo[i] || '_'.repeat(60)] })
+  for (let i = 0; i < Math.max(1, Math.min(8, d.priorities, Math.max(d.priorities, todo.filter(Boolean).length))); i++) rows.push({ cells: [(d.done ?? []).includes(i) ? '✓' : '☐', todo[i] || '_'.repeat(60)], src: TICK.priority + i, toggles: [true, false] })
   rows.push({ cells: ['Schedule'], style: 'heading' })
   const a = Math.max(0, Math.min(23, Math.round(d.start))), b = Math.max(a + 1, Math.min(24, Math.round(d.end)))
   const notes = new Map((d.hours ?? []).map(([h, n]) => [Number.parseInt(h, 10), (n ?? '').trim()]))
@@ -1392,7 +1412,8 @@ function dayJournalTable(d: DayJournalData): TableSpec {
     rows.push({ cells: [`${String(h).padStart(2, '0')}:00`, n || '_'.repeat(60)], style: n ? 'normal' : 'muted' })
   }
   const habits = d.habits.split(',').map(x => x.trim()).filter(Boolean)
-  if (habits.length) { rows.push({ cells: ['Habits'], style: 'heading' }); rows.push({ cells: ['', habits.map(x => `☐ ${x}`).join('    ')] }) }
+  // Each habit a box of its own to tick.
+  if (habits.length) { rows.push({ cells: ['Habits'], style: 'heading' }); habits.forEach((x, i) => rows.push({ cells: [(d.habitsDone ?? []).includes(x) ? '✓' : '☐', x], src: TICK.habit + i, toggles: [true, false] })) }
   rows.push({ cells: ['Notes and gratitude'], style: 'heading' })
   const nl = lines(d.notes ?? '')
   for (const l of nl) rows.push({ cells: ['', l] })
@@ -1405,8 +1426,9 @@ function weekJournalTable(d: WeekJournalData): TableSpec {
   const habits = d.habits.split(',').map(x => x.trim()).filter(Boolean).slice(0, 5)
   const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
   const rows: TableRow[] = []
-  for (let i = 0; i < Math.max(0, Math.min(6, d.goals)); i++) rows.push({ cells: [i ? '' : 'Goals', `☐ ${'_'.repeat(34)}`, ...habits.map(() => '')] })
-  for (const day of days) rows.push({ cells: [day, '_'.repeat(38), ...habits.map(() => '☐')] })
+  const ticked = new Set(d.ticks ?? [])
+  for (let i = 0; i < Math.max(0, Math.min(6, d.goals)); i++) rows.push({ cells: [i ? '' : 'Goals', `${ticked.has(`goal:${i}`) ? '✓' : '☐'} ${'_'.repeat(34)}`, ...habits.map(() => '')], src: TICK.goal + i, toggles: [false, true, ...habits.map(() => false)] })
+  days.forEach((day, di) => rows.push({ cells: [day, '_'.repeat(38), ...habits.map((_, h) => (ticked.has(`${di}:${h}`) ? '✓' : '☐'))], src: TICK.day + di, toggles: [false, false, ...habits.map(() => true)] }))
   rows.push({ cells: ['Review', '_'.repeat(38), ...habits.map(() => '')], style: 'muted' })
   return { title: d.week, cols: [{ align: 'l' }, { align: 'l', width: 8.5 }, ...habits.map(() => ({ align: 'c' as const }))], header: ['', 'Plans', ...habits], rows, color: d.color }
 }
