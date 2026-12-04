@@ -46,8 +46,8 @@ export const CHEM_RING_TOOLS = [CHEM_BENZENE, CHEM_CYCLOHEXANE, CHEM_CYCLOPENTAN
 export const CHEM_PLACE_TOOLS = [...CHEM_RING_TOOLS, CHEM_ATOM]
 export const CHEM_TOOLS = [...CHEM_BOND_TOOLS, ...CHEM_PLACE_TOOLS, CHEM_CHAIN]
 export const ELEC_PLACE = 'elec_place', OPTICS_PLACE = 'optics_place', LABWARE_PLACE = 'labware_place',
-  FLOW_PLACE = 'flow_place', ARROW_PLACE = 'arrow_place', MATH_PLACE = 'math_place'
-export const PLACE_TOOLS = [ELEC_PLACE, OPTICS_PLACE, LABWARE_PLACE, FLOW_PLACE, ARROW_PLACE, MATH_PLACE]
+  FLOW_PLACE = 'flow_place', ARROW_PLACE = 'arrow_place', MATH_PLACE = 'math_place', SOLID_PLACE = 'solid_place'
+export const PLACE_TOOLS = [ELEC_PLACE, OPTICS_PLACE, LABWARE_PLACE, FLOW_PLACE, ARROW_PLACE, MATH_PLACE, SOLID_PLACE]
 
 // Parametric polygons created by dragging a bounding rect — all of these
 // are vertex polygons, so they explode into their edge lines.

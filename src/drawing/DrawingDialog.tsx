@@ -20,7 +20,7 @@ import {
   makePath, makePolygon, makeText, mapPt, matInvert, matMul, newScene, PENCIL, PICKER, POINTER, POLYGON_KINDS,
   PROTRACTOR, QUARTERCIRCLE, RECT, RECT_TOOLS, rectCenter, ROUNDRECT, sceneBoundingRect, SHAPE_TOOLS,
   setTextMetrics, snap as snapScene, TEXT, textBounds, TWO_POINT_TOOLS, vectorItems, BUCKET, ELEC_PLACE,
-  OPTICS_PLACE, MATH_PLACE, LABWARE_PLACE, ARROW_PLACE, CHEM_TOOLS, PLACE_TOOLS, DEFAULT_FONT_FAMILY,
+  OPTICS_PLACE, MATH_PLACE, LABWARE_PLACE, ARROW_PLACE, SOLID_PLACE, CHEM_TOOLS, PLACE_TOOLS, DEFAULT_FONT_FAMILY,
   TRIANGLE, RIGHT_TRIANGLE, DIAMOND, PARALLELOGRAM, TRAPEZOID, PENTAGON, HEXAGON, HEPTAGON, OCTAGON, STAR,
   STAR6, PLUS, CHEVRON, ARROW_RIGHT, LIGHTNING, HOUSE, flatten, curvePath, outlinePath,
   type BrushDict, type Cmd, type Dash, type GroupItem, type Item, type LineItem, type Mat, type PenDict, type Pt,
@@ -110,6 +110,7 @@ export const SYMBOL_LIBRARIES: [string, string, keyof typeof SYMBOL_MODULES, str
   ['maths', N_('Maths (axes, graphs, vectors)'), 'maths', MATH_PLACE],
   ['labware', N_('Lab glassware'), 'labware', LABWARE_PLACE],
   ['arrows', N_('Annotation arrows & callouts'), 'arrows', ARROW_PLACE],
+  ['solids3d', N_('3D objects (cube, cylinder, sphere, cone...)'), 'solids3d', SOLID_PLACE],
 ]
 
 export const CHEM_BONDS: [string, string][] = [[CHEM_SINGLE, N_('Single bond')], [CHEM_CHAIN, N_('Chain')],
@@ -238,7 +239,7 @@ function DrawingDialog({ imagesDir, existing, close, start }: Props) {
   const fileInput = useRef<HTMLInputElement>(null)
   const colorInput = useRef<HTMLInputElement>(null)
   const colorTarget = useRef<(c: string) => void>(() => {})
-  const [ui, setUi] = useState({ showGrid: true, snap: false, gridMm: 5, rulers: false })
+  const [ui, setUi] = useState({ showGrid: true, snap: true, gridMm: 5, rulers: false })
   const [loaded, setLoaded] = useState(existing === null)
 
   // ---- history (one snapshot per change, as _capture_change) ----
@@ -276,11 +277,11 @@ function DrawingDialog({ imagesDir, existing, close, start }: Props) {
             if (suffix(src) === '.svg') {
               const s = loadSvg(text)
               // The editor always uses its own grid defaults.
-              Object.assign(s, { showGrid: true, snap: false, gridMm: 5, infinite: true })
+              Object.assign(s, { showGrid: true, snap: true, gridMm: 5, infinite: true })
               sceneRef.current = s
             } else {
               const s = newScene(900, 600)
-              Object.assign(s, { showGrid: true, snap: false, gridMm: 5, infinite: true })
+              Object.assign(s, { showGrid: true, snap: true, gridMm: 5, infinite: true })
               loadLegacyJson(s, JSON.parse(text))
               sceneRef.current = s
             }
@@ -289,7 +290,7 @@ function DrawingDialog({ imagesDir, existing, close, start }: Props) {
           }
         }
       } else {
-        Object.assign(sceneRef.current, { showGrid: true, snap: false, gridMm: 5, infinite: true })
+        Object.assign(sceneRef.current, { showGrid: true, snap: true, gridMm: 5, infinite: true })
       }
       if (!alive) return
       history.current = [snapshot()]
@@ -930,18 +931,32 @@ function DrawingDialog({ imagesDir, existing, close, start }: Props) {
     setSel(spawn(sceneRef.current, copyDicts(sel), 20))
     capture()
   }
-  const group = () => {
-    const g = groupItems(sceneRef.current, sel)
+  const group = (items: Item[] = sel) => {
+    const g = groupItems(sceneRef.current, items)
     if (g) { setSel([g]); capture() }
   }
-  const ungroup = () => {
-    const groups = sel.filter((it): it is GroupItem => it.type === 'group')
+  const ungroup = (items: Item[] = sel) => {
+    const groups = items.filter((it): it is GroupItem => it.type === 'group')
     if (!groups.length) return
     setSel(ungroupItems(sceneRef.current, groups))
     capture()
   }
-  const explode = () => {
-    const created = explodeItems(sceneRef.current, sel)
+  // Explode: a group comes apart into its single shapes, all levels
+  // down; a shape breaks into its edges.
+  const explode = (from: Item[] = sel) => {
+    let items = from
+    let groups = items.filter((it): it is GroupItem => it.type === 'group')
+    if (groups.length) {
+      while (groups.length) {
+        const freed = ungroupItems(sceneRef.current, groups)
+        items = [...items.filter(it => it.type !== 'group'), ...freed]
+        groups = items.filter((it): it is GroupItem => it.type === 'group')
+      }
+      setSel(items)
+      capture()
+      return
+    }
+    const created = explodeItems(sceneRef.current, from)
     if (created.length) { setSel(created); capture() }
   }
   const mirror = (h: boolean) => { if (sel.length) { sel.forEach(it => mirrorItem(it, h)); capture() } }
@@ -1087,9 +1102,21 @@ function DrawingDialog({ imagesDir, existing, close, start }: Props) {
     if (tool === CHEM_CHAIN) { chain.current = null; setPreview([]); return }
     if (tool === PROTRACTOR) { angle.current = null; setPreview([]); return }
     const it = topAt(toScene(ev))
-    if (!it) return
-    if (!sel.includes(it)) setSel([it])
     const ic = (n: string) => <PaintIcon name={n} size={18} />
+    // Grouping, whatever was right-clicked: Group needs two shapes or more,
+    // Ungroup a group among them.
+    const now = it ? (sel.includes(it) ? sel : [it]) : sel
+    const grouping: MenuEntry[] = [
+      { label: N_('Group'), icon: ic('group'), action: () => group(now), disabled: now.length < 2 },
+      { label: N_('Ungroup'), icon: ic('ungroup'), action: () => ungroup(now), disabled: !now.some(x => x.type === 'group') },
+      { label: now.some(x => x.type === 'group') ? N_('Explode (into single shapes)') : N_('Explode (into its edges)'), icon: ic('explode'), action: () => explode(now), disabled: !now.length },
+    ]
+    if (!it) {
+      // An empty spot: select, paste and group.
+      void showMenu([{ label: N_('Select all'), action: selectAll }, { label: N_('Paste'), action: paste }, '-', ...grouping], ev.clientX, ev.clientY)
+      return
+    }
+    if (!sel.includes(it)) setSel([it])
     const entries: MenuEntry[] = []
     if (it.type === 'text') entries.push({ label: N_('Edit text'), action: () => setEditing(it) })
     entries.push({ label: N_('Rotate'), icon: ic('rotate'), action: () => { setSel([it]); setRotateTarget(it); centerOrigin(it) } },
@@ -1101,9 +1128,7 @@ function DrawingDialog({ imagesDir, existing, close, start }: Props) {
     }
     entries.push('-', { label: N_('Flip horizontal'), icon: ic('flip_h'), action: () => mirror(true) },
       { label: N_('Flip vertical'), icon: ic('flip_v'), action: () => mirror(false) })
-    if (it.type === 'group') entries.push({ label: N_('Ungroup'), icon: ic('ungroup'), action: ungroup })
-    else entries.push({ label: N_('Group selection'), icon: ic('group'), action: group },
-      { label: N_('Break into edges'), icon: ic('explode'), action: explode })
+    entries.push('-', ...grouping)
     void showMenu(entries, ev.clientX, ev.clientY)
   }
 
@@ -1200,9 +1225,9 @@ function DrawingDialog({ imagesDir, existing, close, start }: Props) {
     ['forward', N_('Bring forward (Ctrl+])'), () => doReorder('forward')],
     ['backward', N_('Send backward (Ctrl+[)'), () => doReorder('backward')],
     ['back', N_('Send to back (Ctrl+Shift+[)'), () => doReorder('back')],
-    ['group', N_('Group (Ctrl+G)'), group], ['ungroup', N_('Ungroup (Ctrl+Shift+G)'), ungroup],
+    ['group', N_('Group (Ctrl+G)'), () => group()], ['ungroup', N_('Ungroup (Ctrl+Shift+G)'), () => ungroup()],
     ['flip_h', N_('Flip horizontal'), () => mirror(true)], ['flip_v', N_('Flip vertical'), () => mirror(false)],
-    ['rotate', N_('Rotate (drag the round handle)'), rotateMode], ['explode', N_('Break shape into its edges'), explode],
+    ['rotate', N_('Rotate (drag the round handle)'), rotateMode], ['explode', N_('Explode: a group into single shapes, a shape into its edges'), () => explode()],
     ['duplicate', N_('Duplicate (Ctrl+D)'), duplicate], ['delete', N_('Delete (Del)'), deleteSelection],
   ]
   const fillMenu = (ev: React.MouseEvent) => {

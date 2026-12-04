@@ -9,6 +9,7 @@ import * as optics from './paintSymOptics.ts'
 import * as maths from './paintSymMaths.ts'
 import * as labware from './paintSymLabware.ts'
 import * as arrows from './paintSymArrows.ts'
+import * as solids3d from './paintSym3d.ts'
 
 // One shape-spec dict (the AI/example format): "shape" plus its geometry
 // and style keys, in the order the Python builder writes them.
@@ -25,7 +26,7 @@ export interface SymbolModule {
   buildSpecs(name: string, w: number, h: number): SymbolSpec[]
 }
 
-export const SYMBOL_MODULES = { flowchart, electrical, optics, maths, labware, arrows } satisfies Record<
+export const SYMBOL_MODULES = { flowchart, electrical, optics, maths, labware, arrows, solids3d } satisfies Record<
   string,
   SymbolModule
 >

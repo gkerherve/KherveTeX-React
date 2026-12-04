@@ -891,12 +891,27 @@ export function ToolSearch({ onGo = h => window.dispatchEvent(new CustomEvent('k
   const [q, setQ] = useState('')
   const [open, setOpen] = useState(false)
   const [sel, setSel] = useState(0)
-  const hits = searchTools(q)
+  // The tools found before, latest first: shown when the box is clicked
+  // while empty, one click to go there again (remembered across sessions).
+  const [recent, setRecent] = useState<ToolHit[]>(() => {
+    const r = setting('tool_search_recent', [] as ToolHit[])
+    return Array.isArray(r) ? r.filter(h => h && typeof h.label === 'string').slice(0, 8) : []
+  })
+  const empty = !q.trim()
+  const hits = empty ? recent : searchTools(q)
   const go = (h: ToolHit | undefined) => {
     if (!h) return
     setOpen(false); setQ('')
+    const next = [h, ...recent.filter(x => !(x.label === h.label && x.where === h.where))].slice(0, 8)
+    setRecent(next)
+    setSetting('tool_search_recent', next)
     onGo(h)
   }
+  const forget = () => { setRecent([]); setSetting('tool_search_recent', []) }
+  // Leaving the box closes the list a moment later (a click on a hit
+  // lands first); coming back cancels that.
+  const closing = useRef(0)
+  const reopen = () => { clearTimeout(closing.current); setOpen(true) }
   return (
     <div className='rb-search'>
       <svg width='13' height='13' viewBox='0 0 13 13' aria-hidden='true' className='rb-search-glass'>
@@ -904,16 +919,18 @@ export function ToolSearch({ onGo = h => window.dispatchEvent(new CustomEvent('k
         <path d='M8.6 8.6 L12 12' stroke='currentColor' strokeWidth='1.5' strokeLinecap='round' /></svg>
       <input type='search' placeholder={t('Search tools')} aria-label={t('Search tools')} value={q}
         onChange={e => { setQ(e.target.value); setSel(0); setOpen(true) }}
-        onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)}
+        onFocus={reopen} onMouseDown={reopen} onBlur={() => { closing.current = window.setTimeout(() => setOpen(false), 150) }}
         onKeyDown={e => {
           if (e.key === 'ArrowDown') { e.preventDefault(); setSel(i => Math.min(hits.length - 1, i + 1)) }
           else if (e.key === 'ArrowUp') { e.preventDefault(); setSel(i => Math.max(0, i - 1)) }
           else if (e.key === 'Enter') { e.preventDefault(); go(hits[sel]) }
           else if (e.key === 'Escape') { setQ(''); setOpen(false); (e.target as HTMLInputElement).blur() }
         }} />
-      {open && q.trim() && (
+      {open && (!empty || recent.length > 0) && (
         <div className='rb-search-list' role='listbox'>
-          {!hits.length && <div className='rb-search-none'>{t('No tool matches “{0}”.', q)}</div>}
+          {empty && <div className='rb-search-recent'><span>{t('Recent')}</span>
+            <button type='button' onMouseDown={e => { e.preventDefault(); forget() }}>{t('Clear')}</button></div>}
+          {!empty && !hits.length && <div className='rb-search-none'>{t('No tool matches “{0}”.', q)}</div>}
           {hits.map((h, i) => (
             <div key={h.label + h.where} role='option' aria-selected={i === sel}
               className={'rb-search-hit' + (i === sel ? ' on' : '')}

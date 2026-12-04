@@ -91,6 +91,9 @@ const DRAW: Record<string, () => ReactNode> = {
   maths: () => <><L a={[3, 21]} b={[21, 21]} w={1.3} /><L a={[3, 21]} b={[3, 3]} w={1.3} />
     <Pth d='M4,19 C9,19 10,4 13,4 C16,4 17,17 21,17' s={ACCENT} /></>,
   arrows: () => <Pth d='M5.5,3 H18.5 A3,3 0 0 1 21.5,6 V12 A3,3 0 0 1 18.5,15 H12 L6,21 L7,15 H5.5 A3,3 0 0 1 2.5,12 V6 A3,3 0 0 1 5.5,3 Z' w={1.4} fill={SOFT} />,
+  // A cube in three tones, for the 3D objects.
+  solids3d: () => <><Poly p={[[3, 8], [9, 3], [21, 3], [15, 8]]} w={1.2} fill='#cfe0f5' />
+    <Poly p={[[3, 8], [15, 8], [15, 21], [3, 21]]} w={1.2} fill='#7fa8dc' /><Poly p={[[15, 8], [21, 3], [21, 16], [15, 21]]} w={1.2} fill='#4a78b4' /></>,
   labware: () => <><Poly p={[[9, 2.5], [9, 9], [3.5, 20], [4.5, 21.5], [19.5, 21.5], [20.5, 20], [15, 9], [15, 2.5]]} w={1.4} fill={SOFT} />
     <L a={[6.5, 15.5]} b={[17.5, 15.5]} s={ACCENT} w={1.2} /></>,
   chemistry: () => <><Poly p={Array.from({ length: 6 }, (_, k) => [12 + 8.5 * Math.cos((90 + 60 * k) * Math.PI / 180), 12 + 8.5 * Math.sin((90 + 60 * k) * Math.PI / 180)] as P)} w={1.4} />

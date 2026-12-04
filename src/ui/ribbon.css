@@ -599,3 +599,8 @@ body.kt-larger-controls .ribbon { zoom: 1.18; }
 /* Right-to-left interface (Urdu): font names and numbers stay left to
    right in their boxes, so a long name is cut at its end, not its start. */
 [dir='rtl'] .rb-combo input, [dir='rtl'] .rb-combo-value, [dir='rtl'] .rb-spin input { direction: ltr; text-align: left; }
+
+/* Search tools: the tools found before, when the box is empty. */
+.rb-search-recent { display: flex; justify-content: space-between; align-items: center; padding: 4px 10px 2px; font-size: 11px; color: #6b7a90; text-transform: uppercase; letter-spacing: 0.04em; }
+.rb-search-recent button { border: 0; background: none; color: #1f6fb5; font-size: 11px; cursor: pointer; text-transform: none; letter-spacing: 0; }
+.rb-search-recent button:hover { text-decoration: underline; }

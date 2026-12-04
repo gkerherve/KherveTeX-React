@@ -84,8 +84,21 @@ const modules = SYMBOL_MODULES as Record<string, SymbolModule>
 
 describe('symbol libraries', () => {
   it('cover the same libraries in the same order', () => {
-    expect(Object.keys(modules)).toEqual(Object.keys(golden.symbols))
+    // The Python app's libraries first, in its order; kTeX's own after.
+    const g = Object.keys(golden.symbols)
+    expect(Object.keys(modules).slice(0, g.length)).toEqual(g)
     for (const [lib, mod] of Object.entries(modules)) expect(mod.NAME).toBe(lib)
+  })
+
+  it('3D objects (kTeX\'s own): every one builds shaded faces inside its box', () => {
+    const m = modules.solids3d
+    for (const name of Object.keys(m.SIZES)) {
+      const [w, h] = m.sizeMm(name)
+      const specs = m.buildSpecs(name, w, h)
+      expect(specs.length, name).toBeGreaterThan(1)
+      expect(specs.some(sp => sp.fill && sp.fill !== 'none'), name).toBe(true)
+    }
+    expect(m.CATEGORIES!.flatMap(c => c[1]).sort()).toEqual(Object.keys(m.SIZES).sort())
   })
 
   describe.each(Object.keys(golden.symbols))('%s', (lib) => {
