@@ -17,6 +17,8 @@ export function officeDialog(title: string, fields: OfficeField[], grids: GridSp
     function Dlg() {
       const [v, setV] = useState<Record<string, string>>(Object.fromEntries(fields.map(f => [f.key, f.value])))
       const [gs, setGs] = useState<string[][][]>(grids.map(g => g.rows.map(r => g.cols.map((_, i) => r[i] ?? ''))))
+      // A row being dragged by its grip: its grid, where it was, where it would go.
+      const [drag, setDrag] = useState<{ g: number; from: number; over: number } | null>(null)
       const setRow = (g: number, f: (rows: string[][]) => string[][]) => setGs(a => a.map((rows, i) => (i === g ? f(rows) : rows)))
       const mini = (label: string, on: () => void, tip: string, danger = false) =>
         <button type='button' className={'nb-mini' + (danger ? ' nb-danger' : '')} title={tip} onClick={on}>{label}</button>
@@ -46,10 +48,20 @@ export function officeDialog(title: string, fields: OfficeField[], grids: GridSp
                 <div className='nb-kind'>{t(g.label)}</div>
                 {g.help && <small className='of-help'>{t(g.help)}</small>}
                 <table className='of-grid'>
-                  <thead><tr>{g.cols.map(c => <th key={c.name}>{t(c.name)}</th>)}<th /></tr></thead>
+                  <thead><tr><th />{g.cols.map(c => <th key={c.name}>{t(c.name)}</th>)}<th /></tr></thead>
                   <tbody>
                     {gs[gi].map((r, ri) => (
-                      <tr key={ri}>
+                      <tr key={ri} className={drag && drag.g === gi && drag.over === ri && drag.from !== ri ? (drag.from < ri ? 'of-drop-after' : 'of-drop-before') : ''}
+                        onDragOver={e => { if (drag?.g !== gi) return; e.preventDefault(); if (drag.over !== ri) setDrag({ ...drag, over: ri }) }}
+                        onDrop={e => {
+                          e.preventDefault()
+                          if (drag?.g === gi && drag.from !== ri) setRow(gi, rows => { const n = [...rows]; const [x] = n.splice(drag.from, 1); n.splice(ri, 0, x); return n })
+                          setDrag(null)
+                        }}>
+                        {/* Drag a row by its grip to any place (a part of an equation, a line of a table). */}
+                        <td className='of-grip' draggable title={t('Drag to move this row')}
+                          onDragStart={e => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(ri)); setDrag({ g: gi, from: ri, over: ri }) }}
+                          onDragEnd={() => setDrag(null)}>⋮⋮</td>
                         {g.cols.map((c, ci) => (
                           <td key={ci}>
                             {c.options
