@@ -9,7 +9,7 @@ describe('Finance: quote, expense claim, timesheet', () => {
   it('each renders as a table and writes LaTeX', () => {
     for (const k of NEW) {
       expect(officeRender(k, OFFICE_DEFAULTS[k]).table, k).toBeTruthy()
-      expect(officeLatex(k, OFFICE_DEFAULTS[k]), k).toContain('\\begin{tabular}')
+      expect(officeLatex(k, OFFICE_DEFAULTS[k]), k).toContain('\\begin{tabularx}{\\linewidth}')
     }
   })
   it('a quote adds up as an invoice does and says until when it is valid', () => {

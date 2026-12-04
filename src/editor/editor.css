@@ -1181,7 +1181,8 @@ pre.kt-raw-widget.ProseMirror-selectednode + p > .kt-widget-wrap .kt-widget-tag,
 /* As core/office.ts prints them: \small text, rows of 1.15 baselines
    (\arraystretch), \tabcolsep 5pt, booktabs' room around its rules; the
    title \large over a \smallskip, the details at the body's size. */
-.kt-o-table { font-size: 0.91em; margin: -17px 0 -7px; }
+.kt-o-table { font-size: 0.91em; margin: -2px 0 -7px; }
+.kt-o-wl { display: inline-block; width: calc(100% - 2.5em); border-bottom: 0.6px solid #666; vertical-align: baseline; height: 0.9em; }
 .kt-widget-agenda .kt-o-table { margin: -8px 0 2px; }
 /* Drawings whose printed box differs from the drawn one (axis labels, a chemfig's depth). */
 .kt-widget-mccabe .kt-widget-body { margin: -16px 0; }
@@ -1190,10 +1191,10 @@ pre.kt-raw-widget.ProseMirror-selectednode + p > .kt-widget-wrap .kt-widget-tag,
 .kt-widget-notebook .kt-widget-body { margin: 2.5px 0; }
 .kt-widget-formfields .kt-widget-body { margin: -8.5px 0; }
 .kt-w-scheme { margin: 20px 0 36px; }
-.kt-o-title { font-weight: 700; font-size: 1.32em; line-height: 1.25; margin-bottom: 4px; }
-.kt-o-info { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 8px; font-size: 1.1em; line-height: var(--kt-line, normal); }
-.kt-o-table table { border-collapse: collapse; border-top: 1.3px solid #222; border-bottom: 1.3px solid #222; margin: 0 auto 0 0; }
-.kt-o-table th, .kt-o-table td { line-height: 1.43; padding: 0 6.67px; vertical-align: top; }
+.kt-o-title { font-weight: 700; font-size: 1.6em; line-height: 1.25; margin-bottom: 16px; }
+.kt-o-info { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 45px; font-size: 1.1em; line-height: var(--kt-line, normal); }
+.kt-o-table table { border-collapse: collapse; border-top: 1.3px solid #222; border-bottom: 1.3px solid #222; margin: 0 auto 0 0; width: 100%; }
+.kt-o-table th, .kt-o-table td { line-height: 1.8; padding: 0 8px; vertical-align: top; }
 .kt-o-table th { background: color-mix(in srgb, var(--kO) 12%, white); border-bottom: 0.8px solid #222; font-weight: 700; padding-top: 4px; padding-bottom: 2.5px; background-clip: content-box; }
 .kt-o-table tbody tr:first-child td { padding-top: 4px; }
 .kt-o-table tbody tr:last-child td { padding-bottom: 2.5px; }
@@ -1204,7 +1205,8 @@ pre.kt-raw-widget.ProseMirror-selectednode + p > .kt-widget-wrap .kt-widget-tag,
 .kt-o-table tr.kt-o-total + tr td { padding-top: 4px; }
 .kt-o-table tbody tr.kt-o-total:last-child td { padding-bottom: 6px; }
 .kt-o-table tr.kt-o-muted td { color: #777; }
-.kt-o-note { font-size: 0.913em; line-height: 1.2; color: #777; margin-top: 4px; }
+.kt-o-note { font-size: 1em; line-height: 1.35; color: #777; margin-top: 30px; }
+.kt-o-sign { font-size: 1em; line-height: 1.35; margin-top: 60px; display: flex; flex-direction: column; gap: 38px; }
 
 /* ----- The placement button on a figure or table ([H], [htbp]...) ----- */
 .kt-figure, .kt-table-wrap { position: relative; }

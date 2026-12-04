@@ -258,16 +258,20 @@ export interface TableSpec {
 export function tableLatex(t: TableSpec): string {
   const C = hex(t.color)
   const n = t.cols.length
-  const spec = t.cols.map(c => c.width ? `>{\\raggedright\\arraybackslash}p{${c.width}cm}` : c.align).join('')
+  // tabularx across the text width: the wrapping columns (or the first
+  // left one) share what the others leave.
+  const wide = t.cols.some(c => c.width) ? (c: TableSpec['cols'][number]) => !!c.width : (c: TableSpec['cols'][number]) => c === t.cols.find(x => x.align === 'l')
+  const spec = t.cols.map(c => wide(c) ? '>{\\raggedright\\arraybackslash}X' : c.align).join('')
   // In a minipage: the title, the details and the table stay on one page.
   const out = [`\\begingroup\\definecolor{kO}{HTML}{${C}}\\par\\medskip\\noindent\\begin{minipage}{\\linewidth}`]
-  if (t.title) out.push(`{\\large\\bfseries\\color{kO}${tex(t.title)}}\\par\\smallskip\\noindent`)
+  if (t.title) out.push(`{\\Large\\bfseries\\color{kO}${tex(t.title)}}\\par\\bigskip\\noindent`)
   if (t.info) {
     const block = (ls: string[], align: string) => ls.length
       ? `\\begin{minipage}[t]{0.48\\linewidth}${align}${ls.map((l, i) => (i === 0 ? `\\textbf{${tex(l)}}` : tex(l))).join('\\\\')}\\end{minipage}` : `\\begin{minipage}[t]{0.48\\linewidth}\\mbox{}\\end{minipage}`
-    out.push(`${block(t.info[0], '\\raggedright ')}\\hfill${block(t.info[1], '\\raggedleft ')}\\par\\medskip\\noindent`)
+    out.push(`${block(t.info[0], '\\raggedright ')}\\hfill${block(t.info[1], '\\raggedleft ')}\\par\\vspace{1.2cm}\\noindent`)
   }
-  out.push(`{\\small\\setlength{\\tabcolsep}{5pt}\\renewcommand{\\arraystretch}{1.15}\\begin{tabular}{${spec}}`, '\\toprule')
+  // Across the text width, the columns spread out, rows with room.
+  out.push(`{\\setlength{\\tabcolsep}{6pt}\\renewcommand{\\arraystretch}{1.45}\\begin{tabularx}{\\linewidth}{${spec}}`, '\\toprule')
   if (t.header) out.push(`\\rowcolor{kO!12}${t.header.map(h => `\\textbf{${tex(h)}}`).join(' & ')} \\\\`, '\\midrule')
   for (const r of t.rows) {
     const cell = (s: string, i: number) => {
@@ -277,6 +281,8 @@ export function tableLatex(t: TableSpec): string {
       if (s === '✗') return `\\textcolor[HTML]{${BAD}}{\\ensuremath{\\boldsymbol{\\times}}}`
       // ☐ (a journal's boxes to tick): amssymb's square, the text font has none.
       let v = tex(s).replaceAll('☐', '\\ensuremath{\\square}')
+        // A line to write on (a run of _): a rule to the cell's end.
+        .replace(/(?:\\_){8,}/g, '\\hrulefill')
       const col = r.colors?.[i]
       if (col) v = `\\textcolor[HTML]{${hex(col)}}{${v}}`
       if (r.style === 'subtotal' || r.style === 'total' || r.style === 'heading') v = `\\textbf{${v}}`
@@ -292,9 +298,15 @@ export function tableLatex(t: TableSpec): string {
     out.push(`${r.cells.map(cell).join(' & ')} \\\\`)
     if (r.style === 'total') out.push('\\midrule[0.8pt]')
   }
-  out.push('\\bottomrule', '\\end{tabular}}\\par')
-  // A note's lines (a signature line under the terms) each on its own.
-  if (t.note) out.push(`\\smallskip\\noindent{\\footnotesize\\raggedright\\color{gray}${t.note.split('\n').map(tex).join('\\\\[3pt]\n')}\\par}`)
+  out.push('\\bottomrule', '\\end{tabularx}}\\par')
+  // The note under the table, and a signature line (\_\_\_) well below
+  // it, with room to sign.
+  if (t.note) {
+    const ls = t.note.split('\n')
+    const sig = ls.filter(l => /_{5,}/.test(l)), text = ls.filter(l => !/_{5,}/.test(l))
+    if (text.length) out.push(`\\vspace{0.8cm}\\noindent{\\small\\raggedright\\color{gray}${text.map(tex).join('\\\\[4pt]\n')}\\par}`)
+    if (sig.length) out.push(`\\vspace{1.6cm}\\noindent{\\small\\raggedright ${sig.map(tex).join('\\\\[1cm]\n')}\\par}`)
+  }
   out.push('\\end{minipage}\\par\\medskip\\endgroup')
   return out.join('\n')
 }
@@ -1474,7 +1486,7 @@ export function officePackages(kinds: Set<string>): string[] {
   const used = OFFICE_KINDS.filter(k => kinds.has(k))
   if (!used.length) return pk
   pk.push('xcolor')
-  if (used.some(k => officeRender(k, OFFICE_DEFAULTS[k]).table)) pk.push('booktabs', 'array', 'colortbl')
+  if (used.some(k => officeRender(k, OFFICE_DEFAULTS[k]).table)) pk.push('booktabs', 'array', 'colortbl', 'tabularx')
   if (used.some(k => { const o = officeRender(k, OFFICE_DEFAULTS[k]); return o.drawing && !o.latex }) || ['labels', 'envelope', 'cards', 'tickets'].some(k => kinds.has(k))) pk.push('tikz')
   if (kinds.has('formfields')) pk.push('hyperref')
   if (kinds.has('compare')) pk.push('amssymb', 'amsmath')

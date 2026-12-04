@@ -35,6 +35,8 @@ function table(t: TableSpec): HTMLElement {
     if (r.style === 'heading') { const td = tr.insertCell(); td.colSpan = t.cols.length; td.textContent = r.cells[0] ?? ''; td.style.color = C; continue }
     r.cells.forEach((c, i) => {
       const td = tr.insertCell(); td.textContent = c
+      // A line to write on (a run of _), as the PDF's rule to the cell's end.
+      if (/_{8,}/.test(c)) { td.textContent = c.replace(/_{8,}/g, '').trimEnd() + ' '; const w = document.createElement('span'); w.className = 'kt-o-wl'; td.appendChild(w) }
       const a = t.cols[i]?.align
       td.style.textAlign = a === 'r' ? 'right' : a === 'c' ? 'center' : 'left'
       // A column of a set width (cm) wraps at it; the others never wrap,
@@ -47,7 +49,12 @@ function table(t: TableSpec): HTMLElement {
     })
   }
   box.appendChild(tb)
-  if (t.note) { const n = document.createElement('div'); n.className = 'kt-o-note'; n.style.whiteSpace = 'pre-line'; n.textContent = t.note; box.appendChild(n) }
+  // The note, and its signature lines well below it (as tableLatex).
+  if (t.note) {
+    const ls = t.note.split('\n'), sig = ls.filter(l => /_{5,}/.test(l)), text = ls.filter(l => !/_{5,}/.test(l))
+    if (text.length) { const n = document.createElement('div'); n.className = 'kt-o-note'; n.style.whiteSpace = 'pre-line'; n.textContent = text.join('\n'); box.appendChild(n) }
+    if (sig.length) { const n = document.createElement('div'); n.className = 'kt-o-sign'; for (const l of sig) { const d = document.createElement('div'); d.textContent = l; n.appendChild(d) } box.appendChild(n) }
+  }
   return box
 }
 
