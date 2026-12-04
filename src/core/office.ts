@@ -54,7 +54,7 @@ export const OFFICE_NAMES: Record<OfficeKind, string> = {
   classtimetable: 'Class Timetable', reportcomments: 'Report Comments', moduleoutline: 'Module Outline', assessbrief: 'Assessment Brief',
   markscheme: 'Marking Scheme', readinglist: 'Reading List', attendance: 'Attendance Sheet',
   exampaper: 'Exam Paper', quiz: 'Quiz with Answers', reportcards: 'Report Cards', autotimetable: 'Timetable from a list', infographic: 'Infographic',
-  epigraph: 'Epigraph', poem: 'Poem', chaptoc: 'Chapter Contents', endnotes: 'Notes (Endnotes)',
+  epigraph: 'Epigraph', poem: 'Poem', chaptoc: 'Chapter TOC', endnotes: 'Endnotes',
   floorplan: 'Floor Plan', titleblock: 'Title Block', scalebar: 'Scale & North', rooms: 'Room Schedule', revisions: 'Revisions',
   ...FIELD_NAMES,
   ...FANCY_NAMES,

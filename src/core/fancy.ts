@@ -20,9 +20,9 @@ export const FANCY_KINDS = ['wordart', 'ornament', 'dirtree', 'sheet', 'barcode'
 export type FancyKind = typeof FANCY_KINDS[number]
 
 export const FANCY_NAMES: Record<FancyKind, string> = {
-  wordart: 'Text Effects', ornament: 'Ornament', dirtree: 'Folder Tree', sheet: 'Spreadsheet Table', barcode: 'Barcode',
+  wordart: 'Text Effects', ornament: 'Ornament', dirtree: 'Folder Tree', sheet: 'Spreadsheet', barcode: 'Barcode',
   mindmap: 'Mind Map', tree: 'Tree Diagram', annoteq: 'Annotated Equation', construct: 'Compass Construction', solid3d: '3D Shapes',
-  umlclass: 'UML Class Diagram', sequence: 'Sequence Diagram', chess: 'Chess Board', animals: 'Cute Animals',
+  umlclass: 'UML Class Diagram', sequence: 'Sequence Diagram', chess: 'Chess Board', animals: 'Cute',
   molecule3d: '3D Molecule', crystal: 'Unit Cell',
 }
 
