@@ -10,7 +10,13 @@ import { openDialog } from './dialogHost'
 import { N_, t } from '../../i18n'
 import './notebookDialog.css'
 
-export interface NotebookForm { date: string; title: string; sections: { heading: string; text: string }[] }
+export interface NotebookForm {
+  date: string; title: string; sections: { heading: string; text: string }[]
+  entry: string; page: string; time: string; author: string; continued_from: string; continued_on: string
+}
+type Ref = 'entry' | 'page' | 'time' | 'author' | 'continued_from' | 'continued_on'
+const REFS: [Ref, string, number][] = [['entry', N_('Entry no.'), 60], ['page', N_('Page'), 60], ['time', N_('Time'), 70], ['author', N_('Author'), 170],
+  ['continued_from', N_('Continued from'), 110], ['continued_on', N_('Continued on'), 110]]
 
 type Block = { kind: 'p'; text: string } | { kind: 'ul' | 'ol'; items: string[] } | { kind: 'check'; items: [boolean, string][] } | { kind: 'table'; rows: string[][] }
 interface Section { heading: string; blocks: Block[] }
@@ -53,6 +59,7 @@ export function notebookDialog(form: NotebookForm, focusNew = false): Promise<No
     function Dlg() {
       const [date, setDate] = useState(form.date)
       const [title, setTitle] = useState(form.title)
+      const [refs, setRefs] = useState<Record<Ref, string>>(() => Object.fromEntries(REFS.map(([k]) => [k, form[k]])) as Record<Ref, string>)
       const [secs, setSecs] = useState<Section[]>(() => {
         const s = form.sections.map(x => ({ heading: x.heading, blocks: toBlocks(x.text) }))
         return focusNew ? [...s, { heading: '', blocks: [fresh('p')] }] : s
@@ -60,7 +67,7 @@ export function notebookDialog(form: NotebookForm, focusNew = false): Promise<No
       const upd = (i: number, f: (s: Section) => Section) => setSecs(ss => ss.map((s, j) => (j === i ? f(s) : s)))
       const updBlock = (i: number, k: number, f: (b: Block) => Block) => upd(i, s => ({ ...s, blocks: s.blocks.map((b, j) => (j === k ? f(b) : b)) }))
       const move = <T,>(a: T[], i: number, d: number) => { const b = [...a]; const j = i + d; if (j < 0 || j >= b.length) return a; [b[i], b[j]] = [b[j], b[i]]; return b }
-      const ok = () => close({ date, title, sections: secs.map(s => ({ heading: s.heading.trim(), text: toText(s.blocks) })) })
+      const ok = () => close({ date, title, ...refs, sections: secs.map(s => ({ heading: s.heading.trim(), text: toText(s.blocks) })) })
       const small = (label: string, on: () => void, titleText?: string, danger = false) =>
         <button type='button' className={'nb-mini' + (danger ? ' nb-danger' : '')} title={titleText ?? label} onClick={on}>{label}</button>
       return (
@@ -72,6 +79,10 @@ export function notebookDialog(form: NotebookForm, focusNew = false): Promise<No
             <div className='nb-head'>
               <label>{t('Title')} <input value={title} onChange={e => setTitle(e.target.value)} placeholder={t('Sample 12: annealing in air')} /></label>
               <label>{t('Date')} <input value={date} onChange={e => setDate(e.target.value)} style={{ width: 130 }} /></label>
+            </div>
+            <div className='nb-head nb-refs'>
+              {REFS.map(([k, label, w]) => <label key={k}>{t(label)} <input value={refs[k]} style={{ width: w }}
+                placeholder={k.startsWith('continued') ? t('p. 33') : ''} onChange={e => { const v = e.target.value; setRefs(r => ({ ...r, [k]: v })) }} /></label>)}
             </div>
             {secs.map((s, i) => (
               <section key={i} className='nb-sec'>

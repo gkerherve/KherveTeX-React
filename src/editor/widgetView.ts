@@ -9,7 +9,7 @@ import { drawingSvgInner } from '../core/drawSvg.ts'
 import {
   bohrDrawing, circuitDrawing, elementTilesDrawing, feynmanDrawing, hazardDrawing, hazardLines, moDrawing, plotDrawing,
   type AlgorithmData, type BohrData, type CircuitData, type ElementTileData, type FeynmanData, type HazardData, type MoData,
-  type NotebookData, type PlotData, type SchemeData, algorithmRows, notebookSections, parseNoteText,
+  type NotebookData, type PlotData, type SchemeData, algorithmRows, notebookRefs, notebookSections, parseNoteText,
 } from '../core/science.ts'
 import {
   riskDrawing, signsDrawing, forcesDrawing, opticsDrawing, waveDrawing, levelsDrawing, functionDrawing, numberLineDrawing, vennDrawing, triangleDrawing, statsDrawing, unitCircleDrawing,
@@ -412,8 +412,14 @@ function notebook(body: HTMLElement, d: NotebookData) {
   const box = el('div', 'kt-w-nb')
   box.style.setProperty('--kt-w', '#' + d.color)
   const head = el('div', 'kt-w-nb-head')
-  head.append(el('span', '', d.title), el('span', '', d.date))
+  const nb = notebookRefs(d)
+  head.append(el('span', '', nb.left), el('span', '', nb.right))
   box.appendChild(head)
+  if (nb.author || nb.from) {
+    const meta = el('div', 'kt-w-nb-meta')
+    meta.append(el('span', '', nb.author ? `Author: ${nb.author}` : ''), el('i', '', nb.from ? `Continued from ${nb.from}` : ''))
+    box.appendChild(meta)
+  }
   for (const s of notebookSections(d)) {
     if (!s.heading.trim() && !s.text.trim()) continue
     const blocks = parseNoteText(s.text)
@@ -424,6 +430,21 @@ function notebook(body: HTMLElement, d: NotebookData) {
     else row.append(h, noteBody(s.text))
     box.appendChild(row)
   }
-  if (d.signature) box.appendChild(el('div', 'kt-w-nb-sign', 'Signed: ____________________      Witness: ____________________      Date: __________'))
+  if (nb.on) box.appendChild(el('div', 'kt-w-nb-on', `Continued on ${nb.on} →`))
+  if (d.witness === undefined) {
+    if (d.signature) box.appendChild(el('div', 'kt-w-nb-sign', 'Signed: ____________________      Witness: ____________________      Date: __________'))
+  } else {
+    const line = (label: string, who: string) => {
+      const r = el('div', 'kt-w-nb-sline')
+      const sig = el('span', 'kt-w-nb-sig')
+      sig.append(el('span', 'kt-w-nb-rule'), ...(who ? [el('small', '', who)] : []))
+      r.append(el('span', '', `${label}: `), sig, el('span', 'kt-w-nb-fill'), el('span', '', 'Date: '), el('span', 'kt-w-nb-rule kt-w-nb-rule-d'))
+      return r
+    }
+    const sign = el('div', 'kt-w-nb-sign')
+    if (d.signature) sign.appendChild(line('Signed', nb.author))
+    if (d.witness) sign.append(line('Witnessed by', ''), el('i', 'kt-w-nb-ack', 'I have read and understood this entry.'))
+    if (d.signature || d.witness) box.appendChild(sign)
+  }
   body.appendChild(box)
 }

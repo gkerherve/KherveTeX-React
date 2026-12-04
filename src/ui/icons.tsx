@@ -2554,10 +2554,23 @@ export function Icon({ name, ...p }: IconProps & { name: string }) {
 }
 
 // Admin & Office, Accountants and Architect: one picture per element.
+// References ▸ Style: how a citation looks in the text (author-year or
+// [1]) and how the list is ordered (A-Z by author, or 1 2 3 as cited),
+// and J. for first names as initials.
+function bibStyleIcon(s: string, p: Omit<IconProps, 'arg'>) {
+  const ay = s.endsWith('nat'), cited = ['unsrt', 'unsrtnat', 'ieeetr'].includes(s), init = ['abbrv', 'abbrvnat', 'ieeetr'].includes(s)
+  return <Svg {...p}><rect x={1.5} y={2.5} width={21} height={8} rx={1.5} fill='#EEF4FC' stroke={BLUE} strokeWidth={0.6} />
+    <text x={12} y={8.9} fontSize={6} fontWeight={700} fill={BLUE} textAnchor='middle' fontFamily='Georgia'>{ay ? '(A 23)' : '[1]'}</text>
+    <text x={2} y={19.5} fontSize={5.6} fontWeight={700} fill={cited ? '#E65100' : '#2E7D32'} fontFamily='Helvetica'>{cited ? '1 2 3' : 'A→Z'}</text>
+    {init ? <text x={22} y={19.5} fontSize={5.6} fill={INK} textAnchor='end' fontFamily='Georgia'>J.</text> : null}
+    <line x1={2} y1={22} x2={22} y2={22} stroke='#bbb' strokeWidth={0.8} /></Svg>
+}
+
 export function OfficeIcon({ arg = 'fintable', ...p }: IconProps) {
   const l = (x1: number, y1: number, x2: number, y2: number, c: string = INK, w = 1.2) => <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={c} strokeWidth={w} strokeLinecap='round' />
   const page = <rect x={4} y={2} width={16} height={20} rx={1} fill='#fff' stroke={INK} strokeWidth={1} />
   const rows = (y0: number, n: number, gap = 3) => Array.from({ length: n }, (_, i) => <g key={i}>{l(7, y0 + i * gap, 17, y0 + i * gap, '#999', 1)}</g>)
+  if (arg.startsWith('bibstyle_')) return bibStyleIcon(arg.slice('bibstyle_'.length), p)
   switch (arg) {
     case 'letterhead': return <Svg {...p}>{page}<rect x={4} y={2} width={16} height={5} fill={BLUE} />{l(6, 4.5, 13, 4.5, '#fff', 1.5)}{rows(11, 4)}</Svg>
     case 'signature': return <Svg {...p}><path d='M3 15 C6 6, 8 18, 11 11 S 15 15, 21 9' fill='none' stroke={BLUE} strokeWidth={1.4} />{l(3, 19, 21, 19)}</Svg>

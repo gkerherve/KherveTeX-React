@@ -268,7 +268,7 @@ Object.assign(MORE_TIPS, {
   act_print_preview: T('Print preview', 'Shows the compiled pages as they will print, before printing (Ctrl+Shift+P).', ''),
   // Examples
   act_tour: T('Guided tour', 'A ten-minute tour of the editor: formatting, maths, tables, history, review, import and export, as a document to try things in.', ''),
-  act_save_as_template: T('Save as Template', 'Keeps this document (its type, design, header and footer and contents) as a template of your own, under My templates, to start new documents from.', ''),
+  act_save_as_template: T('Save as Template', 'Keeps this document (its type, design, header and footer and contents) as a template of your own, under My templates, to start new documents from. Type fields such as {{Client}} or {{Date}} in it: a new document from the template asks for each one and fills it in everywhere.', ''),
   act_gallery_mine: T('My templates', 'The documents you saved as templates: choose one to start a new document from it.', ''),
   act_thm_proof_after: T('Proof After', 'Starts a Proof right after this theorem, the caret in it: write the proof, ended in the PDF by a small square ∎.', 'Becomes \\begin{proof} … \\end{proof}.'),
   act_thm_text_after: T('Text after', 'Leaves the theorem: an ordinary paragraph starts after it, the caret in it (also Enter on an empty line in the theorem).', ''),

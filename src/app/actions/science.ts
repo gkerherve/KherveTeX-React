@@ -47,8 +47,12 @@ function upd(kind: WidgetKind, fn: (d: any) => void): Handler {
 
 // The lab notebook's own window: sections and their blocks, added with buttons.
 async function editNotebook(n: NotebookData, addSection: boolean) {
-  const r = await notebookDialog({ date: n.date, title: n.title, sections: notebookSections(n) }, addSection)
-  if (r) run(W.updateWidget<'notebook'>(x => { x.date = r.date; x.title = r.title; x.sections = r.sections.filter(t => t.heading || t.text); delete x.aim; delete x.method; delete x.observations; delete x.result }))
+  const r = await notebookDialog({ date: n.date, title: n.title, sections: notebookSections(n),
+    entry: n.entry ?? '', page: n.page ?? '', time: n.time ?? '', author: n.author ?? '', continued_from: n.continued_from ?? '', continued_on: n.continued_on ?? '' }, addSection)
+  if (r) run(W.updateWidget<'notebook'>(x => {
+    x.date = r.date; x.title = r.title
+    for (const k of ['entry', 'page', 'time', 'author', 'continued_from', 'continued_on'] as const) { const v = r[k].trim(); if (v) x[k] = v; else delete x[k] }
+    x.sections = r.sections.filter(t => t.heading || t.text); delete x.aim; delete x.method; delete x.observations; delete x.result }))
 }
 
 // Edit… for the science elements; false when the selection is not one.
@@ -174,7 +178,7 @@ const actions: Record<string, Handler> = {
   sci_hazard: insert('hazard'),
   sci_scheme: insert('scheme'),
   sci_algorithm: insert('algorithm'),
-  sci_notebook: () => { run(W.insertWidget('notebook')); run(W.updateWidget<'notebook'>(x => { x.date = today() })); sync() },
+  sci_notebook: () => { run(W.insertWidget('notebook')); run(W.updateWidget<'notebook'>(x => { x.date = today(); x.witness = false })); sync() },
 
   // A quantity with its unit and uncertainty.
   sci_units: async () => {
@@ -260,7 +264,10 @@ const actions: Record<string, Handler> = {
   })])),
   nb_beside: upd('notebook', (d: NotebookData) => { d.layout = 'beside' }),
   nb_above: upd('notebook', (d: NotebookData) => { d.layout = 'above' }),
-  nb_signature: upd('notebook', (d: NotebookData) => { d.signature = !d.signature }),
+  // The first toggle of an older entry keeps its witness line (the old
+  // block had one) in the new layout.
+  nb_signature: upd('notebook', (d: NotebookData) => { if (d.witness === undefined) d.witness = !!d.signature; d.signature = !d.signature }),
+  nb_witness: upd('notebook', (d: NotebookData) => { d.witness = !(d.witness ?? !!d.signature) }),
 }
 void ELEMENTS
 

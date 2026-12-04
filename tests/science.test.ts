@@ -72,6 +72,19 @@ describe('lab notebook', () => {
     const sections = [{ heading: 'Aim', text: 'one\ntwo' }, { heading: 'Safety', text: '- goggles' }]
     expect(textToNotebook(notebookToText({ date: '', title: '', color: '000000', sections }))).toEqual(sections)
   })
+  it('signs and dates an entry; an old entry keeps its look', async () => {
+    const { notebookLatex, notebookRefs } = await import('../src/core/science.ts')
+    const base = { date: '1 Dec', title: 'T', color: '000000', sections: [{ heading: 'Aim', text: 'x' }] }
+    expect(notebookRefs({ ...base, entry: '12', page: '34', time: '14:30' })).toMatchObject({ left: 'Entry 12: T', right: 'p. 34 · 1 Dec, 14:30' })
+    const old = notebookLatex({ ...base, signature: true })
+    expect(old).toContain('title={T\\hfill 1 Dec}')
+    expect(old).toContain('Witness: \\rule{5cm}')
+    const n = notebookLatex({ ...base, signature: true, witness: true, author: 'Ann', continued_on: 'p. 35' })
+    expect(n).toContain('Witnessed by:')
+    expect(n).toContain('{\\footnotesize Ann}')
+    expect(n).toContain('Continued on p. 35')
+    expect(n).not.toContain('Witness: ')
+  })
 })
 
 describe('geometry', () => {

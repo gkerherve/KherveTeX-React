@@ -49,3 +49,5 @@
 .ex-box { font-size: 11px; color: #5a6b80; display: flex; align-items: center; gap: 6px; }
 .ex-box input { width: 7em; font: inherit; font-size: 12px; padding: 1px 4px; }
 .ex-total { margin-right: auto; font-size: 12px; color: #555; align-self: center; }
+.nb-refs { flex-wrap: wrap; margin-top: 6px; }
+.nb-refs label:first-child { flex: none; }

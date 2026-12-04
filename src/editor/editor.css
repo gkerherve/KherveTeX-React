@@ -1176,6 +1176,15 @@ pre.kt-raw-widget.ProseMirror-selectednode + p > .kt-widget-wrap .kt-widget-tag,
 .kt-w-nb-table { border-collapse: collapse; font-size: .9em; margin: 4px 0; }
 .kt-w-nb-table th, .kt-w-nb-table td { border-top: 1px solid #000; border-bottom: 1px solid #000; padding: 1px 10px 1px 0; text-align: left; }
 .kt-w-nb-sign { padding: 10px 8px 6px; font-size: .9em; color: #333; }
+.kt-w-nb-meta { display: flex; justify-content: space-between; padding: 3px 8px 0; font-size: .9em; }
+.kt-w-nb-on { text-align: right; font-style: italic; font-size: .9em; padding: 2px 8px; }
+.kt-w-nb-sline { display: flex; align-items: flex-start; margin-bottom: 8px; }
+.kt-w-nb-sig { display: inline-flex; flex-direction: column; align-items: center; }
+.kt-w-nb-sig small { font-size: .85em; }
+.kt-w-nb-rule { display: inline-block; width: 6cm; border-bottom: .4pt solid #000; height: 1em; }
+.kt-w-nb-rule-d { width: 3cm; }
+.kt-w-nb-fill { flex: 1; }
+.kt-w-nb-ack { display: block; font-size: .85em; }
 
 /* Admin & Office, Accountants, Architect tables (editor/officeView.ts). */
 /* As core/office.ts prints them: \small text, rows of 1.15 baselines

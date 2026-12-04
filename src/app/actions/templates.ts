@@ -7,7 +7,8 @@ import { fromJson, toJson, type Document as KDocument } from '../../core/model'
 import { basename, join } from '../../core/paths'
 import { platform } from '../../platform'
 import { question, warning } from '../../platform/MessageBox'
-import { promptText } from '../../ui/dialogs/EditorDialogs'
+import { formDialog, promptText } from '../../ui/dialogs/EditorDialogs'
+import { fillDocument, findFields } from '../../core/templateFields'
 import { setLiveMenus, type LiveItem } from '../../ui/liveMenus'
 import { registerActions } from '../actions'
 import { appStore } from '../store'
@@ -87,7 +88,11 @@ export async function refreshCustomTemplatesMenu(): Promise<void> {
 
 async function saveAsTemplate(): Promise<void> {
   const doc = appStore().get().doc
-  const raw = await promptText(t('Save as template'), t('Template name:'), doc.meta.title || 'My template')
+  const fields = findFields(doc)
+  const label = t('Template name:') + ' (' + (fields.length
+    ? `a new document will ask for ${fields.map(f => `{{${f}}}`).join(', ')}`
+    : 'Tip: type fields such as {{Client}} or {{Date}} in the document; a new document from the template asks for each one.') + ')'
+  const raw = await promptText(t('Save as template'), label, doc.meta.title || 'My template')
   if (raw === null || !raw.trim()) return
   const name = raw.trim()
   const path = join(await templatesDir(), `${name}.json`)
@@ -121,8 +126,31 @@ export async function loadTemplateHere(path: string): Promise<void> {
     await warning('Template error', `Could not load template:\n${exc instanceof Error ? exc.message : String(exc)}`)
     return
   }
+  const fields = findFields(doc)
+  if (fields.length) {
+    const last = lastValues()
+    const values = await formDialog(`New from template: ${stem(path)}`,
+      fields.map(f => ({ key: f, label: f, value: last[f.toLowerCase()] ?? '' })), N_('Create'))
+    if (values) {
+      doc = fillDocument(doc, values)
+      saveLastValues(values)
+    }
+  }
   // The compile loop compiles it once it starts (startCompileService).
   await openUnsaved(doc)
+}
+
+// The values last typed for template fields, by name (lower case).
+const LAST_KEY = 'kTeX.templateFields'
+function lastValues(): Record<string, string> {
+  try { return JSON.parse(localStorage.getItem(LAST_KEY) ?? '{}') as Record<string, string> } catch { return {} }
+}
+function saveLastValues(values: Record<string, string>): void {
+  try {
+    const all = lastValues()
+    for (const [k, v] of Object.entries(values)) all[k.toLowerCase()] = v
+    localStorage.setItem(LAST_KEY, JSON.stringify(all))
+  } catch { /* no storage here */ }
 }
 
 async function deleteTemplate(path: string, name: string): Promise<void> {

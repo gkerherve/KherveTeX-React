@@ -30,6 +30,13 @@ export interface NotebookData {
   sections?: { heading: string; text: string }[]
   layout?: 'beside' | 'above'
   signature?: boolean
+  // Signed and dated as a real lab book (all optional; absent = as before):
+  // the entry's number and page, the time, the author, where it is
+  // continued from / on, and a "Witnessed by / Date" line. With witness
+  // unset, signature draws the older one-line Signed/Witness/Date block.
+  entry?: string; page?: string; time?: string; author?: string
+  continued_from?: string; continued_on?: string
+  witness?: boolean
   aim?: string; method?: string; observations?: string; result?: string
 }
 
@@ -762,6 +769,16 @@ export const NOTEBOOK_TEMPLATES: [string, string[]][] = [
   ['Simple', ['Aim', 'Method', 'Observations', 'Result']],
 ]
 
+// The head and reference line, shared by the page and the PDF: "Entry 12:
+// title" on the left, "p. 34 · date, time" on the right.
+export function notebookRefs(d: NotebookData) {
+  const entry = d.entry?.trim(), page = d.page?.trim(), time = d.time?.trim()
+  const left = entry ? `Entry ${entry}${d.title ? ': ' + d.title : ''}` : d.title
+  const date = time ? [d.date, time].filter(Boolean).join(', ') : d.date
+  const right = page ? [`p. ${page}`, date].filter(Boolean).join(' · ') : date
+  return { left, right, author: d.author?.trim() ?? '', from: d.continued_from?.trim() ?? '', on: d.continued_on?.trim() ?? '' }
+}
+
 export function notebookLatex(d: NotebookData): string {
   const C = hex(d.color)
   const above = d.layout === 'above'
@@ -772,10 +789,18 @@ export function notebookLatex(d: NotebookData): string {
       ? `{\\sffamily\\bfseries\\color{kW}${tex(x.heading)}}\\par\\nopagebreak\\smallskip\n${body}\\par\\medskip\n`
       : `\\textbf{${tex(x.heading)}}\\quad ${body}\\smallskip\n`
   }).join('')
-  const sign = d.signature ? '\\par\\bigskip\\noindent Signed: \\rule{5cm}{0.4pt}\\hfill Witness: \\rule{5cm}{0.4pt}\\par\\smallskip\n\\noindent Date: \\rule{3cm}{0.4pt}\\par\n' : ''
+  const nb = notebookRefs(d)
+  const line = (label: string, who: string) => `\\noindent ${label}: \\begin{tabular}[t]{@{}c@{}}\\rule{6cm}{0.4pt}${who ? `\\\\[-2pt]{\\footnotesize ${tex(who)}}` : ''}\\end{tabular}\\hfill Date: \\rule{3cm}{0.4pt}\\par\\medskip\n`
+  const sign = d.witness === undefined
+    ? (d.signature ? '\\par\\bigskip\\noindent Signed: \\rule{5cm}{0.4pt}\\hfill Witness: \\rule{5cm}{0.4pt}\\par\\smallskip\n\\noindent Date: \\rule{3cm}{0.4pt}\\par\n' : '')
+    : (d.signature || d.witness ? '\\par\\bigskip\n' : '') + (d.signature ? line('Signed', d.author?.trim() ?? '') : '')
+      + (d.witness ? line('Witnessed by', '') + '{\\footnotesize\\itshape I have read and understood this entry.}\\par\n' : '')
+  const meta = nb.author || nb.from
+    ? `{\\small${nb.author ? ` Author: ${tex(nb.author)}` : ''}\\hfill${nb.from ? ` \\textit{Continued from ${tex(nb.from)}}` : ''}}\\par\\smallskip\n` : ''
+  const on = nb.on ? `\\par\\smallskip{\\small\\hfill\\textit{Continued on ${tex(nb.on)}} $\\rightarrow$}\\par\n` : ''
   return `\\begingroup\\definecolor{kW}{HTML}{${C}}\n\\begin{tcolorbox}[enhanced,breakable,colback=kW!4,colframe=kW,boxrule=0.6pt,arc=1pt,fonttitle=\\bfseries\\sffamily,`
-    + `title={${tex(d.title)}\\hfill ${tex(d.date)}},left=6pt,right=6pt]\n`
-    + sec + sign
+    + `title={${tex(nb.left)}\\hfill ${tex(nb.right)}},left=6pt,right=6pt]\n`
+    + meta + sec + on + sign
     + '\\end{tcolorbox}\n\\endgroup\n'
 }
 

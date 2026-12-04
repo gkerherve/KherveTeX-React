@@ -6,6 +6,7 @@ import { languageById, writeLanguage } from './languages.ts'
 import { skippedNumbering } from './numbering.ts'
 import { parseWidget, rawTexts, widgetPreamble } from './widgets.ts'
 import { MERGE_MARK, mergeFields, mergeRows, type MailMergeData } from './office.ts'
+import { fillWidgetText } from './templateFields.ts'
 import { FANCY_RULE_GREY, parseFancy, tint } from './fancyTable.ts'
 import { designPreamble } from './design.ts'
 import { inkPreamble, placeInk } from './ink.ts'
@@ -2610,7 +2611,22 @@ export function mailMerge(body: string, doc: Document): string {
     const i = names.indexOf(key.trim().toLowerCase())
     return i < 0 ? null : (r[i] ?? '').split(/\s*\|\s*/).map(escapeText).join('\\\\')
   }
-  const fill = (r: string[]) => part
+  // The elements after the mark (a certificate, tickets, badges...) are
+  // written again from their data with the fields filled, so a name
+  // typed as {{Name}} is drawn, sized and clipped as the real name.
+  const mi = doc.children.indexOf(raw as never)
+  const widgets = doc.children.slice(mi + 1)
+    .filter(b => b.type === 'RawLatex' && parseWidget(b.text))
+    .map(b => (b as { text: string }).text)
+  const plain = (r: string[], key: string): string | null => {
+    const i = names.indexOf(key.trim().toLowerCase())
+    return i < 0 ? null : (r[i] ?? '').split(/\s*\|\s*/).join(', ')
+  }
+  const fillWidgets = (r: string[]) => widgets.reduce((acc, t) => {
+    const f = fillWidgetText(t, k => plain(r, k))
+    return f === t ? acc : acc.split(t).join(f)
+  }, part)
+  const fill = (r: string[]) => fillWidgets(r)
     .replace(/\\\{\\\{([^{}\\]+?)\\\}\\\}/g, (m0, k: string) => value(r, k) ?? m0)
     .replace(/\{\{([^{}]+?)\}\}/g, (m0, k: string) => value(r, k) ?? m0)
   return head + rows.map(fill).join(d.newpage ? '\\clearpage\n' : '\\par\\bigskip\n')

@@ -377,7 +377,7 @@ const cmds: Command[] = [
   { id: 'reference_style', text: 'Style', icon: 'reference_style', popup: 'instant',
     tooltip: 'How the citations and the reference list print: author–year or numbered',
     menu: BIB_STYLES.map(([code, label]): MenuItem => ({
-      text: label, command: `bib_style_${code}`, checkable: true, checked: code === 'plainnat',
+      text: label, command: `bib_style_${code}`, checkable: true, checked: code === 'plainnat', icon: 'office', iconArg: `bibstyle_${code}`,
     })) },
   { id: 'captions', text: 'Captions && &labels…', icon: 'captions',
     tooltip: 'Every figure, table, equation and heading: change their captions and labels, or go to one' },
@@ -1068,7 +1068,8 @@ const cmds: Command[] = [
   ...NOTEBOOK_TEMPLATES.map(([name]): Command => ({ id: `nb_tpl_${name.replace(/\W/g, '')}`, text: name })),
   { id: 'nb_beside', text: 'Headings beside', checkable: true, group: 'nblayout' },
   { id: 'nb_above', text: 'Headings above', checkable: true, group: 'nblayout' },
-  { id: 'nb_signature', text: 'Signature lines', checkable: true, checkbox: true, tooltip: 'Signed, witness and date lines at the foot, as a lab book needs' },
+  { id: 'nb_signature', text: 'Signature lines', checkable: true, checkbox: true, tooltip: 'Signed and date lines at the foot, with the author\'s name under the signature' },
+  { id: 'nb_witness', text: 'Witness line', checkable: true, checkbox: true, tooltip: 'A Witnessed by / Date line at the foot, as research notebooks require' },
   { id: 'sci_geometry', text: 'Geometry', icon: 'element', iconArg: 'sci_geometry' },
   ...GEO_SHAPES.map(([k, name]): Command => ({ id: `geo_${k}`, text: name, checkable: true, group: 'geoshape' })),
   { id: 'geo_shape', text: 'Shape', icon: 'element', iconArg: 'sci_geometry', popup: 'instant',
@@ -1580,7 +1581,7 @@ export const RIBBON_TABS: RibbonTab[] = [
   ] },
   { name: 'Lab Notebook', context: 'notebook', groups: [
     { label: 'Entry', large: ['w_edit', 'nb_add', 'nb_templates'] },
-    { label: 'Layout', rows: [['nb_beside'], ['nb_above'], ['nb_signature']], text: true },
+    { label: 'Layout', rows: [['nb_beside'], ['nb_above'], ['nb_signature'], ['nb_witness']], text: true },
     { label: 'Style', large: ['w_color'] },
     { label: 'Move', large: ['block_up', 'block_down'] },
     { label: 'Entry', large: ['w_delete', 'w_close'] },
