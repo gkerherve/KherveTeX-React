@@ -121,10 +121,12 @@ const SPECS: Record<OfficeKind, Spec> = {
     apply: (d, v, g) => { d.date = v.date === 'true'; d.rows = g[0] },
   },
   formfields: {
-    title: N_('Fillable form'), fields: d => [f('title', t('Title'), d.title)],
+    title: N_('Fillable form'), fields: d => [f('title', t('Title'), d.title),
+      f('gap', t('Space between the fields (mm)'), d.gap ?? 1.4, { type: 'number', help: t('For one field more than the others, give it Space after.') })],
     grids: d => [{ label: t('Fields - filled in in any PDF reader'), help: t('For a Choice, list the options separated by commas.'),
-      cols: [{ name: t('Label'), width: 16 }, { name: t('Type'), options: ['Text', 'Multi-line', 'Checkbox', 'Choice'] }, { name: t('Options (Choice)'), width: 20 }], rows: d.rows }],
-    apply: (d, v, g) => { d.title = v.title; d.rows = g[0] },
+      cols: [{ name: t('Label'), width: 16 }, { name: t('Type'), options: ['Text', 'Multi-line', 'Checkbox', 'Choice'] }, { name: t('Options (Choice)'), width: 20 },
+        { name: t('Space after (mm)'), width: 6, number: true }], rows: d.rows }],
+    apply: (d, v, g) => { d.title = v.title; d.gap = Math.max(0, Math.min(40, n(v.gap, 1.4))); d.rows = g[0] },
   },
   agenda: {
     title: N_('Meeting agenda'), fields: d => [f('title', t('Title'), d.title), f('info', t('Date · time · place'), d.info)],

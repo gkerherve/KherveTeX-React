@@ -61,7 +61,9 @@ export const OFFICE_NAMES: Record<OfficeKind, string> = {
 
 export interface LetterheadData { org: string; tagline: string; address: string; contact: string; style: 'bar' | 'centered' | 'side'; color: string }
 export interface SignatureData { rows: string[][]; date: boolean; color: string }                    // [name, role]
-export interface FormFieldsData { title: string; rows: string[][]; color: string }                     // [label, type, options]
+// gap: the space between fields, mm (1.4 when absent); a row's fourth cell
+// adds space after that field, mm.
+export interface FormFieldsData { title: string; rows: string[][]; color: string; gap?: number }       // [label, type, options, space after]
 export interface AgendaData { title: string; info: string; rows: string[][]; color: string }          // [time, item, lead]
 export interface ActionsData { title: string; rows: string[][]; color: string }                       // [action, owner, due, status]
 export interface CertificateData { title: string; presented: string; name: string; reason: string; date: string; signer: string; color: string }
@@ -646,7 +648,8 @@ function formDrawing(d: FormFieldsData): Drawing {
   const C = hex(d.color), W = 16, rowH = 0.87
   const rows = d.rows.filter(r => (r[0] ?? '').trim())
   const hgt = (r: string[]) => { const t = (r[1] ?? '').toLowerCase(); return t.startsWith('multi') ? 1.62 : t === 'checkbox' ? 0.74 : rowH }
-  const H = rows.reduce((s, r) => s + hgt(r), 0) + (d.title ? 0.85 : 0.1)
+  const gap = formGap(d), after = (r: string[]) => (gap - 1.4 + (has(r[3]) ? Math.max(0, num(r[3])) : 0)) / 10
+  const H = rows.reduce((s, r) => s + hgt(r) + after(r), 0) + (d.title ? 0.85 : 0.1)
   const s: Shape[] = []
   let y = H
   if (d.title) { s.push(text(0, y - 0.35, d.title, { anchor: 'west', size: 13, bold: true, color: C })); y -= 0.85 }
@@ -660,12 +663,13 @@ function formDrawing(d: FormFieldsData): Drawing {
       if (type === 'choice') s.push({ t: 'poly', pts: [[W - 0.55, y - 0.32], [W - 0.2, y - 0.32], [W - 0.375, y - 0.55]], fill: C },
         text(5.2, y - 0.38, (r[2] ?? '').split(',')[0]?.trim() ?? '', { anchor: 'west', size: 8.5, color: GREY }))
     }
-    y -= h
+    y -= h + after(r)
   }
   return { w: W, h: H, shapes: s }
 }
 
 // hyperref's form fields, in a Form environment: filled in in any PDF reader.
+const formGap = (d: FormFieldsData) => (Number.isFinite(Number(d.gap)) && d.gap !== undefined ? Math.max(0, Math.min(40, Number(d.gap))) : 1.4)
 function formLatex(d: FormFieldsData): string {
   const C = hex(d.color)
   const out = [`\\begingroup\\definecolor{kO}{HTML}{${C}}\\par\\medskip\\noindent`]
@@ -674,13 +678,15 @@ function formLatex(d: FormFieldsData): string {
     '\\renewcommand{\\LayoutCheckField}[2]{\\makebox[4.8cm][l]{#1}#2}', '\\noindent\\begin{tabular}{@{}l@{}}')
   d.rows.filter(r => (r[0] ?? '').trim()).forEach((r, i) => {
     const type = (r[1] ?? 'Text').toLowerCase(), label = tex(r[0]), name = `f${i}`
+    // The space under this field: the form's, and the row's own on top.
+    const sp = `\\\\[${Math.round((formGap(d) + (has(r[3]) ? Math.max(0, num(r[3])) : 0)) * 100) / 100}mm]`
     const style = 'bordercolor={0 0.3 0.6},backgroundcolor={0.95 0.97 0.99}'
-    if (type === 'checkbox') out.push(`\\CheckBox[name=${name},width=1.1em,height=1.1em,${style}]{${label}} \\\\[4pt]`)
+    if (type === 'checkbox') out.push(`\\CheckBox[name=${name},width=1.1em,height=1.1em,${style}]{${label}} ${sp}`)
     else if (type === 'choice') {
       const opts = (r[2] ?? '').split(',').map(x => tex(x.trim())).filter(Boolean)
-      out.push(`\\ChoiceMenu[combo,name=${name},width=10cm,height=1.4em,${style}]{${label}}{${opts.join(',')}} \\\\[4pt]`)
-    } else if (type.startsWith('multi')) out.push(`\\TextField[name=${name},multiline=true,width=10cm,height=3.2em,${style}]{${label}} \\\\[4pt]`)
-    else out.push(`\\TextField[name=${name},width=10cm,height=1.4em,${style}]{${label}} \\\\[4pt]`)
+      out.push(`\\ChoiceMenu[combo,name=${name},width=10cm,height=1.4em,${style}]{${label}}{${opts.join(',')}} ${sp}`)
+    } else if (type.startsWith('multi')) out.push(`\\TextField[name=${name},multiline=true,width=10cm,height=3.2em,${style}]{${label}} ${sp}`)
+    else out.push(`\\TextField[name=${name},width=10cm,height=1.4em,${style}]{${label}} ${sp}`)
   })
   out.push('\\end{tabular}', '\\end{Form}\\par\\medskip\\endgroup')
   return out.join('\n')
