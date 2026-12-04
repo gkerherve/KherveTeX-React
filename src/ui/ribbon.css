@@ -193,11 +193,11 @@
 
 .rb-chevron { display: block; color: var(--chevron); }
 
+/* The ▾ of a large drop-down button: right under its label, so a label
+   on two lines pushes it down instead of running into it. */
 .rb-chevron-under {
-  position: absolute;
-  left: 50%;
-  bottom: 6px;
-  transform: translateX(-50%);
+  flex: none;
+  margin-top: 3px;
 }
 
 /* Qt's MenuButtonPopup: the command, with a drop-down strip at its right
