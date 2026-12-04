@@ -13,7 +13,7 @@ import {
 } from './widgetsMore.ts'
 
 import {
-  algorithmLatex, bohrDrawing, circuitLatex, elementTilesDrawing, feynmanLatex, hazardLatex, moLatex, notebookLatex, plotDrawing,
+  algorithmLatex, bohrDrawing, circuitLatex, elementTilesDrawing, feynmanLatex, hazardLatex, moLatex, notebookLatex, notebookRefs, plotDrawing,
   schemeLatex, SCIENCE_DEFAULTS, scienceDrawn, type AlgorithmData, type BohrData, type CircuitData, type ElementTileData, type FeynmanData,
   type HazardData, type MoData, type NotebookData, type PlotData, type SchemeData,
 } from './science.ts'
@@ -514,7 +514,8 @@ export function widgetExport(w: Widget): WidgetExport | null {
     case 'hazard': { const h = w.data as HazardData; return { title: h.signal || undefined, lines: h.statements.split('\n').filter(l => l.trim()) } }
     case 'notebook': {
       const n = w.data as NotebookData
-      return { title: [n.date, n.title].filter(Boolean).join(' — ') || undefined, lines: (n.sections ?? []).flatMap(sec => [sec.heading, sec.text].filter(Boolean)) }
+      const r = notebookRefs(n)
+      return { title: [r.right, r.left].filter(Boolean).join(' — ') || undefined, lines: [...(r.author ? [`Author: ${r.author}`] : []), ...(n.sections ?? []).flatMap(sec => [sec.heading, sec.text].filter(Boolean))] }
     }
   }
   // Drawn only by its LaTeX package (a circuit, a Feynman or MO diagram,

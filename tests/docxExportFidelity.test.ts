@@ -8,7 +8,8 @@ import { DOMParser } from '@xmldom/xmldom'
 import { exportDocx, type DocxOptions } from '../src/core/docxExport.ts'
 import * as M from '../src/core/model.ts'
 import { declareLine } from '../src/core/abbreviations.ts'
-import { defaultWidgetText } from '../src/core/widgets.ts'
+import { defaultWidgetText, widgetText } from '../src/core/widgets.ts'
+import { OFFICE_DEFAULTS } from '../src/core/office.ts'
 import { memFs } from './docxMemFs.ts'
 
 // A 1x1 PNG.
@@ -121,5 +122,42 @@ describe('the Word export, as the PDF shows it', () => {
     const plain = (await parts(M.document([M.rawLatex(defaultWidgetText('chart'))])))['word/document.xml']
     expect(plain).toContain('[Chart]')
   })
-})
 
+  it('an attendance sheet: its boxes are Word checkboxes, ticked as on the page; A and L in colour', async () => {
+    const data = structuredClone(OFFICE_DEFAULTS.attendance)
+    data.rows = [['Ali Khan', '✓', 'A', 'L'], ['Bea Jones']]
+    const d = (await parts(M.document([M.rawLatex(widgetText('attendance', data))])))['word/document.xml']
+    expect(d).toMatch(/<w:document [^>]*xmlns:w14="http:\/\/schemas.microsoft.com\/office\/word\/2010\/wordml"/)
+    expect(d).toContain('<w14:checkbox><w14:checked w14:val="1"/>')
+    expect(d).toContain('<w14:checkbox><w14:checked w14:val="0"/>')
+    expect(d).toMatch(/<w:color w:val="C62828"\/><\/w:rPr><w:t>A<\/w:t>/)
+    expect(d).toMatch(/<w:color w:val="E65100"\/><\/w:rPr><w:t>L<\/w:t>/)
+    expect(d).toContain('Attendance - CHEM2041 labs')
+    expect(d).toContain('<w:tblLayout w:type="fixed"/>')
+  })
+
+  it('a daily journal: lines to write on are borders, not underscores', async () => {
+    const d = (await parts(M.document([M.rawLatex(defaultWidgetText('dayjournal'))])))['word/document.xml']
+    expect(d).not.toMatch(/_{8,}/)
+    expect(d).toContain('<w:pBdr><w:bottom w:val="single"')
+    expect(d).toContain('<w14:checkbox>')
+  })
+
+  it('a rota: the shift codes keep their colours', async () => {
+    const d = (await parts(M.document([M.rawLatex(defaultWidgetText('rota'))])))['word/document.xml']
+    const colours = new Set([...d.matchAll(/<w:color w:val="([0-9A-F]{6})"\/><\/w:rPr><w:t>[A-Z-]{1,2}<\/w:t>/g)].map(m => m[1]))
+    expect(colours.size).toBeGreaterThan(1)
+  })
+
+  it('a purchase order: title, details left and right, header shaded, totals ruled, a line to sign on', async () => {
+    const d = (await parts(M.document([M.rawLatex(defaultWidgetText('purchase'))])))['word/document.xml']
+    expect(d).toMatch(/<w:t>Purchase order PO-[^<]*<\/w:t>/)
+    expect(d).toContain('Northgate Office Supplies Ltd')
+    expect(d).toContain('<w:jc w:val="right"/>')
+    expect(d).toContain('<w:tblHeader w:val="true"/>')
+    expect(d).toMatch(/<w:shd w:val="clear" w:color="auto" w:fill="[0-9A-F]{6}"\/>/)
+    expect(d).toMatch(/<w:t[^>]*>Total[^<]*<\/w:t>/)
+    expect(d).toContain('<w:tab w:val="left" w:leader="underscore"')
+    expect(d).not.toMatch(/_{5,}/)
+  })
+})

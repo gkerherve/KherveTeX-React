@@ -38,7 +38,7 @@ import { elegantKind, elegantLabel, elegantLook } from '../editor/elegantTheorem
 import { classSupportsChapter } from './model.ts'
 import { parseWidget, widgetExport, WIDGET_NAMES } from './widgets.ts'
 import { drawingSvgMarkup } from './drawSvg.ts'
-import * as Mdl from './model.ts'
+import type { TableRow, TableSpec } from './office.ts'
 
 // Optional progress callback: (current_block, total_blocks).
 export type ProgressCallback = ((current: number, total: number) => void) | null
@@ -1155,6 +1155,202 @@ function exportTable(b: Builder, block: Table, number?: string): void {
   if (block.caption) captionPara(b, 'Table', number, block.caption, 'center')
 }
 
+// ---------------------------------------------------------------- kTeX's office tables
+
+const LINE_RE = /_{8,}/
+const W14 = 'http://schemas.microsoft.com/office/word/2010/wordml'
+
+function withW14(xml: string): string {
+  if (!xml.includes('<w14:') || /<w:document[^>]*xmlns:w14=/.test(xml)) return xml
+  return xml.replace(/<w:document\b/, `<w:document xmlns:w14="${W14}"`)
+}
+
+function noSpace(p: El): void {
+  append(getOrAddPPr(p), new El('w:spacing', [['w:before', '40'], ['w:after', '40'], ['w:line', '240'], ['w:lineRule', 'auto']]))
+}
+
+function runProps(r: El, o: { bold?: boolean; color?: string; size?: number }): El {
+  if (o.bold) setBold(r, true)
+  if (o.color) setAttr(getOrAdd(getOrAddRPr(r), 'w:color', RPR_SEQ), 'w:val', o.color.replace(/^#/, '').toUpperCase())
+  if (o.size) setAttr(getOrAdd(getOrAddRPr(r), 'w:sz', RPR_SEQ), 'w:val', String(o.size))
+  return r
+}
+
+// A box to tick: Word's checkbox content control (ticked or not), the
+// same click on its box as kTeX's page.
+function checkboxSdt(checked: boolean): El {
+  return rawEl('<w:sdt><w:sdtPr><w14:checkbox>'
+    + `<w14:checked w14:val="${checked ? 1 : 0}"/>`
+    + '<w14:checkedState w14:val="2611" w14:font="Segoe UI Symbol"/>'
+    + '<w14:uncheckedState w14:val="2610" w14:font="Segoe UI Symbol"/>'
+    + '</w14:checkbox></w:sdtPr><w:sdtContent><w:r><w:rPr><w:rFonts w:ascii="Segoe UI Symbol" w:hAnsi="Segoe UI Symbol"/>'
+    + (checked ? '<w:color w:val="2E7D32"/>' : '') + `</w:rPr><w:t>${checked ? '☑' : '☐'}</w:t></w:r></w:sdtContent></w:sdt>`)
+}
+
+// A line to write on: the paragraph's bottom border, to the cell's end.
+function writingLine(p: El): void {
+  const bdr = getOrAdd(getOrAddPPr(p), 'w:pBdr', PPR_SEQ)
+  append(bdr, new El('w:bottom', [['w:val', 'single'], ['w:sz', '4'], ['w:space', '1'], ['w:color', '808080']]))
+}
+
+// One cell's text as Word content: ☐ / ✓ boxes as checkboxes (in a cell
+// the page ticks), ✓ ✗ coloured marks, a run of _ a line to write on.
+function officeCellContent(p: El, s: string, o: { bold?: boolean; color?: string; tick: boolean }): void {
+  const trimmed = s.trim()
+  if (o.tick && (trimmed === '☐' || trimmed === '✓')) { append(p, checkboxSdt(trimmed === '✓')); return }
+  if (!o.tick && trimmed === '✓') { runProps(addRun(p, '✓'), { bold: o.bold, color: o.color ?? '2E7D32' }); return }
+  if (trimmed === '✗') { runProps(addRun(p, '✗'), { bold: o.bold, color: o.color ?? 'C62828' }); return }
+  let text = s
+  if (LINE_RE.test(text)) { writingLine(p); text = text.replace(/_{8,}/g, '') }
+  // Leading boxes (a weekly journal's "☐ goal"): checkboxes too.
+  const m = /^\s*([☐✓])\s*/.exec(text)
+  if (m) { append(p, checkboxSdt(m[1] === '✓')); text = text.slice(m[0].length); if (text.trim()) addRun(p, ' ') }
+  text = text.trimEnd()
+  if (text) runProps(addRun(p, text), o)
+}
+
+function cellPara(tc: El, align: 'l' | 'r' | 'c'): El {
+  tc.kids.filter((k) => k.tag !== 'w:tcPr').forEach(detach)
+  const p = append(tc, new El('w:p'))
+  noSpace(p)
+  if (align !== 'l') append(getOrAddPPr(p), new El('w:jc', [['w:val', align === 'r' ? 'right' : 'center']]))
+  return p
+}
+
+function borderless(tbl: El): void {
+  const tblPr = findChild(tbl, 'w:tblPr')!
+  const borders = insertBefore(tblPr, new El('w:tblBorders'), ['w:shd', 'w:tblLayout', 'w:tblCellMar', 'w:tblLook', 'w:tblCaption', 'w:tblDescription', 'w:tblPrChange'])
+  for (const side of ['top', 'left', 'bottom', 'right', 'insideH', 'insideV']) append(borders, new El(`w:${side}`, [['w:val', 'nil']]))
+}
+
+function fullWidth(tbl: El): void {
+  const w = findChild(findChild(tbl, 'w:tblPr')!, 'w:tblW')!
+  setAttr(w, 'w:type', 'pct')
+  setAttr(w, 'w:w', '5000')
+}
+
+function cellBorder(tc: El, side: 'top' | 'bottom', sz: string, color = '000000'): void {
+  const tb = getOrAdd(getOrAddTcPr(tc), 'w:tcBorders', TCPR_SEQ)
+  removeAll(tb, `w:${side}`)
+  const e = new El(`w:${side}`, [['w:val', 'single'], ['w:sz', sz], ['w:space', '0'], ['w:color', color]])
+  if (side === 'top') insertAt(tb, 0, e)
+  else append(tb, e)
+}
+
+// An office element's table (an invoice, a rota, an attendance sheet...)
+// as Word writes one: the title, the details left and right, the header
+// row shaded in the element's colour, heading rows across, totals ruled,
+// ticks as checkboxes, then the note and the lines to sign on.
+function exportOfficeTable(b: Builder, t: TableSpec): void {
+  const width = (b.pageWidth || Inches(8.5)) - (b.leftMargin || Inches(1)) - (b.rightMargin || Inches(1))
+  const C = (t.color || '333333').replace(/^#/, '').toUpperCase()
+  if (t.title) {
+    const p = b.addParagraph()
+    runProps(addRun(p, t.title), { bold: true, color: C, size: 32 })
+  }
+  if (t.info) {
+    const [left, right] = t.info
+    const block = (p: El, ls: string[]) => ls.forEach((l, i) => {
+      if (i) append(append(p, new El('w:r')), new El('w:br'))
+      runProps(addRun(p, l), { bold: i === 0 })
+    })
+    if (!right.length) {
+      block(b.addParagraph(), left)
+    } else {
+      const it = newTable(1, 2, width)
+      b.body.push(it)
+      borderless(it)
+      const [a, z] = rowCells(trList(it)[0])
+      block(cellPara(a, 'l'), left)
+      block(cellPara(z, 'r'), right)
+      b.addParagraph()
+    }
+  }
+  const n = t.cols.length
+  const rows = [...(t.header ? [{ cells: t.header, header: true } as const] : []), ...t.rows.map(r => ({ ...r, header: false }))]
+  if (n && rows.length) {
+    const tbl = newTable(rows.length, n, width)
+    b.body.push(tbl)
+    fullWidth(tbl)
+    // Fixed column widths across the text width (as the PDF's tabularx):
+    // each column as wide as its text, the wrapping columns - or those
+    // with lines to write on, or the first left one - share the rest.
+    const total = twips(width)
+    const body = rows.filter(r => r.header || (r as TableRow).style !== 'heading')
+    const est = t.cols.map((_, ci) => Math.max(420, 220 + 115 * Math.max(0, ...body.map(r => [...(r.cells[ci] ?? '').replace(/_{8,}/g, '')].length))))
+    let wide = t.cols.map(c => !!c.width)
+    if (!wide.some(Boolean)) wide = t.cols.map((_, ci) => body.some(r => LINE_RE.test(r.cells[ci] ?? '')))
+    if (!wide.some(Boolean)) { const k = t.cols.findIndex(c => c.align === 'l'); wide = t.cols.map((_, ci) => ci === Math.max(0, k)) }
+    const fixed = est.reduce((s, w, ci) => s + (wide[ci] ? 0 : w), 0)
+    const weight = t.cols.map((c, ci) => (wide[ci] ? c.width ?? 1 : 0)), wsum = weight.reduce((a, x) => a + x, 0)
+    let colW = est.map((w, ci) => (wide[ci] ? Math.max(900, Math.floor(((total - fixed) * weight[ci]) / wsum)) : w))
+    const sum = colW.reduce((a, x) => a + x, 0)
+    if (sum !== total) colW = colW.map(w => Math.floor((w * total) / sum))
+    const tblW = findChild(findChild(tbl, 'w:tblPr')!, 'w:tblW')!
+    setAttr(tblW, 'w:type', 'dxa'); setAttr(tblW, 'w:w', String(total))
+    insertBefore(findChild(tbl, 'w:tblPr')!, new El('w:tblLayout', [['w:type', 'fixed']]), ['w:tblCellMar', 'w:tblLook', 'w:tblCaption', 'w:tblDescription', 'w:tblPrChange'])
+    findChildren(findChild(tbl, 'w:tblGrid')!, 'w:gridCol').forEach((g, ci) => setAttr(g, 'w:w', String(colW[ci])))
+    for (const tr of trList(tbl)) rowCells(tr).forEach((tc, ci) => setAttr(findChild(getOrAddTcPr(tc), 'w:tcW')!, 'w:w', String(colW[ci])))
+    // Rules as the PDF's booktabs: above, under the header, below.
+    const tblPr = findChild(tbl, 'w:tblPr')!
+    const borders = insertBefore(tblPr, new El('w:tblBorders'), ['w:shd', 'w:tblLayout', 'w:tblCellMar', 'w:tblLook', 'w:tblCaption', 'w:tblDescription', 'w:tblPrChange'])
+    for (const side of ['top', 'left', 'bottom', 'right', 'insideH', 'insideV']) {
+      append(borders, new El(`w:${side}`, side === 'top' || side === 'bottom' ? [['w:val', 'single'], ['w:sz', '12'], ['w:space', '0'], ['w:color', '000000']]
+        : side === 'insideH' ? [['w:val', 'single'], ['w:sz', '2'], ['w:space', '0'], ['w:color', 'D9D9D9']] : [['w:val', 'nil']]))
+    }
+    const trs = trList(tbl)
+    rows.forEach((r, ri) => {
+      const tr = trs[ri]
+      const tcs = rowCells(tr)
+      if (r.header) {
+        _repeatHeaderRow(tr)
+        tcs.forEach((tc, ci) => {
+          officeCellContent(cellPara(tc, t.cols[ci]?.align ?? 'l'), r.cells[ci] ?? '', { bold: true, tick: false })
+          _shadeCell(tc, tint(C, 0.12))
+          cellBorder(tc, 'bottom', '4')
+        })
+        return
+      }
+      const row = r as TableRow
+      if (row.style === 'heading') {
+        // One cell across the row, bold in the element's colour.
+        tcs.slice(1).forEach(detach)
+        setGridSpan(tcs[0], n)
+        setTcWidth(tcs[0], width)
+        runProps(addRun(cellPara(tcs[0], 'l'), row.cells[0] ?? ''), { bold: true, color: C })
+        return
+      }
+      const bold = row.style === 'subtotal' || row.style === 'total'
+      tcs.forEach((tc, ci) => {
+        const col = row.colors?.[ci] ?? (row.style === 'muted' ? '808080' : undefined)
+        officeCellContent(cellPara(tc, t.cols[ci]?.align ?? 'l'), row.cells[ci] ?? '', { bold, color: col, tick: !!row.toggles?.[ci] || (row.cells[ci] ?? '').trim() === '☐' })
+        if (row.style === 'total') { cellBorder(tc, 'top', '6'); cellBorder(tc, 'bottom', '12') }
+        if (row.style === 'subtotal' && ci > 0) cellBorder(tc, 'top', '4')
+      })
+    })
+  }
+  if (t.note) {
+    const ls = t.note.split('\n')
+    for (const l of ls.filter(l => !/_{5,}/.test(l))) {
+      const p = b.addParagraph()
+      runProps(addRun(p, l), { color: '808080', size: 20 })
+    }
+    // A line to sign on: the label, then a tab whose leader is the line.
+    for (const l of ls.filter(l => /_{5,}/.test(l))) {
+      const p = b.addParagraph()
+      append(getOrAddPPr(p), new El('w:spacing', [['w:before', '600'], ['w:after', '240']]))
+      const tabs = getOrAdd(getOrAddPPr(p), 'w:tabs', PPR_SEQ)
+      const pieces = l.split(/_{5,}/)
+      const stops = pieces.length - 1
+      for (let k = 1; k <= stops; k++) append(tabs, new El('w:tab', [['w:val', 'left'], ['w:leader', 'underscore'], ['w:pos', String(Math.round(twips(width) * (stops === 1 ? 0.6 : k / stops - 0.04)))]]))
+      pieces.forEach((piece, k) => {
+        if (piece.trim()) runProps(addRun(p, (k ? '    ' : '') + piece.trim() + ' '), { size: 20 })
+        if (k < stops) append(append(p, new El('w:r')), new El('w:tab'))
+      })
+    }
+  }
+}
+
 // The table's rules as the PDF draws them: \hline (the default) and
 // booktabs / striped a rule above, one under the header row and one below;
 // plain none; grid every line (Word's Table Grid, kept).
@@ -1674,11 +1870,7 @@ export async function exportDocx(doc: Document, baseDir: string, fs: FileAccess,
           if (w && ex) {
             if (ex.title) setBold(addRun(b.addParagraph(), ex.title), true)
             if (ex.table) {
-              const t = ex.table
-              if (t.title) setBold(addRun(b.addParagraph(), t.title), true)
-              const rows = [...(t.header ? [t.header] : []), ...t.rows.map(r => r.cells)]
-              if (rows.length) exportTable(b, Mdl.table({ rows, header: !!t.header, style: 'booktabs', caption: '', label: null }), undefined)
-              if (t.note) addRun(b.addParagraph(), t.note)
+              exportOfficeTable(b, ex.table)
             } else if (ex.drawing) {
               const d = ex.drawing
               let png: Uint8Array | null = null
@@ -1774,7 +1966,8 @@ export async function exportDocx(doc: Document, baseDir: string, fs: FileAccess,
   const generated: Record<string, string> = {
     '[Content_Types].xml': types,
     'docProps/core.xml': core,
-    'word/document.xml': bodyXml.replace(sectPr, sect),
+    // Checkboxes (w14:checkbox) need Word 2010's namespace on the root.
+    'word/document.xml': withW14(bodyXml.replace(sectPr, sect)),
     ...(b.restarts.length && numbering ? { 'word/numbering.xml': numbering } : {}),
     // A current Word file (not "Compatibility Mode", Word 2010's layout).
     'word/settings.xml': strFromU8(tpl.files['word/settings.xml']).replace(
