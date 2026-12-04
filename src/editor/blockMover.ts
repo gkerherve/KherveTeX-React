@@ -18,6 +18,11 @@ export function startMove(view: EditorView, pos: number): void {
   view.dom.dispatchEvent(new CustomEvent(MOVE_EVENT, { detail: { pos } }))
 }
 
+// The reference list written out (\\begin{thebibliography}).
+export const isBibList = (text: string) => text.includes('\\begin{thebibliography}')
+// The event an edit button sends (the editor opens References ▸ Bibliography).
+export const BIB_EDIT_EVENT = 'kt-bibliography'
+
 // A run of top-level blocks that moves as one: a box's paragraphs, a table,
 // or (as a place to drop) any other block.
 interface Unit { from: number; to: number; movable: boolean }
@@ -52,7 +57,7 @@ export function blockUnits(state: EditorState): Unit[] {
     const element = node.type.name === 'raw_latex' && isAtomicRaw(node, state)
     // A table of contents, a list of figures or of tables.
     // A table of contents, list of figures... or the list of abbreviations.
-    const toc = node.type.name === 'raw_latex' && (!!tocBlock(node.textContent) || listTitle(node.textContent) !== null)
+    const toc = node.type.name === 'raw_latex' && (!!tocBlock(node.textContent) || listTitle(node.textContent) !== null || isBibList(node.textContent))
     units.push({ from: pos, to: end, movable: box || element || toc || ['table', 'math_block', 'figure'].includes(node.type.name) })
   })
   return units
@@ -87,6 +92,12 @@ function rectOf(view: EditorView, pos: number): DOMRect | null {
   // A table of contents: its LaTeX line is hidden, the list drawn after it.
   const next = dom.nextElementSibling
   if (next instanceof HTMLElement && next.classList.contains('kt-toc')) return next.getBoundingClientRect()
+  // The reference list: its title hangs out to the left of the entries.
+  const title = dom.querySelector(':scope > .kt-bib-title')
+  if (title) {
+    const r = dom.getBoundingClientRect(), tr = title.getBoundingClientRect()
+    return new DOMRect(Math.min(r.left, tr.left), r.top, r.right - Math.min(r.left, tr.left), r.height)
+  }
   return dom.getBoundingClientRect()
 }
 
@@ -113,10 +124,17 @@ export function blockMoverPlugin(): Plugin {
       close.className = 'kt-move-close'
       close.textContent = '\u00d7'
       close.hidden = true
+      // The reference list: a ✎ beside the × opens References ▸ Bibliography.
+      const edit = document.createElement('button')
+      edit.type = 'button'
+      edit.className = 'kt-move-close kt-move-edit'
+      edit.textContent = '\u270e'
+      edit.title = t('Edit the references…')
+      edit.hidden = true
       const line = document.createElement('div')
       line.className = 'kt-move-line'
       line.hidden = true
-      document.body.append(grip, close, line)
+      document.body.append(grip, close, edit, line)
 
       let hover: Unit | null = null
       let drag: { unit: Unit; target: number | null } | null = null
@@ -131,15 +149,21 @@ export function blockMoverPlugin(): Plugin {
         const n = view.state.doc.nodeAt(u.from)
         const toc = n?.type.name === 'raw_latex' ? tocBlock(n.textContent) : null
         const acro = n?.type.name === 'raw_latex' && listTitle(n.textContent) !== null
-        if (toc || acro || n?.type.name === 'figure' || (n?.type.name === 'theorem' && !isCallout(n.attrs.kind))) {
-          close.title = n?.type.name === 'figure' ? t('Remove this figure (Undo brings it back)') : acro ? t('Remove the list of abbreviations (Undo brings it back)') : toc ? t('Remove this {0} (Undo brings it back)', toc.kind === 'tableofcontents' ? t('Table of Contents') : t(TOC_TITLES[toc.kind]))
+        const bib = n?.type.name === 'raw_latex' && isBibList(n.textContent)
+        if (bib) {
+          edit.style.left = `${r.right + 30}px`
+          edit.style.top = `${r.top + 1}px`
+          edit.hidden = false
+        } else edit.hidden = true
+        if (toc || acro || bib || n?.type.name === 'figure' || (n?.type.name === 'theorem' && !isCallout(n.attrs.kind))) {
+          close.title = n?.type.name === 'figure' ? t('Remove this figure (Undo brings it back)') : bib ? t('Remove the reference list (Undo brings it back)') : acro ? t('Remove the list of abbreviations (Undo brings it back)') : toc ? t('Remove this {0} (Undo brings it back)', toc.kind === 'tableofcontents' ? t('Table of Contents') : t(TOC_TITLES[toc.kind]))
             : t('Remove this {0} and its text (Undo brings it back)', t(n!.attrs.kind))
           close.style.left = `${r.right + 6}px`
           close.style.top = `${r.top + 1}px`
           close.hidden = false
         } else close.hidden = true
       }
-      const hide = () => { hover = null; grip.hidden = true; close.hidden = true }
+      const hide = () => { hover = null; grip.hidden = true; close.hidden = true; edit.hidden = true }
       const onMove = (e: MouseEvent) => {
         if (drag || !view.editable) return
         const at = view.posAtCoords({ left: e.clientX, top: e.clientY })
@@ -226,6 +250,7 @@ export function blockMoverPlugin(): Plugin {
         line.hidden = true
         grip.hidden = true
         close.hidden = true
+        edit.hidden = true
         const d = drag
         drag = null
         hover = null
@@ -239,12 +264,22 @@ export function blockMoverPlugin(): Plugin {
         e.preventDefault()
         drag = { unit: hover, target: null }
         close.hidden = true
+        edit.hidden = true
         document.body.classList.add('kt-moving')
         window.addEventListener('mousemove', dragMove, true)
         window.addEventListener('mouseup', dragEnd, true)
       })
       grip.addEventListener('mouseenter', () => clearTimeout(hideTimer))
       close.addEventListener('mouseenter', () => clearTimeout(hideTimer))
+      edit.addEventListener('mouseenter', () => clearTimeout(hideTimer))
+      edit.addEventListener('mousedown', e => {
+        if (e.button !== 0 || !hover) return
+        e.preventDefault()
+        e.stopPropagation()
+        const pos = hover.from
+        hide()
+        view.dom.dispatchEvent(new CustomEvent(BIB_EDIT_EVENT, { bubbles: true, detail: { pos } }))
+      })
       close.addEventListener('mousedown', e => {
         if (e.button !== 0 || !hover) return
         e.preventDefault()
@@ -284,6 +319,7 @@ export function blockMoverPlugin(): Plugin {
           sc?.removeEventListener('scroll', onScroll)
           grip.remove()
           close.remove()
+          edit.remove()
           line.remove()
         },
       }

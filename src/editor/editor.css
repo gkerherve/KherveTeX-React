@@ -561,6 +561,8 @@ td.kt-has-look:not(.kt-cell-editing) > .kt-cell-text { display: none; }
   padding-left: var(--kt-bib-label);
 }
 .kt-bib-view:hover { background: rgba(106, 27, 154, 0.04); }
+.kt-bib-view { cursor: default; user-select: none; }
+.kt-bib-view.ProseMirror-selectednode { outline: 2px solid #8ab4e0; outline-offset: 2px; }
 .kt-bib-hide { display: none; }
 .kt-bib-title {
   margin-left: calc(-1 * var(--kt-bib-label));
@@ -588,12 +590,6 @@ td.kt-has-look:not(.kt-cell-editing) > .kt-cell-text { display: none; }
 .kt-autobib-item { padding-left: 1.5em; text-indent: -1.5em; margin-bottom: 0.25em; }
 .kt-autobib-numbered .kt-autobib-item { padding-left: var(--kt-bib-label); text-indent: 0; }
 .kt-autobib-numbered .kt-bib-label { margin-left: calc(-1 * var(--kt-bib-label)); }
-.kt-bib-source {
-  font-family: Consolas, 'Courier New', monospace;
-  font-size: 0.85em;
-  color: #6a1b9a;
-  background: #f3e5f5;
-}
 
 /* ----- a moderncv CV, classic style (cvView.ts) ----- */
 /* An entry block: drawn, not code. Sizes are moderncv's at the body size. */

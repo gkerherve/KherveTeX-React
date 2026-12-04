@@ -2,13 +2,14 @@
 // while staying the RawLatex text it is (the .ktex and the LaTeX do not
 // change): decorations hide the markup (\begin / \end, \bibitem{key},
 // \emph{ … }) and style what it wraps, a widget draws the title and each
-// entry's "[n]" label hanging in the margin. The entry holding the caret
-// shows its LaTeX, so it is edited in place; the Bibliography dialog
-// (References ▸ Bibliography, or a double-click) edits the list as a whole.
+// entry's "[n]" label hanging in the margin. It is not typed into: a click
+// selects it, a double-click (or its ✎, blockMover.ts) opens the
+// Bibliography dialog (References ▸ Bibliography); its grip ⋮⋮ moves it
+// and its × removes it, as a table of contents.
 // The text stays line by line in the page, so a long list breaks across
 // sheets as any paragraph does.
 import type { Node as PMNode } from 'prosemirror-model'
-import { Plugin, PluginKey, type EditorState } from 'prosemirror-state'
+import { NodeSelection, Plugin, PluginKey, type EditorState } from 'prosemirror-state'
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view'
 import type { CharStyle } from './layout.ts'
 import { charCss, layoutKey } from './plugins.ts'
@@ -67,8 +68,8 @@ function labelEl(text: string): HTMLElement {
 }
 
 // Decorations for one bibliography block at `pos` (its text starts at
-// pos + 1). `caret` is the selection head, or -1.
-function blockDecos(node: PMNode, pos: number, caret: number, title: string, titleChar: CharStyle | null,
+// pos + 1).
+function blockDecos(node: PMNode, pos: number, title: string, titleChar: CharStyle | null,
   bodyChar: CharStyle | null, view: () => EditorView | null): BlockDecos {
   const text = node.textContent
   const base = pos + 1
@@ -85,6 +86,8 @@ function blockDecos(node: PMNode, pos: number, caret: number, title: string, tit
   const labelW = `${widest * 0.62 + 0.8}em`
   decos.push(Decoration.node(pos, pos + node.nodeSize, {
     class: 'kt-bib-view',
+    contenteditable: 'false',
+    title: t('Double-click to edit the bibliography'),
     style: (bodyChar ? charCss(bodyChar) : '') + `--kt-bib-label:${labelW};`,
   }))
   // The \begin line (and anything before the first item) gives way to
@@ -100,11 +103,8 @@ function blockDecos(node: PMNode, pos: number, caret: number, title: string, tit
     // (blank lines) collapses to the one line break.
     const body = text.slice(start, next)
     const contentEnd = start + body.trimEnd().length
-    const editing = caret >= base + start && caret <= base + next
     const label = m[1] || `[${i + 1}]`
-    if (editing) {
-      decos.push(Decoration.inline(base + start, base + contentEnd, { class: 'kt-bib-source' }))
-    } else {
+    {
       decos.push(Decoration.widget(base + start, () => labelEl(label), { key: `bib-label:${label}`, side: -1 }))
       hide(start, start + m[0].length)
       const inner = text.slice(start + m[0].length, contentEnd)
@@ -128,12 +128,19 @@ function blockDecos(node: PMNode, pos: number, caret: number, title: string, tit
       for (let k = 0; k < inner.length; k++) {
         const ch = inner[k]
         if (ch === '\\') {
-          const logo = /^\\(?:La)?TeX\b|^\\[&%_#$]/.exec(inner.slice(k))
+          // \&, \%... and "\ " (a space after a full stop) print without
+          // the backslash; \TeX and \LaTeX as their names.
+          const logo = /^\\(?:La)?TeX\b|^\\[&%_#$ ]/.exec(inner.slice(k))
           if (logo) hide(off + k, off + k + 1)
           k++
           continue
         }
         if (ch === '{' || ch === '}') hide(off + k, off + k + 1)
+        // A tie (~) prints as a space.
+        if (ch === '~') {
+          hide(off + k, off + k + 1)
+          decos.push(Decoration.widget(base + off + k, () => document.createTextNode('\u00a0'), { key: 'bib-tie', side: 1 }))
+        }
       }
     }
     // Keep one line break after the entry, hide the rest of the gap.
@@ -156,13 +163,12 @@ export function bibliographyPlugin(): Plugin {
   let viewRef: EditorView | null = null
   const decorate = (state: EditorState): DecorationSet => {
     const layout = layoutKey.getState(state)?.layout
-    const caret = state.selection.empty ? state.selection.head : -1
     const decos: Decoration[] = []
     state.doc.forEach((node, offset) => {
       if (node.type.name !== 'raw_latex' || !node.textContent.includes('\\begin{thebibliography}')) return
       const L = layout?.blocks.find(b => b.pos === offset)
       const bib = L?.bib
-      decos.push(...blockDecos(node, offset, caret, bib?.title ?? 'References', bib?.titleChar ?? null,
+      decos.push(...blockDecos(node, offset, bib?.title ?? 'References', bib?.titleChar ?? null,
         bib?.bodyChar ?? null, () => viewRef).decos)
     })
     return DecorationSet.create(state.doc, decos)
@@ -175,6 +181,18 @@ export function bibliographyPlugin(): Plugin {
     },
     props: {
       decorations: decorate,
+      // A click selects the list whole (Delete removes it); a double-click
+      // opens the Bibliography dialog.
+      handleClickOn(view, _pos, node, nodePos, _e, direct) {
+        if (!direct || node.type.name !== 'raw_latex' || !node.textContent.includes('\\begin{thebibliography}')) return false
+        view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, nodePos)))
+        return true
+      },
+      handleDoubleClickOn(view, _pos, node, nodePos, _e, direct) {
+        if (!direct || node.type.name !== 'raw_latex' || !node.textContent.includes('\\begin{thebibliography}')) return false
+        view.dom.dispatchEvent(new CustomEvent('kt-bibliography', { bubbles: true, detail: { pos: nodePos } }))
+        return true
+      },
     },
   })
 }
