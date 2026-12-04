@@ -2,12 +2,16 @@
 // settings as fields, and their rows (lines of a statement, invoice items,
 // rooms...) as a grid - add, remove and move rows with buttons, a menu
 // where a column has fixed choices. No markup to learn.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { platform } from '../../platform'
+import { setTextDropTarget } from '../../app/pictureDrop'
 import { openDialog } from './dialogHost'
 import { t } from '../../i18n'
 import './notebookDialog.css'
 
-export interface OfficeField { key: string; label: string; value: string; type?: 'text' | 'textarea' | 'number' | 'select' | 'check'; options?: string[]; help?: string }
+// files: a text box that also takes a file of these extensions ('cif'):
+// dropped on the window, or chosen with its button; the file's text fills it.
+export interface OfficeField { key: string; label: string; value: string; type?: 'text' | 'textarea' | 'number' | 'select' | 'check'; options?: string[]; help?: string; files?: string[] }
 export interface GridCol { name: string; width?: number; options?: string[]; number?: boolean; placeholder?: string }
 export interface GridSpec { label: string; cols: GridCol[]; rows: string[][]; help?: string }
 export interface OfficeResult { values: Record<string, string>; grids: string[][][] }
@@ -19,6 +23,29 @@ export function officeDialog(title: string, fields: OfficeField[], grids: GridSp
       const [gs, setGs] = useState<string[][][]>(grids.map(g => g.rows.map(r => g.cols.map((_, i) => r[i] ?? ''))))
       // A row being dragged by its grip: its grid, where it was, where it would go.
       const [drag, setDrag] = useState<{ g: number; from: number; over: number } | null>(null)
+      // A box taking a file: a file dropped on the window (the desktop app
+      // hands it over by its path), or chosen with the box's button.
+      const fileField = fields.find(f => f.files?.length)
+      const takes = (name: string) => !!fileField?.files!.some(x => name.toLowerCase().endsWith('.' + x))
+      const readInto = async (path: string) => {
+        try { const text = new TextDecoder().decode(await platform().readFile(path)); setV(o => ({ ...o, [fileField!.key]: text })) } catch { /* unreadable: left as it was */ }
+      }
+      useEffect(() => {
+        if (!fileField) return
+        setTextDropTarget(paths => { const p = paths.find(takes); if (!p) return false; void readInto(p); return true })
+        return () => setTextDropTarget(null)
+      }, [])
+      const choose = async () => {
+        const ps = await platform().openFileDialog({ title: t(fileField!.label), filters: [{ name: fileField!.files!.map(x => '.' + x).join(', '), extensions: fileField!.files! }, { name: t('All files'), extensions: [] }] })
+        if (ps?.length) await readInto(ps[0])
+      }
+      // The browser: a file dropped on the box itself.
+      const dropOn = (key: string) => (e: React.DragEvent) => {
+        const file = [...e.dataTransfer.files][0]
+        if (!file) return
+        e.preventDefault()
+        void file.text().then(text => setV(o => ({ ...o, [key]: text })))
+      }
       const setRow = (g: number, f: (rows: string[][]) => string[][]) => setGs(a => a.map((rows, i) => (i === g ? f(rows) : rows)))
       const mini = (label: string, on: () => void, tip: string, danger = false) =>
         <button type='button' className={'nb-mini' + (danger ? ' nb-danger' : '')} title={tip} onClick={on}>{label}</button>
@@ -35,7 +62,13 @@ export function officeDialog(title: string, fields: OfficeField[], grids: GridSp
                     ? <span><input type='checkbox' checked={v[f.key] === 'true'} onChange={e => setV(o => ({ ...o, [f.key]: String(e.target.checked) }))} /> {t(f.label)}</span>
                     : <>
                       <span>{t(f.label)}</span>
-                      {f.type === 'textarea' ? <textarea rows={3} value={v[f.key]} onChange={e => setV(o => ({ ...o, [f.key]: e.target.value }))} />
+                      {f.type === 'textarea' ? <>
+                        <textarea rows={3} value={v[f.key]} onChange={e => setV(o => ({ ...o, [f.key]: e.target.value }))}
+                          placeholder={f.files ? t('Paste it, or drop a {0} file here', f.files.map(x => '.' + x).join(' / ')) : undefined}
+                          onDragOver={f.files ? e => e.preventDefault() : undefined} onDrop={f.files ? dropOn(f.key) : undefined} />
+                        {f.files && <span className='of-file'><button type='button' onClick={e => { e.preventDefault(); void choose() }}>{t('Choose a {0} file…', f.files.map(x => '.' + x).join(' / '))}</button>
+                          {v[f.key] && <button type='button' onClick={e => { e.preventDefault(); setV(o => ({ ...o, [f.key]: '' })) }}>{t('Clear')}</button>}</span>}
+                      </>
                         : f.type === 'select' ? <select value={v[f.key]} onChange={e => setV(o => ({ ...o, [f.key]: e.target.value }))}>{f.options!.map(o => <option key={o} value={o}>{t(o)}</option>)}</select>
                           : <input type={f.type === 'number' ? 'number' : 'text'} step='any' value={v[f.key]} onChange={e => setV(o => ({ ...o, [f.key]: e.target.value }))} />}
                     </>}

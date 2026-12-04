@@ -43,12 +43,59 @@ function svg(w: number, h: number, inner: string): SVGSVGElement {
   return s
 }
 
-export function widgetElement(w: Widget, opts: { select: () => void; remove: () => void; edit: () => void; toggle?: (i: number) => void; cell?: (row: number, col: number) => void }): HTMLElement {
+// Turned in 3D by dragging on the page: a molecule, a unit cell (any
+// view), a 3D object (seen from above or the side: 0 to 90 degrees).
+const TURNS: Record<string, [number, number] | null> = { molecule3d: null, crystal: null, solid3d: [0, 90] }
+
+// Dragging the drawing turns it: left-right round the vertical axis (phi),
+// up-down tilts it (theta); it is redrawn as the mouse moves, and the new
+// angles are kept when the button is let go (the PDF shows the same view).
+function turnable(body: HTMLElement, w: Widget, done: (theta: number, phi: number) => void) {
+  const d = w.data as { theta: number; phi: number }
+  const range = TURNS[w.kind]
+  body.classList.add('kt-turn')
+  body.title = t('Drag to turn it in 3D')
+  body.addEventListener('mousedown', ev => {
+    if (ev.button !== 0) return
+    const x0 = ev.clientX, y0 = ev.clientY, th0 = Number(d.theta) || 0, ph0 = Number(d.phi) || 0
+    let th = th0, ph = ph0, moved = false, frame = 0
+    const draw = () => {
+      frame = 0
+      const next = document.createElement('div')
+      officeView(next, w.kind as Parameters<typeof officeView>[1], { ...d, theta: th, phi: ph })
+      body.replaceChildren(...next.childNodes)
+    }
+    const move = (e: MouseEvent) => {
+      const dx = e.clientX - x0, dy = e.clientY - y0
+      if (!moved && Math.hypot(dx, dy) < 3) return
+      moved = true
+      body.classList.add('kt-turning')
+      ph = (((ph0 - dx * 0.6) % 360) + 360) % 360
+      th = th0 - dy * 0.6
+      if (range) th = Math.max(range[0], Math.min(range[1], th))
+      else th = ((((th + 180) % 360) + 360) % 360) - 180
+      if (!frame) frame = requestAnimationFrame(draw)
+    }
+    const up = () => {
+      window.removeEventListener('mousemove', move, true)
+      window.removeEventListener('mouseup', up, true)
+      body.classList.remove('kt-turning')
+      if (moved) done(Math.round(th), Math.round(ph))
+    }
+    window.addEventListener('mousemove', move, true)
+    window.addEventListener('mouseup', up, true)
+  })
+}
+
+export function widgetElement(w: Widget, opts: { select: () => void; remove: () => void; edit: () => void; toggle?: (i: number) => void; cell?: (row: number, col: number) => void; turn?: (theta: number, phi: number) => void }): HTMLElement {
   const box = el('div', `kt-widget kt-widget-${w.kind}`)
   box.contentEditable = 'false'
   box.title = t('{0}: click to select (its tab opens), double-click to edit', t(WIDGET_NAMES[w.kind]))
   const body = el('div', 'kt-widget-body')
-  if (isOfficeKind(w.kind)) officeView(body, w.kind, w.data, opts.cell)
+  if (isOfficeKind(w.kind)) {
+    officeView(body, w.kind, w.data, opts.cell)
+    if (opts.turn && w.kind in TURNS) turnable(body, w, opts.turn)
+  }
   else switch (w.kind) {
     case 'checklist': checklist(body, w.data as ChecklistData, opts.toggle); break
     case 'progress': progress(body, w.data as ProgressData); break

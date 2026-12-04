@@ -7,7 +7,7 @@ import { defaultDesign } from './design.ts'
 import { pref } from '../prefs.ts'
 import { locateFigures } from '../../core/texFigures'
 import { isImageName } from '../../core/pictures'
-import { pictureTarget } from '../pictureDrop'
+import { pictureTarget, textDropTarget } from '../pictureDrop'
 import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { classKtexKnows, importMd, importTex, type ImportFs } from '../../core/importers'
@@ -1059,6 +1059,8 @@ export async function startFileService(): Promise<boolean> {
       // The Insert ▸ Figure window takes the pictures dropped on it.
       const target = pictureTarget()
       const paths = ev.payload.paths
+      // A window's box that takes a text file (a CIF) takes it.
+      if (textDropTarget()?.(paths)) return
       if (target && paths.some(isImageName)) { target(paths.filter(isImageName)); return }
       void (async () => {
         // A project (a thesis's main document) dropped anywhere opens: it is

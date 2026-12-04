@@ -30,7 +30,7 @@ const TREE_STYLES: [string, string][] = [['top', N_('Boxes, top down')], ['left'
 
 // A design's name in the Edit window.
 const nameOf = (list: [number, string][], n: number) => t(list.find(x => x[0] === n)?.[1] ?? list[0][1])
-const STYLES3D: [string, string][] = [['ballstick', N_('Ball and stick')], ['spacefill', N_('Space-filling')], ['sticks', N_('Sticks')]]
+const STYLES3D: [string, string][] = [['ballstick', N_('Ball and stick')], ['spacefill', N_('Space-filling')], ['sticks', N_('Sticks')], ['wireframe', N_('Wireframe')]]
 
 const SPECS: Record<OfficeKind, Spec> = {
   pfd: {
@@ -614,8 +614,9 @@ const SPECS: Record<OfficeKind, Spec> = {
       f('pubchem', t('Find by name (PubChem): caffeine, aspirin, glucose... (fetched on OK)'), ''),
       f('xyz', t('Atoms: element x y z, a line each, in ångström (an .xyz file from Avogadro, VESTA, Gaussian... pasted)'), d.xyz, { type: 'textarea' }),
       f('style', t('Style'), STYLES3D.find(s => s[0] === d.style)?.[1] ?? '', { type: 'select', options: STYLES3D.map(s => s[1]) }),
-      f('theta', t('View from above (degrees, 0 to 90)'), d.theta, { type: 'number' }), f('phi', t('Turned round (degrees)'), d.phi, { type: 'number' }),
-      f('size', t('Width (cm)'), d.size, { type: 'number' }), f('labels', t('Element symbols on the atoms'), d.labels, { type: 'check' }), f('legend', t('A key of the elements under it'), d.legend, { type: 'check' })],
+      f('theta', t('Tilted (degrees; or drag it on the page)'), d.theta, { type: 'number' }), f('phi', t('Turned round (degrees; or drag it on the page)'), d.phi, { type: 'number' }),
+      f('size', t('Width (cm)'), d.size, { type: 'number' }), f('labels', t('Element symbols on the atoms'), d.labels, { type: 'check' }), f('legend', t('A key of the elements under it'), d.legend, { type: 'check' }),
+      f('mono', t('Black and white (a grey for each element, for print)'), !!d.mono, { type: 'check' })],
     grids: () => [],
     apply: (d, v) => {
       const lib = MOLECULES.find(m => t(m[0]) === v.name)
@@ -623,6 +624,7 @@ const SPECS: Record<OfficeKind, Spec> = {
       d.xyz = lib && lib[0] !== d.name ? lib[1] : v.xyz; d.name = lib ? lib[0] : 'Custom'
       d.style = STYLES3D.find(s => s[1] === v.style)?.[0] ?? d.style; d.theta = n(v.theta, 65); d.phi = n(v.phi, 20)
       d.size = Math.max(2, Math.min(16, n(v.size, 6))); d.labels = v.labels === 'true'; d.legend = v.legend === 'true'
+      if (v.mono === 'true') d.mono = true; else delete d.mono
       // A name to look up: fetched from PubChem after the window closes (3D
       // coordinates, else the 2D drawing flat), then put in this molecule.
       const name = v.pubchem?.trim()
@@ -655,12 +657,13 @@ const SPECS: Record<OfficeKind, Spec> = {
     title: N_('Unit cell'),
     fields: d => [f('structure', t('Structure'), t(d.structure), { type: 'select', options: CRYSTALS.map(c => t(c[0])) }),
       f('a', t('Lattice constant a (Å; empty: the structure\'s own)'), d.a, { type: 'number' }),
-      f('cif', t('CIF (paste a .cif file; it replaces the structure above)'), d.cif ?? '', { type: 'textarea' }),
+      f('cif', t('CIF file (it replaces the structure above)'), d.cif ?? '', { type: 'textarea', files: ['cif'] }),
       f('miller', t('Miller plane (h k l), e.g. 1 1 1 (empty: none)'), d.miller ?? ''),
       f('style', t('Style'), STYLES3D.find(s => s[0] === d.style)?.[1] ?? '', { type: 'select', options: STYLES3D.map(s => s[1]) }),
       f('bonds', t('Bonds to the nearest neighbours'), d.bonds, { type: 'check' }),
-      f('theta', t('View from above (degrees, 0 to 90)'), d.theta, { type: 'number' }), f('phi', t('Turned round (degrees)'), d.phi, { type: 'number' }),
-      f('size', t('Width (cm)'), d.size, { type: 'number' }), f('labels', t('Element symbols on the atoms'), d.labels, { type: 'check' }), f('legend', t('A key of the elements under it'), d.legend, { type: 'check' })],
+      f('theta', t('Tilted (degrees; or drag it on the page)'), d.theta, { type: 'number' }), f('phi', t('Turned round (degrees; or drag it on the page)'), d.phi, { type: 'number' }),
+      f('size', t('Width (cm)'), d.size, { type: 'number' }), f('labels', t('Element symbols on the atoms'), d.labels, { type: 'check' }), f('legend', t('A key of the elements under it'), d.legend, { type: 'check' }),
+      f('mono', t('Black and white (a grey for each element, for print)'), !!d.mono, { type: 'check' })],
     grids: () => [],
     apply: (d, v) => {
       const c = CRYSTALS.find(x => t(x[0]) === v.structure)
@@ -670,6 +673,7 @@ const SPECS: Record<OfficeKind, Spec> = {
       if (v.miller?.trim()) d.miller = v.miller.trim(); else delete d.miller
       d.style = STYLES3D.find(s => s[1] === v.style)?.[0] ?? d.style; d.theta = n(v.theta, 70); d.phi = n(v.phi, 25)
       d.size = Math.max(2, Math.min(16, n(v.size, 6))); d.labels = v.labels === 'true'; d.legend = v.legend === 'true'
+      if (v.mono === 'true') d.mono = true; else delete d.mono
     },
   },
   solid3d: {

@@ -21,9 +21,9 @@ export const ELEMENTS: Record<string, [string, number]> = {
 }
 const elem = (s: string): [string, number] => ELEMENTS[s] ?? ELEMENTS[s.charAt(0).toUpperCase() + s.slice(1).toLowerCase()] ?? ['FF1493', 1.0]
 
-export type Style3D = 'ballstick' | 'spacefill' | 'sticks'
-export interface MoleculeData { name: string; xyz: string; style: Style3D; theta: number; phi: number; size: number; labels: boolean; legend: boolean; color: string }
-export interface CrystalData { structure: string; a: number; cif?: string; miller?: string; style: Style3D; bonds: boolean; theta: number; phi: number; size: number; labels: boolean; legend: boolean; color: string }
+export type Style3D = 'ballstick' | 'spacefill' | 'sticks' | 'wireframe'
+export interface MoleculeData { name: string; xyz: string; style: Style3D; theta: number; phi: number; size: number; labels: boolean; legend: boolean; color: string; mono?: boolean }
+export interface CrystalData { structure: string; a: number; cif?: string; miller?: string; style: Style3D; bonds: boolean; theta: number; phi: number; size: number; labels: boolean; legend: boolean; color: string; mono?: boolean }
 
 // ------------------------------------------------------------ molecules
 
@@ -358,13 +358,33 @@ const mix = (hexc: string, w: number, to = 'FFFFFF') => {
   return [16, 8, 0].map(s => ch(s).toString(16).padStart(2, '0')).join('').toUpperCase()
 }
 
+const lightness = (hex: string) => {
+  const v = parseInt(hex, 16)
+  return (0.299 * ((v >> 16) & 255) + 0.587 * ((v >> 8) & 255) + 0.114 * (v & 255)) / 255
+}
+
+// Each element's colour; in black and white, a grey of its own: the
+// structure's elements, lightest colour first, spread evenly from white
+// to dark grey so that no two look alike in print.
+export function elementColours(atoms: Atom[], mono: boolean): (el: string) => string {
+  if (!mono) return el => elem(el)[0]
+  const els = [...new Set(atoms.map(a => a.el))].sort((a, b) => lightness(elem(b)[0]) - lightness(elem(a)[0]))
+  const grey = new Map(els.map((el, i) => {
+    const l = els.length === 1 ? 0.6 : 0.97 - (0.97 - 0.22) * (i / (els.length - 1))
+    const h = Math.round(l * 255).toString(16).padStart(2, '0').toUpperCase()
+    return [el, h + h + h]
+  }))
+  return el => grey.get(el) ?? '888888'
+}
+
 // Atom radius drawn (Å) for a style.
 const drawnRadius = (el: string, style: Style3D) => {
   const r = elem(el)[1]
-  return style === 'spacefill' ? r * 1.35 + 0.35 : style === 'sticks' ? 0.12 : r * 0.38 + 0.12
+  return style === 'spacefill' ? r * 1.35 + 0.35 : style === 'sticks' ? 0.12 : style === 'wireframe' ? 0.06 : r * 0.38 + 0.12
 }
 
-function scene(atoms: Atom[], bonds: [number, number][], edges: [V3, V3][], o: { style: Style3D; theta: number; phi: number; size: number; labels: boolean; legend: boolean; color?: string }, plane: V3[] = []): Drawing {
+function scene(atoms: Atom[], bonds: [number, number][], edges: [V3, V3][], o: { style: Style3D; theta: number; phi: number; size: number; labels: boolean; legend: boolean; color?: string; mono?: boolean }, plane: V3[] = []): Drawing {
+  const colorOf = elementColours(atoms, !!o.mono)
   const { P, depth } = project(Number(o.theta) || 0, Number(o.phi) || 0)
   if (!atoms.length) return { w: 4, h: 1, shapes: [{ t: 'text', x: 2, y: 0.5, s: 'No atoms: element x y z, a line each', size: 8, color: '888888' }] }
   // Centre the structure on its middle.
@@ -390,30 +410,45 @@ function scene(atoms: Atom[], bonds: [number, number][], edges: [V3, V3][], o: {
   // The Miller plane: a pale tint of the element's colour, at its middle's
   // depth so the atoms in front of it are drawn over it.
   if (plane.length >= 3) {
-    const col = /^[0-9A-Fa-f]{6}$/.test(o.color ?? '') ? o.color!.toUpperCase() : '1F6FB5'
+    const col = o.mono ? '555555' : /^[0-9A-Fa-f]{6}$/.test(o.color ?? '') ? o.color!.toUpperCase() : '1F6FB5'
     const zc = plane.reduce((t, v) => t + depth(rel(v)), 0) / plane.length
     items.push({ z: zc, shapes: [{ t: 'poly', pts: plane.map(v => { const [x, y] = P(rel(v)); return [X(x), Y(y)] as [number, number] }), fill: mix(col, 0.72), stroke: col, lw: 0.6 }] })
   }
-  const stick = (o.style === 'sticks' ? 0.12 : 0.09) * s * pt * 2
+  const wire = o.style === 'wireframe'
+  // Wireframe: thin lines, a little over a point whatever the size.
+  const stick = wire ? 2 : (o.style === 'sticks' ? 0.12 : 0.09) * s * pt * 2
   for (const [i, j] of bonds) {
     if (o.style === 'spacefill') break
     const z = (depth(rel(atoms[i].p)) + depth(rel(atoms[j].p))) / 2
     const [ax, ay] = pts[i], [bx, by] = pts[j]
     const mx = (ax + bx) / 2, my = (ay + by) / 2
     // Each half in its atom's colour, as chemistry programs draw them.
-    const half = (x: number, y: number, el: string): Shape[] => [
-      { t: 'line', pts: [[X(x), Y(y)], [X(mx), Y(my)]], stroke: mix(elem(el)[0], 0.45, '000000'), lw: stick + 0.8 },
-      { t: 'line', pts: [[X(x), Y(y)], [X(mx), Y(my)]], stroke: elem(el)[0] === 'FFFFFF' ? 'E8E8E8' : elem(el)[0], lw: stick }]
+    const half = (x: number, y: number, el: string): Shape[] => wire
+      // Wireframe: one line per half, white atoms (H) a light grey so they show.
+      ? [{ t: 'line', pts: [[X(x), Y(y)], [X(mx), Y(my)]], stroke: lightness(colorOf(el)) > 0.85 ? 'B4B4B4' : colorOf(el), lw: stick }]
+      : [{ t: 'line', pts: [[X(x), Y(y)], [X(mx), Y(my)]], stroke: mix(colorOf(el), 0.45, '000000'), lw: stick + 0.8 },
+        { t: 'line', pts: [[X(x), Y(y)], [X(mx), Y(my)]], stroke: colorOf(el) === 'FFFFFF' ? 'E8E8E8' : colorOf(el), lw: stick }]
     items.push({ z, shapes: [...half(ax, ay, atoms[i].el), ...half(bx, by, atoms[j].el)] })
   }
+  const bonded = new Set(bonds.flat())
   atoms.forEach((a, i) => {
-    const [c] = elem(a.el)
+    const c = colorOf(a.el)
     const x = X(pts[i][0]), y = Y(pts[i][1]), r = rad[i] * s
+    // Wireframe: no spheres; an atom with no bond a small dot, the symbol
+    // (when asked) in its colour on a white patch.
+    if (wire) {
+      const ink = lightness(c) > 0.85 ? '8C8C8C' : c
+      const sh: Shape[] = []
+      if (!bonded.has(i)) sh.push({ t: 'circle', x, y, r: Math.max(r, 0.05), fill: ink })
+      if (o.labels) sh.push({ t: 'circle', x, y, r: 0.2, fill: 'FFFFFF' }, { t: 'text', x, y, s: a.el, size: 10, bold: true, color: lightness(ink) > 0.6 ? '555555' : ink })
+      items.push({ z: depth(rel(a.p)) + 0.01, shapes: sh })
+      return
+    }
     const shapes: Shape[] = [{ t: 'circle', x, y, r, fill: c, stroke: mix(c, 0.55, '000000'), lw: 0.5 },
       // The light on it: a paler disc up and left, a white glint.
       { t: 'circle', x: x - r * 0.25, y: y + r * 0.25, r: r * 0.55, fill: mix(c, 0.35) },
       { t: 'circle', x: x - r * 0.38, y: y + r * 0.38, r: r * 0.2, fill: mix(c, 0.8) }]
-    if (o.labels && r > 0.12) shapes.push({ t: 'text', x, y, s: a.el, size: Math.max(5, Math.min(10, r * 14)), bold: true, color: ['FFFFFF', 'FFC832', 'F0C8A0', '90E050', '1FF01F', 'D9FFFF', '8AFF00', '3DFF00', 'FFD123', 'C0C0C0', 'BFC2C7'].includes(c) ? '222222' : 'FFFFFF' })
+    if (o.labels && r > 0.12) shapes.push({ t: 'text', x, y, s: a.el, size: Math.max(5, Math.min(10, r * 14)), bold: true, color: (o.mono ? lightness(c) > 0.55 : ['FFFFFF', 'FFC832', 'F0C8A0', '90E050', '1FF01F', 'D9FFFF', '8AFF00', '3DFF00', 'FFD123', 'C0C0C0', 'BFC2C7'].includes(c)) ? '222222' : 'FFFFFF' })
     items.push({ z: depth(rel(a.p)), shapes })
   })
   items.sort((p, q) => p.z - q.z)
@@ -422,7 +457,7 @@ function scene(atoms: Atom[], bonds: [number, number][], edges: [V3, V3][], o: {
     const els = [...new Set(atoms.map(a => a.el))]
     let x = 0.2
     for (const el of els) {
-      const c = elem(el)[0]
+      const c = colorOf(el)
       shapes.push({ t: 'circle', x: x + 0.18, y: 0.35, r: 0.16, fill: c, stroke: mix(c, 0.55, '000000'), lw: 0.4 },
         { t: 'text', x: x + 0.45, y: 0.35, s: el, size: 8, color: '333333', anchor: 'west' })
       x += 0.55 + el.length * 0.18 + 0.4

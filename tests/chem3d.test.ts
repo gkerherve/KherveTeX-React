@@ -1,6 +1,6 @@
 // 3D molecules and unit cells (core/chem3d.ts).
 import { describe, expect, it } from 'vitest'
-import { bondsOf, cellMatrix, CRYSTAL_DEFAULT, crystalAtoms, CRYSTALS, crystalDrawing, millerPolygon, MOLECULES, moleculeDrawing, MOLECULE_DEFAULT, parseCif, parseXyz, sdfToXyz, symop } from '../src/core/chem3d.ts'
+import { bondsOf, cellMatrix, CRYSTAL_DEFAULT, crystalAtoms, CRYSTALS, crystalDrawing, elementColours, millerPolygon, MOLECULES, moleculeDrawing, MOLECULE_DEFAULT, parseCif, parseXyz, sdfToXyz, symop } from '../src/core/chem3d.ts'
 import { drawingTikz } from '../src/core/draw.ts'
 
 describe('molecules', () => {
@@ -144,5 +144,32 @@ describe('new structures and Miller planes', () => {
     expect(millerPolygon('abc')).toEqual([])
     const d = crystalDrawing({ ...CRYSTAL_DEFAULT, miller: '1 1 1' })
     expect(d.shapes.some(s => s.t === 'poly')).toBe(true)
+  })
+})
+
+describe('black and white, wireframe', () => {
+  it('gives each element of the structure a grey of its own, white to dark', () => {
+    const atoms = parseXyz(MOLECULE_DEFAULT.xyz)
+    const grey = elementColours(atoms, true)
+    const g = ['H', 'C', 'O'].map(grey)
+    expect(new Set(g).size).toBe(3)
+    for (const c of g) expect(c.slice(0, 2)).toBe(c.slice(2, 4))
+    expect(grey('H')).toBe('F7F7F7')
+    // In colour, the usual element colours.
+    expect(elementColours(atoms, false)('O')).not.toBe(grey('O'))
+  })
+
+  it('draws a black-and-white molecule with no colour', () => {
+    const d = moleculeDrawing({ ...MOLECULE_DEFAULT, mono: true })
+    const cols = d.shapes.flatMap(s => [(s as { fill?: string }).fill, (s as { stroke?: string }).stroke]).filter(Boolean) as string[]
+    for (const c of cols) expect(c.slice(0, 2) === c.slice(2, 4) && c.slice(2, 4) === c.slice(4, 6), c).toBe(true)
+  })
+
+  it('draws a wireframe as lines, no balls (but an atom with no bond)', () => {
+    const d = moleculeDrawing({ ...MOLECULE_DEFAULT, style: 'wireframe', legend: false })
+    expect(d.shapes.some(s => s.t === 'circle')).toBe(false)
+    expect(d.shapes.filter(s => s.t === 'line').length).toBeGreaterThan(0)
+    const lone = moleculeDrawing({ ...MOLECULE_DEFAULT, style: 'wireframe', xyz: 'Na 0 0 0\nCl 5 0 0' })
+    expect(lone.shapes.filter(s => s.t === 'circle').length).toBe(2 + 2)
   })
 })

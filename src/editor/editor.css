@@ -1456,3 +1456,8 @@ body.kt-moving .kt-tbl-grip, body.kt-moving .kt-tbl-close { display: none !impor
 .kt-pic-box { display: inline-block; position: relative; overflow: hidden; vertical-align: top; max-width: 100%; }
 .kt-pic-clip { position: absolute; overflow: hidden; transform-origin: center center; }
 .kt-pic-clip img { position: absolute; max-width: none; }
+
+/* A molecule, unit cell or 3D object: drag it to turn it (widgetView.ts). */
+.kt-widget-body.kt-turn { cursor: grab; }
+.kt-widget-body.kt-turning, body:has(.kt-turning) { cursor: grabbing; }
+.kt-widget-body.kt-turn:hover::after { content: '⟲ ' attr(title); position: absolute; right: 4px; bottom: 2px; font: 10px Arial, sans-serif; color: #1F6FB5; background: rgba(255,255,255,0.85); padding: 0 4px; border-radius: 3px; pointer-events: none; }

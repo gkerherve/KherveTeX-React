@@ -362,6 +362,11 @@ function buildDecorations(doc: PMNode, layout: DocLayout, anchors: readonly Page
             selectBlockAt(p)(view.state, view.dispatch)
             updateWidget(d => { officeToggle(w.kind, d as unknown as Record<string, unknown>, row, col) })(view.state, view.dispatch)
           })(),
+          // A molecule, unit cell or 3D object turned by dragging it.
+          turn: (theta: number, phi: number) => act(p => {
+            selectBlockAt(p)(view.state, view.dispatch)
+            updateWidget(d => { Object.assign(d as object, { theta, phi }) })(view.state, view.dispatch)
+          })(),
         })
         if (wraps) dom.classList.add('kt-widget-wrap', `kt-wrap-${(w.data as { position?: string }).position === 'left' ? 'left' : 'right'}`)
         return dom
