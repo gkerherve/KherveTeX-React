@@ -8,7 +8,8 @@
 //   - or, for the fillable form, LaTeX of its own (hyperref's form fields)
 //     with a drawing to show in the editor.
 // Pure: no DOM.
-import { drawingTikz, type Drawing, type Shape } from './draw.ts'
+import qrcode from 'qrcode-generator'
+import { drawingTikz, type Drawing, type PathSeg, type Shape } from './draw.ts'
 import { FIELD_DEFAULTS, FIELD_KINDS, FIELD_NAMES, fieldPackages, fieldRender, type FieldData, type FieldKind } from './fieldsci.ts'
 import { FANCY_DEFAULTS, FANCY_KINDS, FANCY_NAMES, fancyPackages, fancyRender, type FancyData, type FancyKind } from './fancy.ts'
 
@@ -22,12 +23,13 @@ export const OFFICE_KINDS = [
   // Mail
   'labels', 'envelope', 'cards', 'mailmerge', 'memo',
   // Business: buying and selling, events
-  'purchase', 'pricelist', 'tickets',
+  'purchase', 'pricelist', 'tickets', 'infographic',
   // Plan and Calendar
   'rota', 'dayjournal', 'weekjournal',
   // Teaching: teachers, then lecturers
   'lessonplan', 'worksheet', 'rubric', 'gradebook', 'seating', 'classtimetable', 'reportcomments',
   'moduleoutline', 'assessbrief', 'markscheme', 'readinglist', 'attendance',
+  'exampaper', 'quiz', 'reportcards', 'autotimetable',
   // Book
   'epigraph', 'poem', 'chaptoc', 'endnotes',
   // Architect
@@ -51,6 +53,7 @@ export const OFFICE_NAMES: Record<OfficeKind, string> = {
   lessonplan: 'Lesson Plan', worksheet: 'Worksheet Questions', rubric: 'Marking Rubric', gradebook: 'Grade Book', seating: 'Seating Plan',
   classtimetable: 'Class Timetable', reportcomments: 'Report Comments', moduleoutline: 'Module Outline', assessbrief: 'Assessment Brief',
   markscheme: 'Marking Scheme', readinglist: 'Reading List', attendance: 'Attendance Sheet',
+  exampaper: 'Exam Paper', quiz: 'Quiz with Answers', reportcards: 'Report Cards', autotimetable: 'Timetable from a list', infographic: 'Infographic',
   epigraph: 'Epigraph', poem: 'Poem', chaptoc: 'Chapter Contents', endnotes: 'Notes (Endnotes)',
   floorplan: 'Floor Plan', titleblock: 'Title Block', scalebar: 'Scale & North', rooms: 'Room Schedule', revisions: 'Revisions',
   ...FIELD_NAMES,
@@ -101,18 +104,31 @@ export interface RotaData { title: string; days: string; rows: string[][]; key: 
 export interface DayJournalData { date: string; start: number; end: number; priorities: number; habits: string; color: string; todo?: string[]; hours?: string[][]; notes?: string; done?: number[]; habitsDone?: string[] }
 export interface WeekJournalData { week: string; goals: number; habits: string; color: string; ticks?: string[] } // ticks: 'goal:i' and 'day:habit' ticked
 export interface LessonPlanData { title: string; info: string; objectives: string; rows: string[][]; color: string; met?: number[] } // met: the objectives ticked // [time, activity, resources]
+// An exam paper: its cover, then the questions [question, marks, model answer];
+// answerKey: an ANSWER KEY page after the paper.
+export interface ExamPaperData { school: string; subject: string; paper: string; time: string; instructions: string; lines: number; answerKey: boolean; rows: string[][]; color: string }
+// A quiz: [type, question, options or pairs (|), correct answer]; teacher: the answers marked.
+export interface QuizData { title: string; teacher: boolean; rows: string[][]; color: string }
+// Report cards: [student (empty: the one above), subject, result, comment]; perPage: each card on its own page.
+export interface ReportCardsData { school: string; term: string; perPage: boolean; signatures: string; rows: string[][]; color: string }
+// A timetable worked out from its sessions: [module/class, teacher, room, sessions a week, periods each].
+export interface AutoTimetableData { title: string; days: string; periods: number; times: string; rows: string[][]; color: string }
+// Infographic tiles: [fontawesome5 icon, value, caption].
+export interface InfographicData { title: string; cols: number; rows: string[][]; color: string }
 export interface WorksheetData { title: string; lines: number; rows: string[][]; color: string } // [question, marks]
-export interface RubricData { title: string; levels: string; rows: string[][]; color: string } // [criterion, level 1..4]
+// scores: the level chosen for each criterion (0 = the first, best); student: whose work.
+export interface RubricData { title: string; levels: string; rows: string[][]; color: string; student?: string; scores?: (number | null)[] } // [criterion, level 1..4]
 export interface GradeBookData { title: string; tasks: string; outOf: string; rows: string[][]; color: string } // [student, marks...]
 export interface SeatingData { title: string; cols: number; rowsN: number; names: string; color: string }
 export interface ClassTimetableData { title: string; days: string; rows: string[][]; color: string } // [period/time, a lesson a day]
 export interface ReportCommentsData { title: string; rows: string[][]; color: string } // [student, grade, comment]
-export interface ModuleOutlineData { title: string; info: string; rows: string[][]; color: string } // [week, topic, reading, task]
+export interface ModuleOutlineData { title: string; info: string; rows: string[][]; color: string; gantt?: boolean } // [week, topic, reading, task]
 export interface AssessBriefData { title: string; module: string; weight: string; deadline: string; length: string; submit: string; outcomes: string; task: string; color: string }
 export interface MarkSchemeData { title: string; rows: string[][]; color: string } // [criterion, what earns the marks, marks]
 export interface ReadingListData { title: string; rows: string[][]; color: string } // [level, author, title, year]
 export interface AttendanceData { title: string; sessions: string; rows: string[][]; color: string } // [student]
-export interface CardsData { style: 'card' | 'badge'; org: string; address: string; fill: boolean; outline: boolean; rows: string[][]; color: string } // [name, role, phone, email]
+// logo: a picture's path (or URL); qr: a vCard QR code on each card.
+export interface CardsData { style: 'card' | 'badge'; org: string; address: string; fill: boolean; outline: boolean; rows: string[][]; color: string; logo?: string; qr?: boolean } // [name, role, phone, email]
 export interface MailMergeData { fields: string; rows: string[][]; newpage: boolean; color: string } // fields: names, separated by commas
 export interface ContactLineData { phone: string; email: string; web: string; address: string; linkedin: string; align: 'center' | 'left' | 'right'; color: string }
 export interface EpigraphData { quote: string; source: string; color: string }
@@ -135,6 +151,7 @@ export interface OfficeData extends FieldData, FancyData {
   purchase: PurchaseData; pricelist: PriceListData; tickets: TicketsData; rota: RotaData; dayjournal: DayJournalData; weekjournal: WeekJournalData
   lessonplan: LessonPlanData; worksheet: WorksheetData; rubric: RubricData; gradebook: GradeBookData; seating: SeatingData; classtimetable: ClassTimetableData
   reportcomments: ReportCommentsData; moduleoutline: ModuleOutlineData; assessbrief: AssessBriefData; markscheme: MarkSchemeData; readinglist: ReadingListData; attendance: AttendanceData
+  exampaper: ExamPaperData; quiz: QuizData; reportcards: ReportCardsData; autotimetable: AutoTimetableData; infographic: InfographicData
   epigraph: EpigraphData; poem: PoemData; chaptoc: ChapTocData; endnotes: EndnotesData
   cvsection: CvSectionData
   floorplan: FloorPlanData; titleblock: TitleBlockData; scalebar: ScaleBarData; rooms: RoomsData; revisions: RevisionsData
@@ -225,6 +242,31 @@ export const OFFICE_DEFAULTS: OfficeData = {
     ['Essential', 'Watts, J. F. and Wolstenholme, J.', 'An Introduction to Surface Analysis by XPS and AES', '2019'],
     ['Recommended', 'Kolasinski, K. W.', 'Surface Science: Foundations of Catalysis and Nanoscience', '2020'],
     ['Further', 'Hüfner, S.', 'Photoelectron Spectroscopy', '2003']] },
+  exampaper: { school: 'Riverside Academy', subject: 'GCSE Chemistry', paper: 'Paper 1: Atomic structure and bonding (Higher tier)', time: '1 hour', lines: 2, answerKey: false, color: '1F6FB5',
+    instructions: 'Use black ink or black ball-point pen.\nAnswer all questions in the spaces provided.\nYou may use a calculator.\nThe marks for each question are shown in brackets.', rows: [
+      ['Give the relative charge and relative mass of a proton.', '2', 'Charge +1; mass 1'],
+      ['An atom of sodium has 11 protons and a mass number of 23. How many neutrons does it have?', '1', '12'],
+      ['Explain why sodium chloride has a high melting point.', '3', 'Giant ionic lattice; strong electrostatic forces between oppositely charged ions; much energy needed to overcome them'],
+      ['Draw a dot-and-cross diagram for a molecule of water and name the type of bond.', '3', 'Two shared pairs between O and each H, two lone pairs on O; covalent bonds']] },
+  quiz: { title: 'Quiz: the water cycle', teacher: false, color: '00838F', rows: [
+    ['Multiple choice', 'What is the change from water vapour to liquid water called?', 'Evaporation | Condensation | Precipitation | Transpiration', 'B'],
+    ['True-false', 'Most of the water on Earth is fresh water.', '', 'False'],
+    ['Multiple choice', 'Which process releases water vapour from the leaves of plants?', 'Infiltration | Run-off | Transpiration | Melting', 'C'],
+    ['Matching', 'Match each word to its meaning.', 'Evaporation = liquid to gas | Condensation = gas to liquid | Precipitation = rain, snow or hail | Collection = water gathering in oceans and lakes', ''],
+    ['True-false', 'The Sun\'s energy drives the water cycle.', '', 'True']] },
+  reportcards: { school: 'Riverside Academy', term: 'Autumn term 2026 · Year 9', perPage: true, signatures: 'Form tutor, Head of Year, Parent or carer', color: '1F6FB5', rows: [
+    ['Ali Khan', 'English', 'B', 'Thoughtful reader; writes with growing confidence.'], ['', 'Mathematics', '72 %', 'Accurate and quick; show every step of the working.'],
+    ['', 'Science', 'A', 'Careful in practicals and asks good questions.'], ['', 'History', 'B', 'Uses evidence well in extended answers.'],
+    ['Bea Jones', 'English', 'A', 'An excellent, imaginative writer.'], ['', 'Mathematics', '58 %', 'Revise fractions and percentages each week.'],
+    ['', 'Science', 'B', 'Has grown in confidence in practical work.'], ['', 'History', 'A', 'Clear, well-argued essays.']] },
+  autotimetable: { title: 'Timetable - Physics, Year 2, Semester 1', days: 'Monday, Tuesday, Wednesday, Thursday, Friday', periods: 6,
+    times: '9:00, 10:00, 11:00, 12:00, 14:00, 15:00', color: '00838F', rows: [
+      ['PHYS2010 Quantum Mechanics', 'Dr Evans', 'LT1', '3', '1'], ['PHYS2020 Electromagnetism', 'Prof. Ahmed', 'LT1', '2', '1'],
+      ['PHYS2030 Thermal Physics', 'Dr Evans', 'LT2', '2', '1'], ['PHYS2040 Lab', 'Dr Kerherve', 'Lab B', '2', '3'],
+      ['PHYS2050 Maths Methods', 'Dr Li', 'LT2', '2', '1'], ['PHYS2060 Computing', 'Dr Li', 'PC Lab', '1', '2'], ['Tutorials', 'Prof. Ahmed', 'Room 214', '1', '1']] },
+  infographic: { title: 'Riverside Academy in numbers', cols: 3, color: '1F6FB5', rows: [
+    ['users', '1,240', 'students'], ['graduation-cap', '94 %', 'pass rate at GCSE'], ['book', '18,000', 'books in the library'],
+    ['star', 'Good', 'Ofsted rating'], ['globe', '32', 'languages spoken'], ['flask', '6', 'science labs']] },
   attendance: { title: 'Attendance - CHEM2041 labs', sessions: 'Wk 1, Wk 2, Wk 3, Wk 4, Wk 5, Wk 6, Wk 7, Wk 8', color: '1F6FB5', rows: [['Ali Khan'], ['Bea Jones'], ['Chen Wei'], ['Dara O\'Neill'], ['Eve Smith']] },
   quote: { kind: 'Quote', from: 'Northbridge Consulting Ltd\n12 Harbour Street\nBristol BS1 4QA', to: 'Harbourside Developments\n3 Quay Road\nBristol BS1 5TT',
     number: 'Q-2026-031', date: '24 Nov 2026', valid: '24 Dec 2026', currency: '£', vat: 20, accept: true, color: '1F6FB5',
@@ -306,7 +348,8 @@ const text = (x: number, y: number, s: string, o: Partial<Extract<Shape, { t: 't
 export type RowStyle = 'normal' | 'heading' | 'subtotal' | 'total' | 'muted'
 // src / toggles: the cells a click on the page changes (an attendance mark),
 // and the data row they belong to.
-export interface TableRow { cells: string[]; style?: RowStyle; colors?: (string | undefined)[]; src?: number; toggles?: boolean[] }
+// tip: what a click on its cells does, shown on the page.
+export interface TableRow { cells: string[]; style?: RowStyle; colors?: (string | undefined)[]; src?: number; toggles?: boolean[]; tip?: string }
 export interface TableSpec {
   title?: string
   // Lines above the table: [left, right] blocks; the first line of each bold.
@@ -345,7 +388,7 @@ export function tableLatex(t: TableSpec): string {
       if (s === '✓') return `\\textcolor[HTML]{${GOOD}}{\\ensuremath{\\checkmark}}`
       if (s === '✗') return `\\textcolor[HTML]{${BAD}}{\\ensuremath{\\boldsymbol{\\times}}}`
       // ☐ (a journal's boxes to tick): amssymb's square, the text font has none.
-      let v = (s === '✓' ? s : tex(s).replaceAll('✓', '\\ensuremath{\\checkmark}')).replaceAll('☐', '\\ensuremath{\\square}')
+      let v = (s === '✓' ? s : tex(s).replaceAll('✓', '\\ensuremath{\\checkmark}')).replaceAll('☐', '\\ensuremath{\\square}').replaceAll('○', '\\ensuremath{\\bigcirc}')
         // A line to write on (a run of _): a rule to the cell's end.
         .replace(/(?:\\_){8,}/g, '\\hrulefill')
       const col = r.colors?.[i]
@@ -1185,25 +1228,54 @@ export function cardPages(d: CardsData): string[][][] {
   return pages
 }
 
+// A card's vCard 3.0 (its QR code): the name, organisation, role, phone,
+// email, address and website (the address's part that is a web address).
+export function cardVCard(d: CardsData, r: string[]): string {
+  const esc = (s: string) => s.trim().replace(/\\/g, '\\\\').replace(/[,;]/g, m => '\\' + m)
+  const name = (r[0] ?? '').trim(), parts = name.split(/\s+/)
+  const bits = d.address.split('·').map(x => x.trim()).filter(Boolean)
+  const web = bits.find(b => /^(https?:\/\/)?[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(b)), adr = bits.filter(b => b !== web).join(', ')
+  return ['BEGIN:VCARD', 'VERSION:3.0', `N:${esc(parts.length > 1 ? parts[parts.length - 1] : name)};${esc(parts.slice(0, -1).join(' '))};;;`, `FN:${esc(name)}`,
+    d.org.trim() && `ORG:${esc(d.org)}`, (r[1] ?? '').trim() && `TITLE:${esc(r[1])}`, (r[2] ?? '').trim() && `TEL;TYPE=WORK,VOICE:${r[2].trim()}`,
+    (r[3] ?? '').trim() && `EMAIL;TYPE=INTERNET:${r[3].trim()}`, adr && `ADR;TYPE=WORK:;;${esc(adr)};;;;`, web && `URL:${web}`, 'END:VCARD'].filter(Boolean).join('\n')
+}
+// The QR code's dark modules (row, column), and how many a side.
+export function qrModules(text: string): { n: number; dark: [number, number][] } {
+  const q = qrcode(0, 'M')
+  q.addData(text || ' ', 'Byte')
+  q.make()
+  const n = q.getModuleCount(), dark: [number, number][] = []
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) dark.push([r, c])
+  return { n, dark }
+}
+// \qrcode's escapes (a backslash before each special character), a new
+// line as \?.
+const qrTex = (s: string) => s.replace(/[\\{}#%&$^_~]/g, c => '\\' + c).replace(/\n/g, '\\?')
+const QR_MM = 17, LOGO = { w: 20, h: 13 }
+
 function cardsLatex(d: CardsData): string {
-  const C = hex(d.color)
+  const C = hex(d.color), logo = (d.logo ?? '').trim(), qr = !!d.qr && d.style !== 'badge'
+  // Text kept clear of the logo (top right) and the QR code (bottom right).
+  const tw = (narrow: boolean) => CARD.w - 12 - (narrow ? QR_MM + 2 : 0)
   return ownPages(A4[0], A4[1], cardPages(d).map(sheet => sheet.flatMap((r, i) => {
     const c = i % CARD.cols, row = Math.floor(i / CARD.cols), x = CARD.left + c * CARD.dx, y = CARD.top + row * CARD.dy
     const corner = `([xshift=${mm(x)},yshift=-${mm(y)}]current page.north west)`
     const out = d.outline ? [`\\draw[gray!35,line width=0.3pt] ${corner} rectangle ++(${mm(CARD.w)},-${mm(CARD.h)});`] : []
     out.push(`\\fill[kOc] ${corner} rectangle ++(${mm(CARD.w)},-2mm);`)
+    if (logo) out.push(`\\node[anchor=north east,inner sep=0pt] at ([xshift=${mm(x + CARD.w - 4)},yshift=-${mm(y + 4.5)}]current page.north west) {\\IfFileExists{${logo}}{\\includegraphics[width=${LOGO.w}mm,height=${LOGO.h}mm,keepaspectratio]{${logo}}}{\\fcolorbox{gray!50}{white}{\\makebox[${LOGO.w - 2}mm][c]{\\rule{0pt}{${LOGO.h - 3}mm}\\raisebox{4mm}{\\scriptsize\\color{gray}Logo}}}}};`)
     if (d.style === 'badge') {
       out.push(at(x + 6, y + 14, CARD.w - 12, `\\centering{\\LARGE\\bfseries ${tex(r[0] ?? '')}}\\\\[2mm]{\\large ${tex(r[1] ?? '')}}\\\\[4mm]{\\small\\color{kOc}${tex(d.org)}}`))
     } else {
-      out.push(at(x + 6, y + 8, CARD.w - 12, `{\\large\\bfseries ${tex(r[0] ?? '')}}\\\\{\\small ${tex(r[1] ?? '')}}`),
-        at(x + 6, y + 27, CARD.w - 12, `{\\small\\bfseries\\color{kOc}${tex(d.org)}}\\\\{\\footnotesize ${texLines([r[2] ?? '', r[3] ?? ''].filter(Boolean))}}\\\\{\\scriptsize\\color{gray}${tex(d.address)}}`))
+      out.push(at(x + 6, y + 8, tw(!!logo), `{\\large\\bfseries ${tex(r[0] ?? '')}}\\\\{\\small ${tex(r[1] ?? '')}}`),
+        at(x + 6, y + (qr ? 24 : 27), tw(qr), `{\\small\\bfseries\\color{kOc}${tex(d.org)}}\\\\{\\footnotesize ${texLines([r[2] ?? '', r[3] ?? ''].filter(Boolean))}}\\\\{\\scriptsize\\color{gray}${tex(d.address)}}`))
+      if (qr) out.push(`\\node[anchor=south east,inner sep=0pt] at ([xshift=${mm(x + CARD.w - 4)},yshift=-${mm(y + CARD.h - 4)}]current page.north west) {\\qrcode[height=${QR_MM}mm]{${qrTex(cardVCard(d, r))}}};`)
     }
     return out
   }))).replace('\\begingroup', `\\begingroup\\definecolor{kOc}{HTML}{${C}}`)
 }
 
 function cardsDrawing(d: CardsData): Drawing {
-  const C = hex(d.color), W = A4[0] / 10, H = A4[1] / 10
+  const C = hex(d.color), W = A4[0] / 10, H = A4[1] / 10, logo = (d.logo ?? '').trim(), qr = !!d.qr && d.style !== 'badge', up = qr ? 0.3 : 0
   const sheet = cardPages(d)[0]
   const shapes: Shape[] = [{ t: 'rect', x: 0, y: 0, w: W, h: H, fill: 'FFFFFF', stroke: 'BBBBBB', lw: 0.5 }]
   for (let i = 0; i < CARD.cols * CARD.rows; i++) {
@@ -1212,14 +1284,28 @@ function cardsDrawing(d: CardsData): Drawing {
       { t: 'rect', x, y: top - 0.2, w: CARD.w / 10, h: 0.2, fill: C })
     const r = sheet[i]
     if (!r) continue
+    if (logo) {
+      const lx = x + (CARD.w - 4 - LOGO.w) / 10, ly = top - 0.45 - LOGO.h / 10
+      // A picture the page can load (a web address); otherwise a box saying where the logo goes.
+      if (/^(https?:|data:)/.test(logo)) shapes.push({ t: 'image', x: lx, y: ly, w: LOGO.w / 10, h: LOGO.h / 10, href: logo })
+      else shapes.push({ t: 'rect', x: lx, y: ly, w: LOGO.w / 10, h: LOGO.h / 10, fill: 'FFFFFF', stroke: 'BBBBBB', lw: 0.4 }, text(lx + LOGO.w / 20, ly + LOGO.h / 20, 'Logo', { size: 6, color: GREY }))
+    }
     if (d.style === 'badge') {
       shapes.push(text(x + CARD.w / 20, top - 2.0, r[0] ?? '', { size: 13, bold: true, color: INK }), text(x + CARD.w / 20, top - 2.9, r[1] ?? '', { size: 9, color: INK }),
         text(x + CARD.w / 20, top - 3.9, d.org, { size: 8, color: C }))
     } else {
       shapes.push(text(x + 0.6, top - 1.1, r[0] ?? '', { anchor: 'west', size: 10, bold: true, color: INK }), text(x + 0.6, top - 1.6, r[1] ?? '', { anchor: 'west', size: 8, color: INK }),
-        text(x + 0.6, top - 3.0, d.org, { anchor: 'west', size: 8, bold: true, color: C }),
-        text(x + 0.6, top - 3.45, [r[2], r[3]].filter(Boolean).join('  ·  '), { anchor: 'west', size: 6.5, color: INK }),
-        text(x + 0.6, top - 3.95, clip(d.address, 60), { anchor: 'west', size: 5.5, color: GREY }))
+        text(x + 0.6, top - 3.0 + up, d.org, { anchor: 'west', size: 8, bold: true, color: C }),
+        text(x + 0.6, top - 3.45 + up, [r[2], r[3]].filter(Boolean).join('  ·  '), { anchor: 'west', size: 6.5, color: INK }),
+        text(x + 0.6, top - 3.95 + up, clip(d.address, qr ? 40 : 60), { anchor: 'west', size: 5.5, color: GREY }))
+      if (qr) {
+        // The QR code's modules as one path, as the PDF's \qrcode draws them.
+        const { n, dark } = qrModules(cardVCard(d, r)), s = QR_MM / 10 / n, qx = x + (CARD.w - 4 - QR_MM) / 10, qy = top - (CARD.h - 4) / 10
+        shapes.push({ t: 'path', fill: '000000', segs: dark.flatMap(([rr, cc]): PathSeg[] => {
+          const px = qx + cc * s, py = qy + (n - rr) * s
+          return [['M', px, py], ['L', px + s, py], ['L', px + s, py - s], ['L', px, py - s], ['Z']]
+        }) })
+      }
     }
   }
   return { w: W, h: H, shapes }
@@ -1247,10 +1333,31 @@ function worksheetTable(d: WorksheetData): TableSpec {
   return { title: d.title, info: [['Name: ______________________'], [`Date: ____________   Total: ____ / ${total}`]], cols: [{ align: 'l' }, { align: 'l', width: 13 }, { align: 'r' }], rows, color: d.color }
 }
 
+// A level's points: its number in brackets ("Good (3)"), else by place
+// (the best, first, the most).
+export const rubricPoints = (levels: string[], i: number) => { const m = /\((\d+(?:\.\d+)?)\)/.exec(levels[i] ?? ''); return m ? Number(m[1]) : levels.length - i }
+
+// A marking rubric; a click on a level's cell chooses it for the student
+// (scores), shown ticked, and the Score column and total appear.
 function rubricTable(d: RubricData): TableSpec {
   const lv = list(d.levels).slice(0, 5)
-  return { title: d.title, cols: [{ align: 'l', width: 2.8 }, ...lv.map(() => ({ align: 'l' as const, width: 3.2 }))], header: ['Criterion', ...lv],
-    rows: d.rows.filter(r => (r[0] ?? '').trim()).map(r => ({ cells: [r[0], ...lv.map((_, i) => r[i + 1] ?? '')] })), color: d.color }
+  const sc = (d.scores ?? []).map(v => (typeof v === 'number' && v >= 0 && v < lv.length ? v : null))
+  const scored = sc.some(v => v !== null)
+  const crit = d.rows.map((r, src) => ({ r, src })).filter(({ r }) => (r[0] ?? '').trim())
+  const rows: TableRow[] = crit.map(({ r, src }) => {
+    const v = sc[src] ?? null
+    const cells = [r[0], ...lv.map((_, i) => (v === i ? `✓ ${r[i + 1] ?? ''}`.trim() : r[i + 1] ?? ''))]
+    if (scored) cells.push(v === null ? '' : String(rubricPoints(lv, v)))
+    return { cells, src, toggles: [false, ...lv.map(() => true), ...(scored ? [false] : [])], colors: [undefined, ...lv.map((_, i) => (v === i ? GOOD : undefined))], tip: 'Click to choose this level' }
+  })
+  if (scored) {
+    const got = crit.reduce((t, { src }) => t + (sc[src] != null ? rubricPoints(lv, sc[src]!) : 0), 0)
+    const max = crit.length * Math.max(...lv.map((_, i) => rubricPoints(lv, i)))
+    rows.push({ cells: ['Total', ...lv.map(() => ''), `${got} / ${max}`], style: 'total' })
+  }
+  return { title: d.title, ...((d.student ?? '').trim() ? { info: [[`Student: ${d.student!.trim()}`], []] as [string[], string[]] } : {}),
+    cols: [{ align: 'l', width: 2.8 }, ...lv.map(() => ({ align: 'l' as const, width: scored ? 2.9 : 3.2 })), ...(scored ? [{ align: 'r' as const }] : [])],
+    header: ['Criterion', ...lv, ...(scored ? ['Score'] : [])], rows, color: d.color }
 }
 
 function gradeBookTable(d: GradeBookData): TableSpec {
@@ -1309,6 +1416,203 @@ function readingListTable(d: ReadingListData): TableSpec {
   return { title: d.title, cols: [{ align: 'l', width: 4.5 }, { align: 'l', width: 8.5 }, { align: 'r' }], header: ['Author', 'Title', 'Year'], rows, color: d.color }
 }
 
+// ---- Teaching (2): exam paper, quiz, report cards, timetable from a list ----
+
+// An exam paper: a cover (school, subject, paper, time, the candidate's
+// boxes, instructions, total marks), then the numbered questions with
+// lines to answer on; with answerKey an ANSWER KEY page after it, each
+// question's model answer.
+export function examPaperTables(d: ExamPaperData): TableSpec[] {
+  const qs = d.rows.filter(r => (r[0] ?? '').trim())
+  const total = qs.reduce((t, r) => t + (has(r[1]) ? num(r[1]) : 0), 0)
+  const cover: TableSpec = { title: d.school, info: [[d.subject, d.paper], [`Time allowed: ${d.time}`, `Total marks: ${total}`]],
+    cols: [{ align: 'l' }, { align: 'l', width: 12 }], rows: [
+      { cells: ['Candidate name', W_(40)] }, { cells: ['Candidate number', W_(40)] }, { cells: ['Centre number', W_(40)] },
+      { cells: ['Instructions'], style: 'heading' }, ...lines(d.instructions).map(l => ({ cells: ['•', l] })),
+      { cells: ['For the examiner\'s use'], style: 'heading' }, { cells: ['Total', `____ / ${total}`] }], color: d.color }
+  const rows: TableRow[] = []
+  qs.forEach((r, i) => {
+    rows.push({ cells: [`${i + 1}.`, r[0], has(r[1]) ? `[${num(r[1])}]` : ''] })
+    for (let k = 0; k < Math.max(0, Math.min(8, d.lines)); k++) rows.push({ cells: ['', W_(40), ''] })
+  })
+  rows.push({ cells: ['', 'Total', String(total)], style: 'total' })
+  const paper: TableSpec = { title: `${d.subject} - ${d.paper}`, cols: [{ align: 'l' }, { align: 'l', width: 13 }, { align: 'r' }], rows, note: 'END OF QUESTIONS', color: d.color }
+  if (!d.answerKey) return [cover, paper]
+  const key: TableSpec = { title: `ANSWER KEY - ${d.subject}`, info: [[d.paper], []], cols: [{ align: 'l' }, { align: 'l', width: 6.5 }, { align: 'l', width: 6.5 }, { align: 'r' }],
+    header: ['', 'Question', 'Model answer', 'Marks'], rows: [...qs.map((r, i) => ({ cells: [`${i + 1}.`, r[0], r[2] ?? '', has(r[1]) ? String(num(r[1])) : ''] })),
+      { cells: ['', 'Total', '', String(total)], style: 'total' as const }], color: d.color }
+  return [cover, paper, key]
+}
+
+// Each table on its own page (the cover, the questions, the key).
+const pagesOf = (ts: TableSpec[]) => ts.map(tableLatex).join('\n\\clearpage\n')
+
+// A quiz: multiple choice (A-D, a circle each), true or false, and
+// matching (the right-hand column shuffled the same way each time, a box
+// for the letter). The teacher's copy ticks the answers.
+const QUIZ_TYPES = ['Multiple choice', 'True-false', 'Matching'] as const
+export { QUIZ_TYPES }
+const quizType = (s: string) => { const t = (s ?? '').toLowerCase(); return t.startsWith('t') ? 'tf' : t.startsWith('ma') ? 'match' : 'mc' }
+const strHash = (s: string) => { let h = 7; for (const c of s) h = (h * 31 + c.codePointAt(0)!) >>> 0; return h }
+// Which of the options the answer means: a letter (B), or the option's text.
+const answerIndex = (ans: string, opts: string[]) => {
+  const a = (ans ?? '').trim()
+  if (/^[A-Ha-h]$/.test(a)) return a.toUpperCase().charCodeAt(0) - 65
+  return opts.findIndex(o => o.toLowerCase() === a.toLowerCase())
+}
+export function quizTable(d: QuizData): TableSpec {
+  const rows: TableRow[] = []
+  let marks = 0
+  d.rows.filter(r => (r[1] ?? '').trim()).forEach((r, i) => {
+    const type = quizType(r[0]), opts = (r[2] ?? '').split('|').map(x => x.trim()).filter(Boolean)
+    rows.push({ cells: [`${i + 1}.`, r[1], ''] })
+    if (type === 'mc' || type === 'tf') {
+      const os = type === 'tf' ? ['True', 'False'] : opts.slice(0, 6)
+      const right = answerIndex(r[3], os)
+      marks++
+      const L = (k: number) => (type === 'tf' ? '' : `${String.fromCharCode(65 + k)}  `)
+      os.forEach((o, k) => rows.push({ cells: ['', `${d.teacher && k === right ? '✓' : '○'}  ${L(k)}${o}`, ''], colors: [undefined, d.teacher && k === right ? GOOD : undefined] }))
+    } else {
+      const pairs = opts.map(p => { const [a, ...b] = p.split('='); return [a.trim(), b.join('=').trim()] }).filter(p => p[0] || p[1])
+      const order = pairs.map((_, k) => k).sort((a, b) => strHash(pairs[a][1] + a) - strHash(pairs[b][1] + b))
+      // A shuffle that leaves a pair in its own row is turned one along.
+      if (order.length > 1 && order.every((v, k) => v === k)) order.push(order.shift()!)
+      marks += pairs.length
+      pairs.forEach((p, k) => {
+        const letter = String.fromCharCode(65 + order.indexOf(k))
+        rows.push({ cells: ['', `(${k + 1}) ${p[0]}   ${d.teacher ? `✓ ${letter}` : '☐'}`, `${String.fromCharCode(65 + k)}  ${pairs[order[k]][1]}`],
+          colors: [undefined, d.teacher ? GOOD : undefined] })
+      })
+    }
+  })
+  return { title: d.title + (d.teacher ? ' - teacher\'s copy' : ''), info: [['Name: ________________'], [`Score: ____ / ${marks}`]],
+    cols: [{ align: 'l' }, { align: 'l', width: 8.5 }, { align: 'l', width: 5.5 }], rows, color: d.color }
+}
+
+// Report cards: each student's results (rows with an empty name belong to
+// the student above), a card each.
+export function reportCards(d: ReportCardsData): TableSpec[] {
+  const studs: { name: string; rows: string[][] }[] = []
+  for (const r of d.rows) {
+    if ((r[0] ?? '').trim()) studs.push({ name: r[0].trim(), rows: [] })
+    if (studs.length && ((r[1] ?? '').trim() || (r[2] ?? '').trim() || (r[3] ?? '').trim())) studs[studs.length - 1].rows.push(r)
+  }
+  const sig = list(d.signatures).map(s => `${s}: ____________________   Date: __________`).join('\n')
+  return studs.map(s => ({ title: `${d.school} - Report card`, info: [[s.name], [d.term]] as [string[], string[]],
+    cols: [{ align: 'l' as const }, { align: 'c' as const }, { align: 'l' as const, width: 9.5 }], header: ['Subject', 'Result', 'Comment'],
+    rows: s.rows.map(r => ({ cells: [r[1] ?? '', r[2] ?? '', r[3] ?? ''] })), note: sig || undefined, color: d.color }))
+}
+function reportCardsLatex(d: ReportCardsData): string {
+  const cards = reportCards(d)
+  return d.perPage ? `\\clearpage\n${pagesOf(cards)}\n\\clearpage` : cards.map(tableLatex).join('\n\\bigskip\n')
+}
+
+// A timetable worked out from its sessions: each placed in turn (the
+// longest first) on the day that has the fewest periods taken and none of
+// the same module yet, at the first periods where its class, teacher and
+// room are all free. The same list always gives the same timetable.
+export interface Placed { row: number; day: number; period: number; len: number }
+export function autoTimetable(d: AutoTimetableData): { placed: Placed[]; unplaced: number[] } {
+  const days = list(d.days).slice(0, 7).length || 5, P = Math.max(1, Math.min(12, Math.round(d.periods) || 6))
+  const busy = new Set<string>()
+  const key = (kind: string, name: string, day: number, p: number) => `${kind}|${name.trim().toLowerCase()}|${day}|${p}`
+  const sessions: { row: number; len: number }[] = []
+  d.rows.forEach((r, i) => {
+    if (!(r[0] ?? '').trim()) return
+    const n = Math.max(0, Math.min(10, Math.round(num(r[3])) || 1)), len = Math.max(1, Math.min(P, Math.round(num(r[4])) || 1))
+    for (let k = 0; k < n; k++) sessions.push({ row: i, len })
+  })
+  sessions.sort((a, b) => b.len - a.len || a.row - b.row)
+  const placed: Placed[] = [], unplaced: number[] = [], load = Array(days).fill(0), used = Array.from({ length: days }, () => Array(P).fill(0))
+  for (const s of sessions) {
+    const r = d.rows[s.row]
+    const res = [['c', r[0] ?? ''], ['t', r[1] ?? ''], ['r', r[2] ?? '']].filter(([, n]) => n.trim())
+    // Each free place scored: a day that already has this module, a busy
+    // day, periods already taken by others, later in the day - the lowest
+    // wins, the first of equals (so always the same).
+    let best: { day: number; p: number; score: number } | null = null
+    for (let day = 0; day < days; day++) {
+      const same = placed.some(p => p.row === s.row && p.day === day)
+      for (let p = 0; p + s.len <= P; p++) {
+        const span = Array.from({ length: s.len }, (_, k) => p + k)
+        if (span.some(q => res.some(([k, n]) => busy.has(key(k, n, day, q))))) continue
+        const score = (same ? 1000 : 0) + load[day] * 3 + span.reduce((t, q) => t + used[day][q] * 10, 0) + p
+        if (!best || score < best.score) best = { day, p, score }
+      }
+    }
+    const done = !!best
+    if (best) {
+      for (let q = best.p; q < best.p + s.len; q++) { res.forEach(([k, n]) => busy.add(key(k, n, best!.day, q))); used[best.day][q]++ }
+      placed.push({ row: s.row, day: best.day, period: best.p, len: s.len }); load[best.day] += s.len
+    }
+    if (!done) unplaced.push(s.row)
+  }
+  return { placed, unplaced }
+}
+function autoTimetableTable(d: AutoTimetableData): TableSpec {
+  const days = list(d.days).slice(0, 7), P = Math.max(1, Math.min(12, Math.round(d.periods) || 6)), times = list(d.times)
+  const { placed, unplaced } = autoTimetable(d)
+  const grid = Array.from({ length: P }, () => days.map(() => [] as string[]))
+  for (const p of placed) {
+    const r = d.rows[p.row]
+    for (let k = 0; k < p.len; k++) grid[p.period + k][p.day].push(`${r[0]}${k ? ' (cont.)' : ''} · ${[r[1], r[2]].filter(x => (x ?? '').trim()).join(', ')}`)
+  }
+  const miss = [...new Set(unplaced)].map(i => `${d.rows[i][0]} (${unplaced.filter(x => x === i).length})`)
+  return { title: d.title, cols: [{ align: 'l' }, ...days.map(() => ({ align: 'l' as const, width: 2.9 }))], header: ['', ...days],
+    rows: grid.map((g, p) => ({ cells: [`${p + 1}  ${times[p] ?? ''}`.trim(), ...g.map(c => c.join('; '))] })),
+    note: miss.length ? `Could not be placed without a clash: ${miss.join(', ')}.` : 'Every session placed: no teacher, room or class twice in one period.', color: d.color }
+}
+
+// A module outline's weeks as a Gantt chart: a bar for each week's topic,
+// a diamond where something is due.
+export function moduleGantt(d: ModuleOutlineData): Drawing {
+  const rows = d.rows.filter(r => (r[1] ?? '').trim() || (r[3] ?? '').trim())
+  const C = hex(d.color), n = Math.max(1, rows.length), LW = 6, W = 16, cw = (W - LW) / n, rh = 0.55, H = (n + 1) * rh + 0.3
+  const shapes: Shape[] = []
+  rows.forEach((_, i) => { if (i % 2 === 0) shapes.push({ t: 'rect', x: LW + i * cw, y: 0.3, w: cw, h: H - 0.55, fill: 'F4F6F9' }) })
+  rows.forEach((r, i) => shapes.push(text(LW + i * cw + cw / 2, H - 0.25, (r[0] ?? '').trim() || String(i + 1), { size: 7.5, bold: true, color: GREY })))
+  rows.forEach((r, i) => {
+    const y = H - 0.55 - (i + 1) * rh + rh / 2
+    shapes.push(text(LW - 0.15, y, clip(r[1] || r[3] || '', 38), { anchor: 'east', size: 7.5, color: INK }))
+    if ((r[1] ?? '').trim()) shapes.push({ t: 'rect', x: LW + i * cw + 0.06, y: y - 0.16, w: cw - 0.12, h: 0.32, fill: C, r: 0.06 })
+    if ((r[3] ?? '').trim()) {
+      const x = LW + (i + 1) * cw, s = 0.2
+      shapes.push({ t: 'poly', pts: [[x, y + s], [x + s, y], [x, y - s], [x - s, y]], fill: 'E65100' },
+        text(x + 0.3 > W - 2 ? x - 0.3 - cw + 0.1 : x + 0.3, y, clip(r[3], 26), { anchor: x + 0.3 > W - 2 ? 'east' : 'west', size: 6.5, color: 'E65100' }))
+    }
+  })
+  shapes.push({ t: 'line', pts: [[LW, 0.3], [W, 0.3]], stroke: 'BBBBBB', lw: 0.5 }, text(LW, 0.05, 'Week', { anchor: 'west', size: 6, color: GREY }),
+    { t: 'poly', pts: [[LW + 1.2, 0.17], [LW + 1.32, 0.05], [LW + 1.2, -0.07], [LW + 1.08, 0.05]], fill: 'E65100' }, text(LW + 1.4, 0.05, 'due', { anchor: 'west', size: 6, color: GREY }))
+  return { w: W, h: H, shapes }
+}
+
+// Infographic tiles: a coloured icon (fontawesome5), a big number, a caption.
+// [fontawesome5 name, what it shows, the character the editor draws].
+export const INFO_ICONS: [string, string, string][] = [
+  ['users', 'People', '👥'], ['user', 'Person', '👤'], ['graduation-cap', 'Education', '🎓'], ['book', 'Book', '📖'], ['star', 'Star', '★'],
+  ['heart', 'Heart', '♥'], ['globe', 'World', '🌐'], ['flask', 'Science', '⚗'], ['atom', 'Physics', '⚛'], ['chart-line', 'Growth', '📈'],
+  ['chart-bar', 'Chart', '📊'], ['clock', 'Time', '🕒'], ['check-circle', 'Done', '✅'], ['trophy', 'Award', '🏆'], ['lightbulb', 'Idea', '💡'],
+  ['home', 'Home', '⌂'], ['briefcase', 'Work', '💼'], ['phone', 'Phone', '☎'], ['envelope', 'Mail', '✉'], ['cog', 'Settings', '⚙'],
+  ['leaf', 'Nature', '🌿'], ['pound-sign', 'Money', '£'], ['laptop', 'Computer', '💻'], ['calendar-alt', 'Calendar', '📅'],
+]
+export function infographicDrawing(d: InfographicData): Drawing {
+  const C = hex(d.color), tiles = d.rows.filter(r => r.some(c => (c ?? '').trim()))
+  const cols = Math.max(2, Math.min(4, Math.round(d.cols) || 3)), nr = Math.max(1, Math.ceil(tiles.length / cols))
+  const W = 16, gap = 0.35, tw = (W - gap * (cols - 1)) / cols, th = 3.4, top = d.title.trim() ? 0.9 : 0, H = nr * th + (nr - 1) * gap + top
+  const shapes: Shape[] = []
+  if (top) shapes.push(text(W / 2, H - 0.35, d.title, { size: 13, bold: true, color: C }))
+  tiles.forEach((r, i) => {
+    const c = i % cols, row = Math.floor(i / cols), x = c * (tw + gap), y = H - top - (row + 1) * th - row * gap
+    const name = (r[0] ?? '').trim(), ic = INFO_ICONS.find(k => k[0] === name)
+    shapes.push({ t: 'rect', x, y, w: tw, h: th, fill: 'F5F7FA', stroke: 'DDE3EA', lw: 0.5, r: 0.2 },
+      { t: 'circle', x: x + tw / 2, y: y + th - 0.85, r: 0.55, fill: C })
+    if (name) shapes.push(text(x + tw / 2, y + th - 0.85, ic?.[2] ?? '●', { pt: 13, color: 'FFFFFF', tex: `\\faIcon{${name.replace(/[^a-z0-9-]/gi, '')}}` }))
+    shapes.push(text(x + tw / 2, y + 1.35, r[1] ?? '', { pt: 20, bold: true, color: C }),
+      text(x + tw / 2, y + 0.5, clip(r[2] ?? '', 34), { size: 8.5, color: INK }))
+  })
+  return { w: W, h: H, shapes }
+}
+
 // The boxes ticked on the page (TableRow.src): which element row a click
 // was on, the ranges keeping each kind of row apart.
 const TICK = { priority: 0, habit: 100, goal: 200, day: 300, lesson: 400 }
@@ -1320,6 +1624,15 @@ export function officeToggle(kind: string, d: Record<string, any>, src: number, 
   switch (kind) {
     case 'attendance': { const r = d.rows?.[src]; if (!r) return false; while (r.length <= col) r.push(''); r[col] = nextAttendMark(r[col]); return true }
     case 'lessonplan': d.met = flip(d.met, src - TICK.lesson); return true
+    case 'rubric': {
+      // The level clicked chosen for the criterion; clicked again, none.
+      if (!d.rows?.[src] || col < 1) return false
+      const sc: (number | null)[] = [...(d.scores ?? [])]
+      while (sc.length <= src) sc.push(null)
+      sc[src] = sc[src] === col - 1 ? null : col - 1
+      if (sc.some(v => v !== null)) d.scores = sc; else delete d.scores
+      return true
+    }
     case 'dayjournal':
       if (src >= TICK.habit) { const h = (d.habits as string).split(',').map(x => x.trim()).filter(Boolean)[src - TICK.habit]; if (h) d.habitsDone = flip(d.habitsDone, h) } else d.done = flip(d.done, src - TICK.priority)
       return true
@@ -1621,7 +1934,10 @@ function endnotesDrawing(_d: EndnotesData): Drawing {
 
 // ------------------------------------------------------------ dispatcher
 
-export interface OfficeOut { table?: TableSpec; drawing?: Drawing; latex?: string }
+// more: further tables after the first, each on a page of its own in the
+// PDF (an exam's questions and answer key); viewNote: a line the page
+// shows under them only. A table and a drawing both: the drawing below.
+export interface OfficeOut { table?: TableSpec; drawing?: Drawing; latex?: string; more?: TableSpec[]; viewNote?: string }
 
 export function officeRender(kind: OfficeKind, data: unknown): OfficeOut {
   const d = data as never
@@ -1639,7 +1955,21 @@ export function officeRender(kind: OfficeKind, data: unknown): OfficeOut {
     case 'seating': return { drawing: seatingDrawing(d) }
     case 'classtimetable': return { table: classTimetableTable(d) }
     case 'reportcomments': return { table: reportCommentsTable(d) }
-    case 'moduleoutline': return { table: moduleOutlineTable(d) }
+    case 'moduleoutline': {
+      const t = moduleOutlineTable(d)
+      if (!(d as ModuleOutlineData).gantt) return { table: t }
+      const g = moduleGantt(d)
+      return { table: t, drawing: g, latex: `${tableLatex(t)}\n\\par\\medskip\\noindent\\begin{center}\n${drawingTikz(g)}\n\\end{center}` }
+    }
+    case 'exampaper': { const [cover, ...more] = examPaperTables(d); return { table: cover, more, latex: `\\clearpage\n${pagesOf([cover, ...more])}\n\\clearpage` } }
+    case 'quiz': return { table: quizTable(d) }
+    case 'reportcards': {
+      const cards = reportCards(d)
+      return { table: cards[0] ?? { cols: [{ align: 'l' }], rows: [], color: (d as ReportCardsData).color }, latex: reportCardsLatex(d),
+        viewNote: `${cards.length} report card${cards.length === 1 ? '' : 's'}${(d as ReportCardsData).perPage ? ', each on a page of its own' : ''} - the first shown here` }
+    }
+    case 'autotimetable': return { table: autoTimetableTable(d) }
+    case 'infographic': return { drawing: infographicDrawing(d) }
     case 'assessbrief': return { table: assessBriefTable(d) }
     case 'markscheme': return { table: markSchemeTable(d) }
     case 'readinglist': return { table: readingListTable(d) }
@@ -1716,7 +2046,11 @@ export function officePackages(kinds: Set<string>): string[] {
   if (used.some(k => { const o = officeRender(k, OFFICE_DEFAULTS[k]); return o.drawing && !o.latex }) || ['labels', 'envelope', 'cards', 'tickets'].some(k => kinds.has(k))) pk.push('tikz')
   if (kinds.has('formfields')) pk.push('hyperref')
   if (kinds.has('compare')) pk.push('amssymb', 'amsmath')
-  if (['dayjournal', 'weekjournal', 'lessonplan', 'attendance'].some(k => kinds.has(k))) pk.push('amssymb')
+  if (['dayjournal', 'weekjournal', 'lessonplan', 'attendance', 'rubric', 'quiz'].some(k => kinds.has(k))) pk.push('amssymb')
+  // A module outline's Gantt chart (an option), cards' QR code and logo.
+  if (kinds.has('moduleoutline')) pk.push('tikz')
+  if (kinds.has('cards')) pk.push('qrcode', 'graphicx')
+  if (kinds.has('infographic')) pk.push('fontawesome5')
   if (kinds.has('contactline')) pk.push('fontawesome5')
   if (kinds.has('epigraph')) pk.push('epigraph')
   if (kinds.has('poem')) pk.push('verse')

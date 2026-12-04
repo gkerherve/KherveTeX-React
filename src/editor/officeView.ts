@@ -51,7 +51,7 @@ function table(t: TableSpec, onCell?: (row: number, col: number) => void): HTMLE
       if (onCell && r.toggles?.[i] && r.src !== undefined) {
         const src = r.src
         td.classList.add('kt-o-toggle')
-        td.title = r.cells[i] === '☐' || r.cells[i]?.startsWith('☐') || r.cells[i]?.startsWith('✓') ? tx('Click to tick or untick') : tx('Click: present, absent, late, empty')
+        td.title = r.tip ? tx(r.tip) : r.cells[i] === '☐' || r.cells[i]?.startsWith('☐') || r.cells[i]?.startsWith('✓') ? tx('Click to tick or untick') : tx('Click: present, absent, late, empty')
         td.addEventListener('mousedown', ev => { ev.preventDefault(); ev.stopPropagation(); onCell(src, i) })
       }
     })
@@ -81,5 +81,15 @@ export function officeView(body: HTMLElement, kind: OfficeKind, data: unknown, o
   }
   const o = officeRender(kind, data)
   if (o.table) body.appendChild(table(o.table, onCell))
-  else if (o.drawing) body.appendChild(drawingSvg(o.drawing))
+  // Further tables (an exam's questions and answer key): each a page of
+  // its own in the PDF, a dashed page break between them here.
+  for (const t of o.more ?? []) {
+    const br = document.createElement('div'); br.className = 'kt-o-pagebreak'
+    br.style.cssText = 'border-top:1px dashed #bbb;margin:14px 0;text-align:center;font-size:10px;color:#999'
+    br.textContent = tx('New page'); body.appendChild(br)
+    body.appendChild(table(t, onCell))
+  }
+  if (o.viewNote) { const n = document.createElement('div'); n.className = 'kt-o-note'; n.style.fontStyle = 'italic'; n.textContent = o.viewNote; body.appendChild(n) }
+  // A drawing alone, or under the table (a module outline's Gantt chart).
+  if (o.drawing) body.appendChild(drawingSvg(o.drawing))
 }

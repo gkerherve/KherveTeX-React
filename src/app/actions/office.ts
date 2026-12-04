@@ -1,7 +1,7 @@
 // The optional Admin & Office, Accountants and Architect tabs
 // (core/office.ts): insert commands, the Edit… window of each element and
 // its tab's options.
-import { ENVELOPES, LABEL_SHEETS, OFFICE_KINDS, type OfficeKind } from '../../core/office.ts'
+import { ENVELOPES, INFO_ICONS, LABEL_SHEETS, OFFICE_KINDS, QUIZ_TYPES, type OfficeKind } from '../../core/office.ts'
 import { CD_STYLES, LITHOLOGIES, PFD_TYPES } from '../../core/fieldsci.ts'
 import { CRYSTALS, MOLECULES, sdfToXyz } from '../../core/chem3d.ts'
 import { ANIMALS, chessFen, chessPosition, CONSTRUCTIONS, newEqId, ORNAMENT_CORNER_NAMES, ORNAMENT_DIVIDER_NAMES, ORNAMENT_MOTIF_NAMES, SEQ_KINDS, SOLIDS, UML_LINKS } from '../../core/fancy.ts'
@@ -256,9 +256,10 @@ const SPECS: Record<OfficeKind, Spec> = {
   },
   rubric: {
     title: N_('Marking rubric'),
-    fields: d => [f('title', t('Title'), d.title), f('levels', t('Levels, best first (separated by commas, up to five)'), d.levels)],
+    fields: d => [f('title', t('Title'), d.title), f('levels', t('Levels, best first (separated by commas, up to five)'), d.levels, { help: t('A level\'s points are its number in brackets - Good (3) - or else by its place, the best the most.') }),
+      f('student', t('Student (click a level\'s cell on the page to score their work)'), d.student ?? '')],
     grids: d => [{ label: t('Criteria - what each level looks like'), cols: [{ name: t('Criterion'), width: 10 }, ...[1, 2, 3, 4, 5].map(i => ({ name: t('Level {0}', i), width: 12 }))], rows: d.rows }],
-    apply: (d, v, g) => { d.title = v.title; d.levels = v.levels; d.rows = g[0] },
+    apply: (d, v, g) => { d.title = v.title; d.levels = v.levels; d.student = v.student; d.rows = g[0]; if (d.scores) d.scores = d.scores.slice(0, g[0].length) },
   },
   gradebook: {
     title: N_('Grade book'),
@@ -287,9 +288,10 @@ const SPECS: Record<OfficeKind, Spec> = {
   },
   moduleoutline: {
     title: N_('Module outline'),
-    fields: d => [f('title', t('Module'), d.title), f('info', t('Semester, credits, lecturer, times'), d.info)],
+    fields: d => [f('title', t('Module'), d.title), f('info', t('Semester, credits, lecturer, times'), d.info),
+      f('gantt', t('Show as a Gantt chart below (the weeks\' topics, what is due as diamonds)'), !!d.gantt, { type: 'check' })],
     grids: d => [{ label: t('Weeks'), cols: [{ name: t('Week'), width: 4 }, { name: t('Topic'), width: 22 }, { name: t('Reading'), width: 14 }, { name: t('Due'), width: 10 }], rows: d.rows }],
-    apply: (d, v, g) => { d.title = v.title; d.info = v.info; d.rows = g[0] },
+    apply: (d, v, g) => { d.title = v.title; d.info = v.info; d.gantt = v.gantt === 'true'; d.rows = g[0] },
   },
   assessbrief: {
     title: N_('Assessment brief'),
@@ -316,6 +318,42 @@ const SPECS: Record<OfficeKind, Spec> = {
     fields: d => [f('title', t('Title'), d.title), f('sessions', t('Sessions (separated by commas, up to twelve)'), d.sessions)],
     grids: d => [{ label: t('Students'), cols: [{ name: t('Student'), width: 18 }], rows: d.rows }],
     apply: (d, v, g) => { d.title = v.title; d.sessions = v.sessions; d.rows = g[0] },
+  },
+  exampaper: {
+    title: N_('Exam paper'),
+    fields: d => [f('school', t('School or centre'), d.school), f('subject', t('Subject'), d.subject), f('paper', t('Paper'), d.paper), f('time', t('Time allowed'), d.time),
+      f('instructions', t('Instructions (one a line)'), d.instructions, { type: 'textarea' }), f('lines', t('Answer lines under each question'), d.lines, { type: 'number' }),
+      f('answerKey', t('Answer key: a page after the paper with each model answer'), d.answerKey, { type: 'check' })],
+    grids: d => [{ label: t('Questions - the marks are added up'), cols: [{ name: t('Question'), width: 26 }, { name: t('Marks'), width: 5, number: true }, { name: t('Answer'), width: 20 }], rows: d.rows }],
+    apply: (d, v, g) => { Object.assign(d, { school: v.school, subject: v.subject, paper: v.paper, time: v.time, instructions: v.instructions, answerKey: v.answerKey === 'true' }); d.lines = Math.max(0, Math.min(8, Math.round(n(v.lines, 2)))); d.rows = g[0] },
+  },
+  quiz: {
+    title: N_('Quiz with answers'),
+    fields: d => [f('title', t('Title'), d.title), f('teacher', t('Teacher\'s copy: the correct answers marked'), d.teacher, { type: 'check' })],
+    grids: d => [{ label: t('Questions'), help: t('Multiple choice: options separated by | and the answer as its letter (B). True-false: the answer True or False. Matching: pairs separated by |, each "left = right" - the right column is shuffled.'),
+      cols: [{ name: t('Type'), options: [...QUIZ_TYPES] }, { name: t('Question'), width: 20 }, { name: t('Options or pairs'), width: 24 }, { name: t('Answer'), width: 6 }], rows: d.rows }],
+    apply: (d, v, g) => { d.title = v.title; d.teacher = v.teacher === 'true'; d.rows = g[0] },
+  },
+  reportcards: {
+    title: N_('Report cards'),
+    fields: d => [f('school', t('School'), d.school), f('term', t('Term and class'), d.term), f('signatures', t('Signature lines (separated by commas)'), d.signatures),
+      f('perPage', t('One page per student'), d.perPage, { type: 'check' })],
+    grids: d => [{ label: t('Results - a row each subject; leave the student empty for the same student'), cols: [{ name: t('Student'), width: 12 }, { name: t('Subject'), width: 10 }, { name: t('Result'), width: 5 }, { name: t('Comment'), width: 28 }], rows: d.rows }],
+    apply: (d, v, g) => { Object.assign(d, { school: v.school, term: v.term, signatures: v.signatures, perPage: v.perPage === 'true' }); d.rows = g[0] },
+  },
+  autotimetable: {
+    title: N_('Timetable from a list'),
+    fields: d => [f('title', t('Title'), d.title), f('days', t('Days (separated by commas)'), d.days), f('periods', t('Periods a day'), d.periods, { type: 'number' }),
+      f('times', t('Period times (separated by commas)'), d.times)],
+    grids: d => [{ label: t('Sessions - placed so no teacher, room or class is ever in two places at once'), cols: [{ name: t('Module or class'), width: 16 }, { name: t('Teacher'), width: 10 }, { name: t('Room'), width: 7 },
+      { name: t('Sessions a week'), width: 5, number: true }, { name: t('Periods each'), width: 5, number: true }], rows: d.rows }],
+    apply: (d, v, g) => { d.title = v.title; d.days = v.days; d.periods = Math.max(1, Math.min(12, Math.round(n(v.periods, 6)))); d.times = v.times; d.rows = g[0] },
+  },
+  infographic: {
+    title: N_('Infographic'),
+    fields: d => [f('title', t('Title'), d.title), f('cols', t('Tiles across'), String(d.cols), { type: 'select', options: ['2', '3', '4'] })],
+    grids: d => [{ label: t('Tiles'), cols: [{ name: t('Icon'), options: INFO_ICONS.map(i => i[0]) }, { name: t('Number'), width: 8 }, { name: t('Caption'), width: 20 }], rows: d.rows }],
+    apply: (d, v, g) => { d.title = v.title; d.cols = Math.max(2, Math.min(4, Math.round(n(v.cols, 3)))); d.rows = g[0] },
   },
   memo: {
     title: N_('Memo / fax cover'),
@@ -392,9 +430,11 @@ const SPECS: Record<OfficeKind, Spec> = {
     fields: d => [f('style', t('Print'), d.style === 'badge' ? 'Name badges' : 'Business cards', { type: 'select', options: ['Business cards', 'Name badges'] }),
       f('org', t('Organisation'), d.org), f('address', t('Address and website (cards)'), d.address),
       f('fill', t('Fill the sheet: each card repeated (ten to an A4 sheet)'), d.fill, { type: 'check' }),
-      f('outline', t('Cut lines around each card'), d.outline, { type: 'check' })],
+      f('outline', t('Cut lines around each card'), d.outline, { type: 'check' }),
+      f('logo', t('Logo: a picture\'s path, as a figure\'s (empty: none)'), d.logo ?? ''),
+      f('qr', t('QR code (vCard): scanned, it adds the person to the phone\'s contacts'), !!d.qr, { type: 'check' })],
     grids: d => [{ label: t('People - a card or badge each'), cols: [{ name: t('Name'), width: 14 }, { name: t('Role'), width: 14 }, { name: t('Phone'), width: 10 }, { name: t('Email'), width: 16 }], rows: d.rows }],
-    apply: (d, v, g) => { d.style = v.style === 'Name badges' ? 'badge' : 'card'; d.org = v.org; d.address = v.address; d.fill = v.fill === 'true'; d.outline = v.outline === 'true'; d.rows = g[0] },
+    apply: (d, v, g) => { d.style = v.style === 'Name badges' ? 'badge' : 'card'; d.org = v.org; d.address = v.address; d.fill = v.fill === 'true'; d.outline = v.outline === 'true'; d.logo = v.logo.trim(); d.qr = v.qr === 'true'; d.rows = g[0] },
   },
   mailmerge: {
     title: N_('Mail merge'),
