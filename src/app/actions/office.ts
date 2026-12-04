@@ -4,7 +4,7 @@
 import { ENVELOPES, LABEL_SHEETS, OFFICE_KINDS, type OfficeKind } from '../../core/office.ts'
 import { CD_STYLES, LITHOLOGIES, PFD_TYPES } from '../../core/fieldsci.ts'
 import { CRYSTALS, MOLECULES } from '../../core/chem3d.ts'
-import { ANIMALS, chessFen, chessPosition, CONSTRUCTIONS, newEqId, ORNAMENT_CORNERS, ORNAMENT_DIVIDERS, SEQ_KINDS, SOLIDS, UML_LINKS } from '../../core/fancy.ts'
+import { ANIMALS, chessFen, chessPosition, CONSTRUCTIONS, newEqId, ORNAMENT_CORNER_NAMES, ORNAMENT_DIVIDER_NAMES, ORNAMENT_MOTIF_NAMES, SEQ_KINDS, SOLIDS, UML_LINKS } from '../../core/fancy.ts'
 import type { WidgetKind } from '../../core/widgets.ts'
 import * as C from '../../editor/commands.ts'
 import { editor } from '../../editor/controller.ts'
@@ -28,6 +28,8 @@ const WA_STYLES: [string, string][] = [['shadow', N_('Shadow')], ['outline', N_(
 const ALIGNS: [string, string][] = [['center', N_('Centred')], ['left', N_('Left')], ['right', N_('Right')]]
 const TREE_STYLES: [string, string][] = [['top', N_('Boxes, top down')], ['left', N_('Decision tree, left to right')], ['plain', N_('Plain (a sentence\'s grammar)')], ['family', N_('Family tree')]]
 
+// A design's name in the Edit window.
+const nameOf = (list: [number, string][], n: number) => t(list.find(x => x[0] === n)?.[1] ?? list[0][1])
 const STYLES3D: [string, string][] = [['ballstick', N_('Ball and stick')], ['spacefill', N_('Space-filling')], ['sticks', N_('Sticks')]]
 
 const SPECS: Record<OfficeKind, Spec> = {
@@ -408,13 +410,20 @@ const SPECS: Record<OfficeKind, Spec> = {
   },
   ornament: {
     title: N_('Ornament'),
-    fields: d => [f('style', t('Kind'), d.style === 'frame' ? t('Frame of four corners') : t('Divider'), { type: 'select', options: [t('Divider'), t('Frame of four corners')] }),
-      f('design', t('Divider design (pgfornament number)'), String(d.design), { type: 'select', options: ORNAMENT_DIVIDERS.map(String) }),
-      f('corner', t('Corner design (pgfornament number)'), String(d.corner), { type: 'select', options: ORNAMENT_CORNERS.map(String) }),
+    fields: d => [f('style', t('Kind'), d.style === 'frame' ? t('Frame of four corners') : d.style === 'motif' ? t('One motif, centred') : t('Divider'),
+      { type: 'select', options: [t('Divider'), t('Frame of four corners'), t('One motif, centred')] }),
+      f('design', t('Divider'), nameOf(ORNAMENT_DIVIDER_NAMES, d.design), { type: 'select', options: ORNAMENT_DIVIDER_NAMES.map(x => t(x[1])) }),
+      f('corner', t('Frame corners'), nameOf(ORNAMENT_CORNER_NAMES, d.corner), { type: 'select', options: ORNAMENT_CORNER_NAMES.map(x => t(x[1])) }),
+      f('motif', t('Motif'), nameOf(ORNAMENT_MOTIF_NAMES, d.motif ?? 21), { type: 'select', options: ORNAMENT_MOTIF_NAMES.map(x => t(x[1])) }),
       f('width', t('Width (cm)'), d.width, { type: 'number' }),
       f('text', t('Text inside the frame: one line each, the first as its title'), d.text, { type: 'textarea' })],
     grids: () => [],
-    apply: (d, v) => { d.style = v.style === t('Frame of four corners') ? 'frame' : 'divider'; d.design = Number(v.design) || 88; d.corner = Number(v.corner) || 63; d.width = Math.max(1, Math.min(16, n(v.width, 8))); d.text = v.text },
+    apply: (d, v) => {
+      d.style = v.style === t('Frame of four corners') ? 'frame' : v.style === t('One motif, centred') ? 'motif' : 'divider'
+      const pick = (list: [number, string][], s: string, dflt: number) => list.find(x => t(x[1]) === s)?.[0] ?? dflt
+      d.design = pick(ORNAMENT_DIVIDER_NAMES, v.design, 88); d.corner = pick(ORNAMENT_CORNER_NAMES, v.corner, 63); d.motif = pick(ORNAMENT_MOTIF_NAMES, v.motif, 21)
+      d.width = Math.max(0.5, Math.min(16, n(v.width, d.style === 'motif' ? 3 : 8))); d.text = v.text
+    },
   },
   dirtree: {
     title: N_('Folder tree'),

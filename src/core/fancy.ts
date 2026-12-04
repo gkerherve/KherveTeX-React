@@ -28,7 +28,7 @@ export const FANCY_NAMES: Record<FancyKind, string> = {
 
 export type WordArtStyle = 'outline' | 'shadow' | 'gradient' | 'glow' | 'arc' | 'plain'
 export interface WordArtData { text: string; style: WordArtStyle; font: 'serif' | 'sans'; bold: boolean; italic: boolean; size: number; color: string; color2: string; align: 'center' | 'left' | 'right' }
-export interface OrnamentData { style: 'divider' | 'frame'; design: number; width: number; corner: number; text: string; color: string }
+export interface OrnamentData { style: 'divider' | 'frame' | 'motif'; design: number; width: number; corner: number; motif?: number; text: string; color: string }
 export interface DirTreeData { tree: string; color: string }                       // two spaces a level; "name -- comment"
 export interface SheetData { title: string; rows: string[][]; header: boolean; decimals: number; color: string }
 export interface BarcodeData { kind: 'ean13' | 'isbn'; code: string; height: number; caption: string; align: 'center' | 'left' | 'right' }
@@ -183,8 +183,35 @@ function wordArtDrawing(d: WordArtData): Drawing {
 // pgfornament's designs: a divider across the page, or a frame of four
 // corners (mirrored) around a few centred lines.
 
-export const ORNAMENT_DIVIDERS = [88, 84, 87, 89, 82, 81, 75, 72, 50, 46, 49, 47, 70, 58, 59, 69, 3, 15, 6, 45]
-export const ORNAMENT_CORNERS = [63, 41, 39, 61, 131, 37]
+// [pgfornament number, a name saying what it looks like]
+export const ORNAMENT_DIVIDER_NAMES: [number, string][] = [
+  [88, 'Fine line, swelling in the middle'], [84, 'Thin line, a dot in the middle'], [87, 'Line with a leafy centre'], [89, 'Long hairline'],
+  [82, 'Line with a small knot'], [81, 'Line with a lozenge'], [85, 'Plain hairline'], [86, 'Line with a twist'], [83, 'Line with a jewel'],
+  [80, 'Pointed spindle'], [73, 'Long swash'], [74, 'Swash lines'], [75, 'Swirling waves'], [76, 'Flowing double waves'], [72, 'Curls joined'], [71, 'Chain of curls'],
+  [50, 'Knot with dotted ends'], [51, 'Knot with dotted ends, mirrored'], [46, 'Fleur-de-lis on a long scroll'], [45, 'Crown on a long scroll'],
+  [49, 'Small looped scroll'], [47, 'Arched scroll'], [48, 'Arched scroll, mirrored'], [43, 'Curled leaf'], [44, 'Curled leaf, mirrored'],
+  [70, 'Garland of flowers'], [64, 'Band of flowers'], [60, 'Spray of leaves'], [58, 'Leaf rosette'], [59, 'Scroll with a flower'], [57, 'Feathered branch'], [69, 'Swags and dots'],
+  [15, 'Scrolled arch'], [16, 'Scrolled arch, mirrored'], [77, 'Holly sprig'], [78, 'Holly branch'], [79, 'Holly and berries'],
+  [3, 'Leaf scroll'], [2, 'Bold paisley'], [11, 'Arrow flourish'], [14, 'Arrow flourish, to the left'], [6, 'Fleur-de-lis'],
+  [97, 'Swash to the right'], [98, 'Swash with curls'], [99, 'Calligraphic loops'], [101, 'Wings'], [196, 'Winged face'], [137, 'Eagle with spread wings'],
+  [165, 'Cushion of curls'], [168, 'Scrolled shelf'], [169, 'Scrolled bracket'], [93, 'Feather strokes'], [94, 'Single feather'], [96, 'Double curl'],
+]
+export const ORNAMENT_DIVIDERS = ORNAMENT_DIVIDER_NAMES.map(x => x[0])
+export const ORNAMENT_CORNER_NAMES: [number, string][] = [
+  [63, 'Leafy corner'], [41, 'Scroll corner'], [39, 'Knotwork corner'], [61, 'Flourished corner'], [131, 'Cherub corner'], [37, 'Calligraphic corner'],
+  [33, 'Interlaced loops corner'], [35, 'Star and swirl corner'], [55, 'Curling vine corner'], [194, 'Winged corner'],
+]
+export const ORNAMENT_CORNERS = ORNAMENT_CORNER_NAMES.map(x => x[0])
+// One ornament on its own, centred: a fleuron, a flower, an animal, an emblem.
+export const ORNAMENT_MOTIF_NAMES: [number, string][] = [
+  [6, 'Fleur-de-lis'], [21, 'Fleur-de-lis on its side'], [22, 'Small dark fleuron'], [1, 'Bold leaf'], [5, 'Bold heart leaf'], [24, 'Triskelion'],
+  [25, 'Heart fleuron'], [17, 'Spade with fleurons'], [18, 'Heart with fleurons'], [20, 'Lily in a heart'], [19, 'Flowering branch'], [8, 'Rose'],
+  [4, 'Wheel'], [7, 'Tile in a frame'], [12, 'Snowflake'], [13, 'Four-pointed star'], [23, 'Ivy leaf'], [26, 'Pendant'], [65, 'Hanging lantern'],
+  [117, 'Rosette'], [118, 'Daisy'], [130, 'Looped heart'], [139, 'Winged cherub'], [163, 'Scales of justice'], [134, 'Shield with stars'],
+  [122, 'Butterfly'], [123, 'Owl'], [124, 'Eagle'], [90, 'Rooster'], [91, 'Cow'], [107, 'Elephant'], [104, 'Leaping goat'], [190, 'Songbird'],
+  [127, 'Sailing ship'], [173, 'Harp'], [119, 'Hand with a quill'], [183, 'Swirl of feathers'],
+]
+export const ORNAMENT_MOTIFS = ORNAMENT_MOTIF_NAMES.map(x => x[0])
 const ornH = (n: number, w: number) => { const s = ORNAMENT_SIZES[n] ?? [113.4, 30]; return w * s[1] / s[0] }
 
 function frameLayout(d: OrnamentData) {
@@ -201,6 +228,10 @@ function frameLayout(d: OrnamentData) {
 
 function ornamentLatex(d: OrnamentData): string {
   const col = `\\definecolor{kOR}{HTML}{${hex(d.color)}}`
+  if (d.style === 'motif') {
+    const n = ORNAMENT_MOTIFS.includes(d.motif ?? 0) ? d.motif! : 21
+    return `\\begingroup${col}\\begin{center}\\pgfornament[width=${f(Math.max(0.5, Math.min(16, Number(d.width) || 3)))}cm,color=kOR]{${n}}\\end{center}\\endgroup`
+  }
   if (d.style === 'divider') {
     const n = ORNAMENT_DIVIDERS.includes(d.design) ? d.design : 88
     return `\\begingroup${col}\\begin{center}\\pgfornament[width=${f(Math.max(1, Math.min(16, Number(d.width) || 8)))}cm,color=kOR]{${n}}\\end{center}\\endgroup`
@@ -217,6 +248,11 @@ function ornamentLatex(d: OrnamentData): string {
 
 function ornamentDrawing(d: OrnamentData): Drawing {
   const C = hex(d.color)
+  if (d.style === 'motif') {
+    const n = ORNAMENT_MOTIFS.includes(d.motif ?? 0) ? d.motif! : 21
+    const w = Math.max(0.5, Math.min(16, Number(d.width) || 3)), h = ornH(n, w)
+    return { w, h, shapes: [{ t: 'image', x: 0, y: 0, w, h, href: `ornaments/${n}.svg`, tint: C }] }
+  }
   if (d.style === 'divider') {
     const n = ORNAMENT_DIVIDERS.includes(d.design) ? d.design : 88
     const w = Math.max(1, Math.min(16, Number(d.width) || 8)), h = ornH(n, w)

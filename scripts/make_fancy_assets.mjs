@@ -14,7 +14,13 @@ const ROOT = join(import.meta.dirname, '..')
 const work = mkdtempSync(join(tmpdir(), 'ktex-fancy-'))
 
 // Kept in step with src/core/fancy.ts.
-const ORNAMENTS = [88, 84, 87, 89, 82, 81, 75, 72, 50, 46, 49, 47, 70, 58, 59, 69, 3, 15, 6, 45, 63, 41, 39, 61, 131, 37]
+// Every design src/core/fancy.ts offers (dividers, corners, motifs).
+const { ORNAMENT_DIVIDERS, ORNAMENT_CORNERS, ORNAMENT_MOTIFS } = await (async () => {
+  const src = readFileSync(join(ROOT, 'src/core/fancy.ts'), 'utf8')
+  const nums = (name) => [...new Set([...src.slice(src.indexOf(`export const ${name}_NAMES`)).split('\n]')[0].matchAll(/\[(\d+), '/g)].map(m => Number(m[1])))]
+  return { ORNAMENT_DIVIDERS: nums('ORNAMENT_DIVIDER'), ORNAMENT_CORNERS: nums('ORNAMENT_CORNER'), ORNAMENT_MOTIFS: nums('ORNAMENT_MOTIF') }
+})()
+const ORNAMENTS = [...new Set([...ORNAMENT_DIVIDERS, ...ORNAMENT_CORNERS, ...ORNAMENT_MOTIFS])]
 const ANIMALS = ['anteater', 'bat', 'bear', 'bee', 'bug', 'cat', 'chicken', 'coati', 'duck', 'elephant', 'hippo', 'koala', 'marmot',
   'mouse', 'owl', 'panda', 'penguin', 'pig', 'rhino', 'sheep', 'sloth', 'snowman', 'squirrel']
 
