@@ -580,8 +580,11 @@ const cmds: Command[] = [
   { id: 'book_emptypage', text: 'Blank pages blank', checkable: true, checkbox: true, tooltip: 'emptypage: no header or page number on the blank page before a chapter' },
   { id: 'book_chapter_style', text: 'Chapter style', icon: 'office', iconArg: 'chapstyle', popup: 'instant',
     tooltip: 'fncychap: ready-made chapter openings (Sonny, Lenny, Glenn...)',
-    menu: [{ text: 'The class\'s own', command: 'bookchap:none', checkable: true },
-      ...['Sonny', 'Lenny', 'Glenn', 'Conny', 'Rejne', 'Bjarne', 'Bjornstrup'].map(st => ({ text: st, command: `bookchap:${st}`, checkable: true }))] },
+    // Each with a picture of its opening, and what it is in words.
+    menu: [{ text: 'The class\'s own', command: 'bookchap:none', checkable: true, icon: 'office', iconArg: 'chap_none' },
+      ...([['Sonny', 'Sonny: number boxed, between rules'], ['Lenny', 'Lenny: CHAPTER, big boxed number'], ['Glenn', 'Glenn: number in a box on a rule'],
+        ['Conny', 'Conny: centred, thick rules'], ['Rejne', 'Rejne: number in a diamond'], ['Bjarne', 'Bjarne: spaced CHAPTER, Roman numeral'],
+        ['Bjornstrup', 'Bjornstrup: grey band']] as const).map(([st, text]) => ({ text, command: `bookchap:${st}`, checkable: true, icon: 'office', iconArg: `chap_${st}` }))] },
   { id: 'bookchap:none', text: 'The class\'s own', checkable: true },
   ...['Sonny', 'Lenny', 'Glenn', 'Conny', 'Rejne', 'Bjarne', 'Bjornstrup'].map(st => ({ id: `bookchap:${st}`, text: st, checkable: true })),
   { id: 'callout', text: 'Box', icon: 'callout', popup: 'split',
