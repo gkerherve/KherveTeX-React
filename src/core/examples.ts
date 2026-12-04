@@ -27,6 +27,7 @@ import {
   mnrasPaper,
   springerNaturePaper,
 } from './exampleDocs/journalClasses.ts'
+import { classOrganiser, labRegister, lessonPlanPack, moduleHandbook, termReports } from './exampleDocs/teachingKit.ts'
 import { amsProceedings, artikelNote, ieeeConfPaper, largePrintHandout, largePrintReport, natureManuscript, octavoBook, businessLetter, curveCv, minutesOfMeeting } from './exampleDocs/moreClasses.ts'
 import {
   acsArticle,
@@ -105,7 +106,7 @@ import { architectureSheet, calculusWorksheet, distillationReport, geologyFieldR
 export type Factory = () => Document
 
 export const GALLERY_CATEGORIES: readonly string[] = [
-  'Start', 'Boxes & elements', 'Articles', 'Journals', 'Theses & books', 'Teaching', 'Science', 'Math & Science tools', 'Letters & CV', 'Slides & posters', 'Planning',
+  'Start', 'Boxes & elements', 'Articles', 'Journals', 'Theses & books', 'Teachers', 'Lecturers', 'Science', 'Math & Science tools', 'Letters & CV', 'Slides & posters', 'Planning',
 ]
 
 // (category, label, factory, one line for the user), in gallery order.
@@ -217,17 +218,27 @@ export const GALLERY: [string, string, Factory, string][] = [
   ['Theses & books', 'Dissertation (disser)', disserThesis,
     'A dissertation in the Russian disser class.'],
 
-  ['Teaching', 'Lab report', labReport,
+  ['Teachers', 'Lesson plan and worksheet', lessonPlanPack,
+    'A lesson plan (objectives, timed activities, resources) and the worksheet it hands out.'],
+  ['Teachers', 'Class organiser', classOrganiser,
+    'A class\'s timetable, seating plan and grade book with its averages.'],
+  ['Teachers', 'End-of-term reports', termReports,
+    'A marking rubric, report comments and a certificate of achievement.'],
+  ['Teachers', 'Lab report', labReport,
     'An undergraduate lab report with data tables and uncertainties.'],
-  ['Teaching', 'Exam (exam class)', examPaper,
+  ['Teachers', 'Exam (exam class)', examPaper,
     'A timed test with points per question, parts, a points table and solutions that print with the answers option.'],
-  ['Teaching', 'Homework / problem set', homework,
+  ['Teachers', 'Homework / problem set', homework,
     'Problems with points, lemmas and worked solutions.'],
-  ['Teaching', 'Lecture notes', lectureNotes,
+  ['Lecturers', 'Module handbook', moduleHandbook,
+    'A module week by week, its reading list, the assessment brief and marking scheme.'],
+  ['Lecturers', 'Lab register', labRegister,
+    'A teaching lab\'s attendance sheet and the marking scheme for its reports.'],
+  ['Lecturers', 'Lecture notes', lectureNotes,
     'Course notes with definitions, theorems, proofs and exercises.'],
-  ['Teaching', 'Handout (Tufte)', tufteHandout,
+  ['Lecturers', 'Handout (Tufte)', tufteHandout,
     'A one-topic handout with margin notes and side notes.'],
-  ['Teaching', 'Quantum mechanics lecture', quantumNotes,
+  ['Lecturers', 'Quantum mechanics lecture', quantumNotes,
     'Perturbation theory with an exact-versus-series table and problems.'],
 
   ['Science', 'Science toolkit', scienceToolkit,

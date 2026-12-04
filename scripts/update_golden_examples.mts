@@ -4,7 +4,7 @@
 // set of fixed dates) when their output changes on purpose.
 //   npx tsx scripts/update_golden_examples.mts
 import { readFileSync, writeFileSync } from 'node:fs'
-import { GALLERY, JOURNAL_EXAMPLES } from '../src/core/examples.ts'
+import { GALLERY, GALLERY_CATEGORIES, JOURNAL_EXAMPLES } from '../src/core/examples.ts'
 import * as planning from '../src/core/exampleDocs/planning.ts'
 import { PyDate, setToday } from '../src/core/exampleDocs/runtime.ts'
 import { toJson } from '../src/core/model.ts'
@@ -28,6 +28,7 @@ for (const [date, docs] of Object.entries(golden.dated as Record<string, Record<
   }
 }
 setToday(null)
+golden.categories = [...GALLERY_CATEGORIES]
 golden.journal_examples = JOURNAL_EXAMPLES.map(([l]) => l)
 writeFileSync(path, JSON.stringify(golden, null, 1) + '\n')
 console.log(`${golden.gallery.length} gallery entries written`)

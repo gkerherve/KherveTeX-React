@@ -1692,6 +1692,14 @@ export function GalleryIcon({ arg = 'articles', size,
         {t(20, 22, 35, 22, INK, 1.6)}{t(22, 27, 33, 27)}
         {t(18, 44, 37, 44, '#fff', 1.2)}{t(21, 48, 34, 48, '#fff', 1.2)}</>
       break
+    case 'lecturers':
+      body = <>{page()}
+        <path d='M10 22 L25 14 L40 22 L25 30 Z' fill={INK} />
+        <path d='M16 25 L16 33 C21 37 29 37 34 33 L34 25 L25 30 Z' fill={INK} />
+        {t(38, 22, 38, 33, BLUE, 1.6)}<circle cx={38} cy={34} r={1.6} fill={BLUE} />
+        {t(12, 44, 38, 44)}{t(12, 49, 32, 49)}</>
+      break
+    case 'teachers':
     case 'teaching':
       body = <>{page()}
         {t(14, 10, 38, 10, INK, 2)}
