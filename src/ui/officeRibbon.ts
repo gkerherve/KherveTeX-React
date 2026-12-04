@@ -165,10 +165,10 @@ const g = (label: string, ids: string[]) => ({ label, large: ids.map(k => `of_${
 // Admin & Office (after Insert): letters, meetings, forms, planning
 // (timeline, progress bars, steps) and the lab's safety and notebook.
 export const ADMIN_TAB: RibbonTab = { name: 'Office', groups: [
-  { label: 'Letters', large: ['of_letterhead', 'of_signature', 'of_stamp'], rows: [['of_contactline'], ['of_clauses'], ['of_cvsection']], text: true }, g('Meetings', ['agenda', 'actions', 'calendar']), g('Forms', ['formfields', 'certificate']),
+  { label: 'Letters', large: ['of_mail', 'of_letterhead', 'of_signature', 'of_stamp'], rows: [['of_contactline'], ['of_clauses'], ['of_cvsection']], text: true }, g('Meetings', ['agenda', 'actions', 'calendar']), g('Forms', ['formfields', 'certificate']),
   { label: 'Plan', large: ['ins_timeline', 'ins_progress', 'ins_steps'] },
   { label: 'Safety & Lab', large: ['sci_notebook'], rows: [['sci_risk'], ['sci_signs']], text: true },
-  { label: 'Finance', large: ['of_finance', 'of_business', 'of_mail'] },
+  { label: 'Finance', large: ['of_finance', 'of_business'] },
 ] }
 // Science's Fields group: chemical engineering, architecture and earth
 // science, each a drop-down, to keep the tab short.
