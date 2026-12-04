@@ -13,15 +13,17 @@
 // Pure: no DOM.
 import { drawingTikz, texText, type Drawing, type PathSeg, type Shape } from './draw.ts'
 import { ANIMAL_SIZES, ORNAMENT_SIZES } from './fancyAssets.ts'
+import { CRYSTAL_DEFAULT, crystalDrawing, MOLECULE_DEFAULT, moleculeDrawing, type CrystalData, type MoleculeData } from './chem3d.ts'
 
 export const FANCY_KINDS = ['wordart', 'ornament', 'dirtree', 'sheet', 'barcode', 'mindmap', 'tree', 'annoteq', 'construct', 'solid3d',
-  'umlclass', 'sequence', 'chess', 'animals'] as const
+  'umlclass', 'sequence', 'chess', 'animals', 'molecule3d', 'crystal'] as const
 export type FancyKind = typeof FANCY_KINDS[number]
 
 export const FANCY_NAMES: Record<FancyKind, string> = {
   wordart: 'Text Effects', ornament: 'Ornament', dirtree: 'Folder Tree', sheet: 'Spreadsheet Table', barcode: 'Barcode',
   mindmap: 'Mind Map', tree: 'Tree Diagram', annoteq: 'Annotated Equation', construct: 'Compass Construction', solid3d: '3D Shapes',
   umlclass: 'UML Class Diagram', sequence: 'Sequence Diagram', chess: 'Chess Board', animals: 'Cute Animals',
+  molecule3d: '3D Molecule', crystal: 'Unit Cell',
 }
 
 export type WordArtStyle = 'outline' | 'shadow' | 'gradient' | 'glow' | 'arc' | 'plain'
@@ -45,6 +47,7 @@ export interface AnimalsData { animals: string; size: number; caption: string }
 export interface FancyData {
   wordart: WordArtData; ornament: OrnamentData; dirtree: DirTreeData; sheet: SheetData; barcode: BarcodeData
   mindmap: MindMapData; tree: TreeData; annoteq: AnnotEqData; construct: ConstructData; solid3d: Solid3dData
+  molecule3d: MoleculeData; crystal: CrystalData
   umlclass: UmlClassData; sequence: SequenceData; chess: ChessData; animals: AnimalsData
 }
 
@@ -62,6 +65,8 @@ export const FANCY_DEFAULTS: FancyData = {
   tree: { style: 'top', color: '1F6FB5', text: 'Sentence\n  Noun phrase\n    The\n    cat\n  Verb phrase\n    sat\n    on the mat' },
   annoteq: { id: '', color: '1F6FB5', rows: [['E', 'energy', 'above'], ['=', '', ''], ['m', 'mass', 'below'], ['c^2', 'speed of light, squared', 'above']] },
   construct: { kind: 'perpbisector', arcs: true, labels: true, color: '1F6FB5' },
+  molecule3d: { ...MOLECULE_DEFAULT },
+  crystal: { ...CRYSTAL_DEFAULT },
   solid3d: { shape: 'cuboid', a: 4, b: 3, c: 2, theta: 70, phi: 120, labels: true, hidden: true, axes: false, color: '1F6FB5' },
   umlclass: { color: '1F6FB5', rows: [['Shape', 'name: String', 'area(): float; draw()'], ['Circle', 'radius: float', 'area(): float'],
     ['Rectangle', 'width: float; height: float', 'area(): float'], ['Canvas', 'shapes: List', 'add(s: Shape)']],
@@ -1372,6 +1377,8 @@ export function fancyRender(kind: FancyKind, data: unknown): FancyOut {
     case 'annoteq': return { drawing: annotEqDrawing(d), latex: annotEqLatex(d) }
     case 'construct': return { drawing: constructDrawing(d), latex: constructLatex(d) }
     case 'solid3d': return { drawing: solidDrawing(d) }
+    case 'molecule3d': return { drawing: moleculeDrawing(d) }
+    case 'crystal': return { drawing: crystalDrawing(d) }
     case 'umlclass': return { drawing: umlClassDrawing(d) }
     case 'sequence': return { drawing: sequenceDrawing(d) }
     case 'chess': return { drawing: chessDrawing(d) }

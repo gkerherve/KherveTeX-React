@@ -821,7 +821,7 @@ function TabBar({ tabs, current, onPick, onFold }: {
   // before the scroll arrows are needed. Each step takes this many px off
   // every tab (ribbon.css .rb-tabs-c1 / .rb-tabs-c2).
   const [tight, setTight] = useState(0)
-  const SAVE = [0, 12, 18]
+  const SAVE = [0, 8, 14]
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return

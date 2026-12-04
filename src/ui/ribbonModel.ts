@@ -1297,7 +1297,7 @@ export const RIBBON_TABS: RibbonTab[] = [
   // Science: notation, chemistry, physics and data, safety and the lab.
   { name: 'Science', groups: [
     { label: 'Notation', rows: [['sci_physics'], ['sci_sigfig'], ['sci_nuclear']], text: true },
-    { label: 'Chemistry', large: ['chemistry'], rows: [['chemfig', 'sci_scheme'], ['sci_mo', 'sci_hazard'], ['sci_bohr', 'sci_element']], text: true },
+    { label: 'Chemistry', large: ['chemistry', 'of_molecule3d', 'of_crystal'], rows: [['chemfig', 'sci_scheme'], ['sci_mo', 'sci_hazard'], ['sci_bohr', 'sci_element']], text: true },
     { label: 'Physics & Data', large: ['sci_plot'], rows: [['sci_circuit', 'sci_optics'], ['sci_feynman', 'sci_wave'], ['sci_forces', 'sci_levels']], text: true },
     SCIENCE_FIELDS,
   ] },

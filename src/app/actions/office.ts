@@ -3,6 +3,7 @@
 // its tab's options.
 import { ENVELOPES, LABEL_SHEETS, OFFICE_KINDS, type OfficeKind } from '../../core/office.ts'
 import { CD_STYLES, LITHOLOGIES, PFD_TYPES } from '../../core/fieldsci.ts'
+import { CRYSTALS, MOLECULES } from '../../core/chem3d.ts'
 import { ANIMALS, chessFen, chessPosition, CONSTRUCTIONS, newEqId, ORNAMENT_CORNERS, ORNAMENT_DIVIDERS, SEQ_KINDS, SOLIDS, UML_LINKS } from '../../core/fancy.ts'
 import type { WidgetKind } from '../../core/widgets.ts'
 import * as C from '../../editor/commands.ts'
@@ -26,6 +27,8 @@ const MONEY = { number: true, width: 9 }
 const WA_STYLES: [string, string][] = [['shadow', N_('Shadow')], ['outline', N_('Outline')], ['glow', N_('Glow')], ['gradient', N_('Gradient')], ['arc', N_('Along an arc')], ['plain', N_('Plain colour')]]
 const ALIGNS: [string, string][] = [['center', N_('Centred')], ['left', N_('Left')], ['right', N_('Right')]]
 const TREE_STYLES: [string, string][] = [['top', N_('Boxes, top down')], ['left', N_('Decision tree, left to right')], ['plain', N_('Plain (a sentence\'s grammar)')], ['family', N_('Family tree')]]
+
+const STYLES3D: [string, string][] = [['ballstick', N_('Ball and stick')], ['spacefill', N_('Space-filling')], ['sticks', N_('Sticks')]]
 
 const SPECS: Record<OfficeKind, Spec> = {
   pfd: {
@@ -458,6 +461,40 @@ const SPECS: Record<OfficeKind, Spec> = {
       f('arcs', t('Show the compass arcs'), d.arcs, { type: 'check' }), f('labels', t('Name the points'), d.labels, { type: 'check' })],
     grids: () => [],
     apply: (d, v) => { d.kind = CONSTRUCTIONS.find(x => x[1] === v.kind)?.[0] ?? d.kind; d.arcs = v.arcs === 'true'; d.labels = v.labels === 'true' },
+  },
+  molecule3d: {
+    title: N_('3D molecule'),
+    fields: d => [f('name', t('Molecule (from the library, or your own below)'), MOLECULES.some(m => m[0] === d.name) ? d.name : t('My own (the atoms below)'),
+      { type: 'select', options: [...MOLECULES.map(m => m[0]), t('My own (the atoms below)')] }),
+      f('xyz', t('Atoms: element x y z, a line each, in ångström (an .xyz file from Avogadro, VESTA, Gaussian... pasted)'), d.xyz, { type: 'textarea' }),
+      f('style', t('Style'), STYLES3D.find(s => s[0] === d.style)?.[1] ?? '', { type: 'select', options: STYLES3D.map(s => s[1]) }),
+      f('theta', t('View from above (degrees, 0 to 90)'), d.theta, { type: 'number' }), f('phi', t('Turned round (degrees)'), d.phi, { type: 'number' }),
+      f('size', t('Width (cm)'), d.size, { type: 'number' }), f('labels', t('Element symbols on the atoms'), d.labels, { type: 'check' }), f('legend', t('A key of the elements under it'), d.legend, { type: 'check' })],
+    grids: () => [],
+    apply: (d, v) => {
+      const lib = MOLECULES.find(m => m[0] === v.name)
+      // A molecule picked from the library takes its atoms, unless its atoms were edited.
+      d.xyz = lib && v.name !== d.name ? lib[1] : v.xyz; d.name = lib ? lib[0] : 'Custom'
+      d.style = STYLES3D.find(s => s[1] === v.style)?.[0] ?? d.style; d.theta = n(v.theta, 65); d.phi = n(v.phi, 20)
+      d.size = Math.max(2, Math.min(16, n(v.size, 6))); d.labels = v.labels === 'true'; d.legend = v.legend === 'true'
+    },
+  },
+  crystal: {
+    title: N_('Unit cell'),
+    fields: d => [f('structure', t('Structure'), d.structure, { type: 'select', options: CRYSTALS.map(c => c[0]) }),
+      f('a', t('Lattice constant a (Å; empty: the structure\'s own)'), d.a, { type: 'number' }),
+      f('style', t('Style'), STYLES3D.find(s => s[0] === d.style)?.[1] ?? '', { type: 'select', options: STYLES3D.map(s => s[1]) }),
+      f('bonds', t('Bonds to the nearest neighbours'), d.bonds, { type: 'check' }),
+      f('theta', t('View from above (degrees, 0 to 90)'), d.theta, { type: 'number' }), f('phi', t('Turned round (degrees)'), d.phi, { type: 'number' }),
+      f('size', t('Width (cm)'), d.size, { type: 'number' }), f('labels', t('Element symbols on the atoms'), d.labels, { type: 'check' }), f('legend', t('A key of the elements under it'), d.legend, { type: 'check' })],
+    grids: () => [],
+    apply: (d, v) => {
+      const c = CRYSTALS.find(x => x[0] === v.structure)
+      // Another structure: its own lattice constant and bonds.
+      if (c && c[0] !== d.structure) { d.structure = c[0]; d.a = c[3]; d.bonds = c[4] } else { d.a = n(v.a, d.a); d.bonds = v.bonds === 'true' }
+      d.style = STYLES3D.find(s => s[1] === v.style)?.[0] ?? d.style; d.theta = n(v.theta, 70); d.phi = n(v.phi, 25)
+      d.size = Math.max(2, Math.min(16, n(v.size, 6))); d.labels = v.labels === 'true'; d.legend = v.legend === 'true'
+    },
   },
   solid3d: {
     title: N_('3D shapes'),
