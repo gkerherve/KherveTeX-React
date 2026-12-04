@@ -8,28 +8,28 @@
 // lookup as QSettings would; "Other library folder…" uses the platform's
 // folder chooser.
 import * as kr from '../../core/kherveref'
-import { runAction } from '../actions'
 import * as docRefs from '../../core/docReferences'
 import type { RefFileAccess, RefreshedBib } from '../../core/kherveref'
 import { citation } from '../../core/model'
 import type { Citation, Document } from '../../core/model'
 import { dirname, join } from '../../core/paths'
-import { platform } from '../../platform'
+import { isTauri, platform } from '../../platform'
 import { readKherverefSettings, type SettingsValues } from '../../platform/kherverefSettings'
-import { information, messageBox, question, warning } from '../../platform/MessageBox'
-import { ZOTERO_HELP, zoteroLibrary, zoteroPick, zoteroState } from '../../core/zotero'
+import { information, warning } from '../../platform/MessageBox'
 import { askCitation } from '../../ui/dialogs/CitationPicker'
 import { EDIT_INLINE_REF, type EditInlineRef } from '../../editor/inlineRefBar'
 import { askBibliography, askInsertReference } from '../../ui/dialogs/BibliographyDialog'
-import { askReferences, type ImportKind } from '../../ui/dialogs/ReferenceManager'
-import { parseTheBibliography, writeTheBibliography } from '../../core/bibliography'
+import { askReferences } from '../../ui/dialogs/ReferenceManager'
+import { getReferences, type RefSource, type RefSourcesEnv } from '../../ui/dialogs/RefSources'
+import { importToBibtex } from '../../core/refImport'
+import { bibItemsFromBibtex, parseTheBibliography, writeTheBibliography, type BibItem } from '../../core/bibliography'
 import { registerActions } from '../actions'
 import { resolvedSourceDir, setBibStager } from '../compile'
 import { editorApi } from '../editorApi'
 import { appStore, editDoc } from '../store'
 import { editor, setEditorBibliography } from '../../editor/controller'
 import { BIB_STYLES } from '../../core/autoBibliography'
-import { N_, t } from '../../i18n/index.ts'
+import { t } from '../../i18n/index.ts'
 
 let fsOverride: RefFileAccess | null = null
 let chooseFolder: () => Promise<string | null> = async () =>
@@ -194,7 +194,7 @@ async function editBibliography(): Promise<void> {
   const found = api.bibliography()
   const parsed = found ? parseTheBibliography(found.text) : null
   const initial = parsed ?? { widest: '99', before: '', items: [] }
-  const r = await askBibliography(initial)
+  const r = await askBibliography(initial, async (source, taken) => (await bringItems(source, taken))?.items ?? null)
   if (!r) return
   const text = writeTheBibliography(r)
   if (found && text === found.text) return
@@ -224,7 +224,7 @@ async function insertReference(): Promise<void> {
 // document's own list. It starts from the list the document has (for a
 // document citing from a KherveRef library, its cited entries); a changed
 // list becomes the document's own (DOCUMENT_LIBRARY), bundled in its .ktex.
-async function manageReferences(importNow?: 'zotero' | 'kherveref' | ImportKind): Promise<void> {
+async function manageReferences(importNow?: RefSource): Promise<void> {
   await reloadKherverefSettings()
   const doc = appStore().get().doc
   const meta = doc.meta
@@ -245,44 +245,7 @@ async function manageReferences(importNow?: 'zotero' | 'kherveref' | ImportKind)
     start: importNow,
     style: meta.bib_style || '',
     inform: (title, text) => information(title, text),
-    importFile: async (kind) => {
-      if (kind === 'mendeley' || kind === 'endnote') {
-        const name = kind === 'mendeley' ? 'Mendeley' : 'EndNote'
-        const go = await messageBox({ title: `From ${name} (beta)`, icon: 'information',
-          text: t(kind === 'mendeley' ? MENDELEY_HELP : ENDNOTE_HELP) + BETA_REFS(name),
-          buttons: [{ label: 'Choose file…', default: true }, { label: 'Send feedback' }, { label: 'Cancel' }] })
-        if (go === 'Send feedback') { void runAction('send_feedback'); return null }
-        if (go !== 'Choose file…') return null
-      }
-      const endnote = kind === 'endnote'
-      const onlyBib = kind === 'bib'
-      const bib = { name: 'BibTeX (.bib)', extensions: ['bib'] }
-      const en = { name: 'EndNote (.xml, .ris, .enw)', extensions: ['xml', 'ris', 'enw', 'txt'] }
-      const all = { name: 'Reference files (.bib, .ris, .enw, .xml)', extensions: ['bib', 'ris', 'enw', 'xml', 'txt'] }
-      const paths = await platform().openFileDialog({
-        title: t(endnote ? 'Import an EndNote export' : kind === 'mendeley' ? 'Import a Mendeley export'
-          : onlyBib ? 'Import a BibTeX file (.bib)' : 'Import references'),
-        filters: onlyBib ? [bib, { name: 'All files', extensions: [] }]
-          : endnote ? [en, bib, { name: 'All files', extensions: [] }]
-          : [all, bib, en, { name: 'All files', extensions: [] }],
-      })
-      if (!paths?.length) return null
-      try {
-        const text = new TextDecoder().decode(await platform().readFile(paths[0]))
-        return { name: paths[0], text }
-      } catch (e) {
-        await warning('Import references', String(e))
-        return null
-      }
-    },
-    fromZotero,
-    fromKherveRef: async () => {
-      const lib = linked ? meta.ref_library : ''
-      const dlg = await askCitation(lib, '', { fs, chooseFolder })
-      if (!dlg || !dlg.library) return null
-      const source = await kr.loadLibrary(dlg.library, fs)
-      return dlg.keys.filter(k => source.has(k)).map(k => source.get(k)!).join('\n\n')
-    },
+    bring: (source) => getReferences(source, sourcesEnv(linked ? meta.ref_library : '')),
   })
   if (!r) return
   if (r.changed || (r.text && meta.ref_library !== kr.DOCUMENT_LIBRARY)) {
@@ -326,39 +289,56 @@ export async function addDocumentReferences(bibtex: string): Promise<string[]> {
 }
 
 // Mendeley has no connection on the computer that other programs can use
-// (Mendeley Cite talks to its web service), so its references come in as
-// an export file.
-const ENDNOTE_HELP = N_('In EndNote, select the references, then File ▸ Export… and choose XML, RIS or EndNote tagged (.enw) as the output style.\n\nThen choose that file here.')
-// Mendeley and EndNote imports are written from their file formats, not
-// yet tried on users' own exports.
-const BETA_REFS = (name: string) => '\n\n' + t('This import is in BETA: it has not yet been tested with real {0} libraries. If a reference comes in wrong or incomplete, please send feedback (with the exported file if you can) so it can be fixed.', name)
+const isMac = () => /Mac/i.test(navigator.userAgent)
+const isWin = () => /Windows/i.test(navigator.userAgent)
 
-const MENDELEY_HELP = N_('In Mendeley Reference Manager, select the references (or press Ctrl/Cmd+A for all), then File ▸ Export… and choose BibTeX (.bib), RIS (.ris) or EndNote XML (.xml). In the older Mendeley Desktop: File ▸ Export…, or Tools ▸ Options ▸ BibTeX, which keeps a .bib file up to date.\n\nThen choose that file here.')
-
-// References ▸ From Zotero (in the reference list): the references picked
-// in Zotero with Better BibTeX, else (after asking) the whole library via
-// Zotero 7's local API; null with an explanation when neither answers.
-async function fromZotero(): Promise<string | null> {
-  const get = platform().localhostGet
-  const state = await zoteroState(get)
+// Opens Zotero (macOS and Linux; on Windows it is not on the PATH).
+async function openZotero(): Promise<boolean> {
+  if (!isTauri() || isWin()) return false
   try {
-    if (state === 'better-bibtex') {
-      const bib = await zoteroPick(get)
-      return bib || null
-    }
-    if (state === 'local-api') {
-      const ok = await question('From Zotero',
-        'Zotero is running without the Better BibTeX add-on, so kTeX cannot show Zotero\'s picker.\n\nAdd every reference of your Zotero library to this document\'s list?')
-      return ok ? (await zoteroLibrary(get)) || null : null
-    }
-  } catch (e) {
-    await warning('From Zotero', String(e instanceof Error ? e.message : e))
-    return null
+    const r = isMac() ? await platform().run('open', ['-a', 'Zotero'], { timeoutSecs: 10 })
+      : await platform().run('sh', ['-c', '(zotero >/dev/null 2>&1 &)'], { timeoutSecs: 10 })
+    return r.code === 0
+  } catch {
+    return false
   }
-  await information('From Zotero', (state === 'not-running'
-    ? t('Zotero is not running. Start Zotero, then try again.')
-    : t('Zotero is running but does not share its references yet.')) + '\n\n' + t(ZOTERO_HELP))
-  return null
+}
+
+// What the Bring references window needs from the app. `library`: the
+// KherveRef library the document cites from ('' for none).
+function sourcesEnv(library: string): RefSourcesEnv {
+  const fs = refsFs()
+  return {
+    desktop: isTauri(),
+    mac: isMac(),
+    get: platform().localhostGet,
+    openZotero,
+    openUrl: url => { void platform().openUrl(url) },
+    chooseFile: async (source) => {
+      const bib = { name: 'BibTeX (.bib)', extensions: ['bib'] }
+      const en = { name: 'EndNote (.xml, .ris, .enw)', extensions: ['xml', 'ris', 'enw', 'txt'] }
+      const all = { name: 'Reference files (.bib, .ris, .enw, .xml)', extensions: ['bib', 'ris', 'enw', 'xml', 'txt'] }
+      const any = { name: 'All files', extensions: [] }
+      const paths = await platform().openFileDialog({
+        title: t(source === 'endnote' ? 'Import an EndNote export' : source === 'mendeley' ? 'Import a Mendeley export'
+          : source === 'zotero' ? 'Import a Zotero export' : 'Import references'),
+        filters: source === 'endnote' ? [en, all, any] : [all, bib, en, any],
+      })
+      if (!paths?.length) return null
+      try {
+        return { name: paths[0], text: new TextDecoder().decode(await platform().readFile(paths[0])) }
+      } catch (e) {
+        await warning('Import references', String(e))
+        return null
+      }
+    },
+    fromKherveRef: async () => {
+      const dlg = await askCitation(library, '', { fs, chooseFolder })
+      if (!dlg || !dlg.library) return null
+      const source = await kr.loadLibrary(dlg.library, fs)
+      return dlg.keys.filter(k => source.has(k)).map(k => source.get(k)!).join('\n\n')
+    },
+  }
 }
 
 // A hand-written reference list (\bibitem entries in a thebibliography
@@ -388,13 +368,35 @@ async function references(): Promise<void> {
 // References ▸ Import (From Zotero, From EndNote, Import file): the
 // reference library, the import started in it. A document with a
 // hand-written \bibitem list keeps that list; it is said so instead.
-async function importReferences(start: 'zotero' | 'kherveref' | ImportKind): Promise<void> {
-  if (handWrittenList()) {
-    await information('Import references',
-      'This document keeps a hand-written reference list (\\bibitem entries), which kTeX does not fill from other programs. Add references to it with Reference library…, or start a new document and import there.')
-    return
+// The references brought from a source (the Bring references window) as
+// \bibitem entries for a hand-written list, keys unique among `taken`;
+// null when nothing came.
+async function bringItems(source: RefSource, taken: string[]): Promise<{ from: string; items: BibItem[] } | null> {
+  const got = await getReferences(source, sourcesEnv(''))
+  if (!got) return null
+  let items: BibItem[]
+  try {
+    items = bibItemsFromBibtex(importToBibtex(got.text, got.name, taken), taken, docRefs.parseEntry)
+  } catch (e) {
+    await warning(t('From {0}', got.from), e instanceof Error ? e.message : String(e))
+    return null
   }
-  await manageReferences(start)
+  if (!items.length) await information(t('From {0}', got.from), t('No reference was found in what came in.'))
+  return { from: got.from, items }
+}
+
+async function importReferences(start: RefSource): Promise<void> {
+  const hand = handWrittenList()
+  if (!hand) { await manageReferences(start); return }
+  // A document with a hand-written \bibitem list: the references join
+  // that list, written in its style.
+  const list = parseTheBibliography(hand.text)!
+  const got = await bringItems(start, list.items.map(i => i.key))
+  if (!got?.items.length) return
+  const items = got.items
+  editorApi()?.setBibliography(hand.pos, writeTheBibliography({ ...list, items: [...list.items, ...items] }))
+  await information(t('From {0}', got.from), (items.length === 1 ? t('1 reference added to the reference list.') : t('{0} references added to the reference list.', items.length))
+    + '\n\n' + (items.length === 1 ? t('Cite it with References ▸ Cite.') : t('Cite them with References ▸ Cite.')))
 }
 
 // References ▸ Style: the bibliography style, from the ribbon.
@@ -414,7 +416,7 @@ registerActions({
   refs_zotero: () => importReferences('zotero'),
   refs_endnote: () => importReferences('endnote'),
   refs_mendeley: () => importReferences('mendeley'),
-  refs_import: () => importReferences('file'),
+  refs_import: () => importReferences('bib'),
   refs_bib: () => importReferences('bib'),
   refs_kherveref: () => importReferences('kherveref'),
   insert_reference: insertReference,

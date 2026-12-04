@@ -136,6 +136,14 @@ function blockDecos(node: PMNode, pos: number, title: string, titleChar: CharSty
           continue
         }
         if (ch === '{' || ch === '}') hide(off + k, off + k + 1)
+        // -- and --- print as dashes.
+        if (ch === '-' && inner[k + 1] === '-') {
+          const n = inner[k + 2] === '-' ? 3 : 2
+          hide(off + k, off + k + n)
+          decos.push(Decoration.widget(base + off + k, () => document.createTextNode(n === 3 ? '\u2014' : '\u2013'), { key: `bib-dash${n}`, side: 1 }))
+          k += n - 1
+          continue
+        }
         // A tie (~) prints as a space.
         if (ch === '~') {
           hide(off + k, off + k + 1)

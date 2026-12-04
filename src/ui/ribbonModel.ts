@@ -362,7 +362,7 @@ const cmds: Command[] = [
   { id: 'manage_references', text: 'Reference &library…', icon: 'manage_references',
     tooltip: 'Reference library: add, edit, import and delete the references this document can cite (its bibliography)' },
   { id: 'refs_zotero', text: '&Zotero…', icon: 'refs_zotero',
-    tooltip: 'Add references from Zotero: pick them in Zotero (with the Better BibTeX add-on), or take the library' },
+    tooltip: 'Add references from your Zotero library: step-by-step help to connect it, then tick them in kTeX' },
   { id: 'refs_endnote', text: '&EndNote…', icon: 'refs_endnote', beta: true,
     tooltip: 'Add references from an EndNote export: EndNote XML (.xml), RIS (.ris) or EndNote tagged (.enw). BETA: not yet tested with real EndNote exports - please send feedback (Send feedback, top right) if something is missing or wrong.' },
   { id: 'refs_mendeley', text: '&Mendeley…', icon: 'refs_mendeley', beta: true,
@@ -1343,7 +1343,7 @@ export const RIBBON_TABS: RibbonTab[] = [
   ] },
   { name: 'References', groups: [
     { label: 'Citations', large: ['citation', 'manage_references', 'reference_style'] },
-    { label: 'Import', rows: [['refs_bib', 'refs_zotero', 'refs_mendeley'], ['refs_import', 'refs_kherveref', 'refs_endnote']], text: true },
+    { label: 'Import', rows: [['refs_zotero', 'refs_mendeley', 'refs_endnote'], ['refs_bib', 'refs_kherveref']], text: true },
     { label: 'Footnotes', large: ['footnote'] },
     { label: 'Captions', large: ['caption', 'crossref', 'captions'] },
     { label: 'Abbreviations', large: ['abbreviation', 'abbreviation_list'] },

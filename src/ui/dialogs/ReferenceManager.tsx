@@ -12,6 +12,7 @@ import { splitBib } from '../../core/kherveref'
 import { conflicts } from '../../core/docReferences'
 import { texToPlain } from '../../core/texPlain'
 import { openDialog, type Close } from './dialogHost'
+import type { RefImport, RefSource } from './RefSources'
 import { t } from '../../i18n'
 
 export interface ReferenceChoice {
@@ -22,25 +23,21 @@ export interface ReferenceChoice {
   style: string
 }
 
-export type ImportKind = 'file' | 'bib' | 'endnote' | 'mendeley'
+export type ImportKind = RefSource
 
 export interface ReferenceEnv {
-  // Import file…: a reference export's name and text (a .bib, RIS,
-  // EndNote .enw or EndNote XML; *kind* says which program it comes
-  // from, for the file dialog's filters and help), or null.
-  importFile: (kind: ImportKind) => Promise<{ name: string; text: string } | null>
-  // From Zotero…: the .bib source of references taken from Zotero, or null.
-  fromZotero: () => Promise<string | null>
-  // From KherveRef…: the .bib source of references picked in a library.
-  fromKherveRef: () => Promise<string | null>
+  // From Zotero, Mendeley, EndNote, a .bib, KherveRef: the Bring
+  // references window at that source; what came in (BibTeX, RIS, EndNote
+  // XML...), or null.
+  bring: (source: RefSource) => Promise<RefImport | null>
   // A note shown above the list (a document citing from a library).
   note: string
   // A message box.
   inform: (title: string, text: string) => Promise<void>
   // The document's bibliography style ('' for the default).
   style: string
-  // An import to start as the dialog opens (the ribbon's Import buttons).
-  start?: 'zotero' | 'kherveref' | ImportKind
+  // An import to start as the dialog opens (the ribbon's buttons).
+  start?: RefSource
 }
 
 function Manager({ m, env, close }: { m: ReferenceManagerModel; env: ReferenceEnv; close: Close<ReferenceChoice> }) {
@@ -72,13 +69,13 @@ function Manager({ m, env, close }: { m: ReferenceManagerModel; env: ReferenceEn
   const report = (title: string, added: string[], clash: string[] = []) =>
     env.inform(title, (added.length !== 1 ? t('{0} references added.', added.length) : t('{0} reference added.', added.length))
       + (clash.length ? '\n\n' + t('These keys are already in the list for a different reference, so the imported ones were not added: {0}. Rename the key in the file (or in the list) to keep both.', clash.join(', ')) : ''))
-  const importFile = async (kind: ImportKind) => {
-    const title = kind === 'endnote' ? t('From EndNote') : kind === 'mendeley' ? t('From Mendeley') : kind === 'bib' ? t('Import .bib') : t('Import references')
-    const file = await env.importFile(kind)
-    if (file === null) return
+  const bring = async (source: RefSource) => {
+    const got = await env.bring(source)
+    if (!got) return
+    const title = t('From {0}', got.from)
     let bib: string
     try {
-      bib = importToBibtex(file.text, file.name, splitBib(m.text()).keys())
+      bib = importToBibtex(got.text, got.name, splitBib(m.text()).keys())
     } catch (e) {
       await env.inform(title, e instanceof Error ? e.message : String(e))
       return
@@ -111,22 +108,12 @@ function Manager({ m, env, close }: { m: ReferenceManagerModel; env: ReferenceEn
     setPasting(false)
     await report(t('Paste BibTeX'), added, clash)
   }
-  const fromZotero = async () => {
-    const bib = await env.fromZotero()
-    if (bib) await report(t('From Zotero'), m.addBib(bib))
-  }
   const started = useRef(false)
   useEffect(() => {
     if (started.current || !env.start) return
     started.current = true
-    if (env.start === 'zotero') void fromZotero()
-    else if (env.start === 'kherveref') void fromKherveRef()
-    else void importFile(env.start)
+    void bring(env.start)
   })
-  const fromKherveRef = async () => {
-    const text = await env.fromKherveRef()
-    if (text) m.addBib(text)
-  }
 
   return (
     <form className="dlg dlg-refs" role="dialog" aria-label={t('References of this document')}
@@ -191,20 +178,18 @@ function Manager({ m, env, close }: { m: ReferenceManagerModel; env: ReferenceEn
           <button type="button" title={t('Add a reference to the list')} onClick={() => m.newEntry()}>{t('New')}</button>
           <button type="button" title={t('Take the selected references out of the list')}
             onClick={() => m.deleteSelected()}>{t('Delete')}</button>
-          <button type="button" title={t('Add the references of a BibTeX file (.bib): from Zotero, Mendeley, JabRef, BibDesk, Overleaf, a co-author...')}
-            onClick={() => void importFile('bib')}>{t('Import .bib…')}</button>
           <button type="button" aria-pressed={pasting} title={t('Paste BibTeX entries (from Google Scholar, a journal\'s Cite button, a .bib) and add them')}
             onClick={() => setPasting(v => !v)}>{t('Paste BibTeX…')}</button>
-          <button type="button" title={t('Pick references in Zotero (with the Better BibTeX add-on), or take the Zotero library')}
-            onClick={() => void fromZotero()}>{t('From Zotero…')}</button>
+          <button type="button" title={t('Pick references in your Zotero library: the steps to connect it are shown')}
+            onClick={() => void bring('zotero')}>{t('From Zotero…')}</button>
+          <button type="button" title={t('Add the references exported from Mendeley (BibTeX, RIS or EndNote XML): the steps are shown')}
+            onClick={() => void bring('mendeley')}>{t('From Mendeley…')}</button>
           <button type="button" title={t('Add the references of an EndNote export: EndNote XML (.xml), RIS (.ris) or EndNote tagged (.enw)')}
-            onClick={() => void importFile('endnote')}>{t('From EndNote…')}</button>
-          <button type="button" title={t('Add the references exported from Mendeley (BibTeX, RIS or EndNote XML)')}
-            onClick={() => void importFile('mendeley')}>{t('From Mendeley…')}</button>
-          <button type="button" title={t('Add the references of a file: BibTeX (.bib), RIS (.ris), EndNote (.enw, .xml), from Zotero, Mendeley, Google Scholar, a journal...')}
-            onClick={() => void importFile('file')}>{t('Import file…')}</button>
+            onClick={() => void bring('endnote')}>{t('From EndNote…')}</button>
+          <button type="button" title={t('Add the references of a BibTeX file (.bib): from Zotero, Mendeley, JabRef, BibDesk, Overleaf, a co-author...')}
+            onClick={() => void bring('bib')}>{t('From .bib…')}</button>
           <button type="button" title={t('Add references from a KherveRef library')}
-            onClick={() => void fromKherveRef()}>{t('From KherveRef…')}</button>
+            onClick={() => void bring('kherveref')}>{t('From KherveRef…')}</button>
           <span className="dlg-refs-summary">{m.summaryText}</span>
         </div>
         {pasting && (

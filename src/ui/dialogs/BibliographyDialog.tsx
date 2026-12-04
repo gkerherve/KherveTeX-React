@@ -7,6 +7,7 @@ import {
   formatReference, suggestKey, type BibItem, type RefFields, type TheBibliography,
 } from '../../core/bibliography'
 import { openDialog, type Close } from './dialogHost'
+import type { RefSource } from './RefSources'
 import { N_, t } from '../../i18n'
 
 const EMPTY: RefFields = { authors: '', title: '', source: '', volume: '', pages: '', year: '', doi: '' }
@@ -21,7 +22,16 @@ const FIELDS: [keyof RefFields, string, string][] = [
   ['doi', N_('DOI'), '10.1016/j.susc.2024.01.001'],
 ]
 
-function BibliographyDialog({ initial, close }: { initial: TheBibliography; close: Close<TheBibliography> }) {
+// Add from Zotero, Mendeley, EndNote, a .bib or KherveRef: the entries
+// that came in, written as \bibitem entries (keys unique among `taken`),
+// or null.
+export type BringItems = (source: RefSource, taken: string[]) => Promise<BibItem[] | null>
+
+const SOURCES: [RefSource, string][] = [
+  ['zotero', 'Zotero…'], ['mendeley', 'Mendeley…'], ['endnote', 'EndNote…'], ['bib', '.bib…'], ['kherveref', 'KherveRef…'],
+]
+
+function BibliographyDialog({ initial, bring, close }: { initial: TheBibliography; bring?: BringItems; close: Close<TheBibliography> }) {
   const [items, setItems] = useState<BibItem[]>(initial.items)
   const [sel, setSel] = useState(initial.items.length ? 0 : -1)
   const [adding, setAdding] = useState(initial.items.length === 0)
@@ -87,6 +97,18 @@ function BibliographyDialog({ initial, close }: { initial: TheBibliography; clos
               aria-label={t('Move down')}>▼</button>
             <button type="button" disabled={sel < 0 || adding} onClick={remove}>{t('Remove')}</button>
           </div>
+          {bring && <div className="dlg-bib-tools dlg-bib-from">
+            <span>{t('Add from:')}</span>
+            {SOURCES.map(([src, label]) => (
+              <button key={src} type="button" onClick={async () => {
+                const got = await bring(src, keys)
+                if (!got?.length) return
+                setItems(list => [...list, ...got])
+                setSel(items.length)
+                setAdding(false)
+              }}>{t(label)}</button>
+            ))}
+          </div>}
           {adding ? (
             <div className="dlg-bib-edit">
               <div className="dlg-form">
@@ -129,8 +151,8 @@ function BibliographyDialog({ initial, close }: { initial: TheBibliography; clos
   )
 }
 
-export function askBibliography(initial: TheBibliography): Promise<TheBibliography | null> {
-  return openDialog<TheBibliography>(close => <BibliographyDialog initial={initial} close={close} />)
+export function askBibliography(initial: TheBibliography, bring?: BringItems): Promise<TheBibliography | null> {
+  return openDialog<TheBibliography>(close => <BibliographyDialog initial={initial} bring={bring} close={close} />)
 }
 
 // References ▸ Insert reference (and the page's right-click): cite entries

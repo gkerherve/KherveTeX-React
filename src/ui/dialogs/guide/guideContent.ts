@@ -541,7 +541,7 @@ ${steps(
 )}
 <h3>Where references come from</h3>
 ${table(['Source', 'How'], [
-  ['<b>Zotero</b>', 'Pick references in Zotero (with the Better BibTeX add-on), or take the whole library.'],
+  ['<b>Zotero</b>', 'Your Zotero library listed in kTeX: tick the references to add. The window shows, step by step, the one Zotero setting to turn on (desktop app; online, export a file from Zotero).'],
   ['<b>KherveRef</b> (kRef)', 'Choose references in a KherveRef library; they are added to the document.'],
   ['<b>Mendeley</b> <span class="beta-tag">beta</span>', 'Export from Mendeley as BibTeX, then import the file. Not yet tested with real exports: your feedback is welcome.'],
   ['<b>EndNote</b> <span class="beta-tag">beta</span>', 'Export from EndNote (.enw, .xml or BibTeX), then import. Also in beta.'],

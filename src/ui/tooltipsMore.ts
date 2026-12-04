@@ -247,7 +247,7 @@ Object.assign(MORE_TIPS, {
   act_documents_dock: T('Documents', 'Shows or hides the Documents panel: the chapters of a project, to open one, reorder them or add another (Ctrl+5).', ''),
   // References
   act_refs_bib: T('BibTeX file', 'Adds the references of a BibTeX file (.bib), exported from a reference manager, Google Scholar or a journal, to this document\'s reference library.', 'Kept in the document and written as a .bib for biblatex / natbib.'),
-  act_refs_zotero: T('Zotero', 'Imports references from Zotero: from the running app (with the Better BibTeX plugin), or from a Zotero export file.', ''),
+  act_refs_zotero: T('Zotero', 'Imports references from Zotero: your library is listed in kTeX to tick from (step-by-step help to connect it), or from a Zotero export file.', ''),
   act_refs_mendeley: T('Mendeley', 'Imports references from a Mendeley export (BibTeX or RIS).', ''),
   act_refs_import: T('Import file', 'Imports references from a file of any common format: BibTeX (.bib), RIS (.ris), EndNote XML, CSL-JSON or a list of DOIs.', ''),
   act_refs_kherveref: T('KherveRef', 'Imports references from the KherveRef reference manager.', ''),
