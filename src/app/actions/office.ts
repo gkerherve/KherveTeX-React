@@ -569,24 +569,24 @@ const SPECS: Record<OfficeKind, Spec> = {
   },
   molecule3d: {
     title: N_('3D molecule'),
-    fields: d => [f('name', t('Molecule (from the library, or your own below)'), MOLECULES.some(m => m[0] === d.name) ? d.name : t('My own (the atoms below)'),
-      { type: 'select', options: [...MOLECULES.map(m => m[0]), t('My own (the atoms below)')] }),
+    fields: d => [f('name', t('Molecule (from the library, or your own below)'), MOLECULES.some(m => m[0] === d.name) ? t(d.name) : t('My own (the atoms below)'),
+      { type: 'select', options: [...MOLECULES.map(m => t(m[0])), t('My own (the atoms below)')] }),
       f('xyz', t('Atoms: element x y z, a line each, in ångström (an .xyz file from Avogadro, VESTA, Gaussian... pasted)'), d.xyz, { type: 'textarea' }),
       f('style', t('Style'), STYLES3D.find(s => s[0] === d.style)?.[1] ?? '', { type: 'select', options: STYLES3D.map(s => s[1]) }),
       f('theta', t('View from above (degrees, 0 to 90)'), d.theta, { type: 'number' }), f('phi', t('Turned round (degrees)'), d.phi, { type: 'number' }),
       f('size', t('Width (cm)'), d.size, { type: 'number' }), f('labels', t('Element symbols on the atoms'), d.labels, { type: 'check' }), f('legend', t('A key of the elements under it'), d.legend, { type: 'check' })],
     grids: () => [],
     apply: (d, v) => {
-      const lib = MOLECULES.find(m => m[0] === v.name)
+      const lib = MOLECULES.find(m => t(m[0]) === v.name)
       // A molecule picked from the library takes its atoms, unless its atoms were edited.
-      d.xyz = lib && v.name !== d.name ? lib[1] : v.xyz; d.name = lib ? lib[0] : 'Custom'
+      d.xyz = lib && lib[0] !== d.name ? lib[1] : v.xyz; d.name = lib ? lib[0] : 'Custom'
       d.style = STYLES3D.find(s => s[1] === v.style)?.[0] ?? d.style; d.theta = n(v.theta, 65); d.phi = n(v.phi, 20)
       d.size = Math.max(2, Math.min(16, n(v.size, 6))); d.labels = v.labels === 'true'; d.legend = v.legend === 'true'
     },
   },
   crystal: {
     title: N_('Unit cell'),
-    fields: d => [f('structure', t('Structure'), d.structure, { type: 'select', options: CRYSTALS.map(c => c[0]) }),
+    fields: d => [f('structure', t('Structure'), t(d.structure), { type: 'select', options: CRYSTALS.map(c => t(c[0])) }),
       f('a', t('Lattice constant a (Å; empty: the structure\'s own)'), d.a, { type: 'number' }),
       f('style', t('Style'), STYLES3D.find(s => s[0] === d.style)?.[1] ?? '', { type: 'select', options: STYLES3D.map(s => s[1]) }),
       f('bonds', t('Bonds to the nearest neighbours'), d.bonds, { type: 'check' }),
@@ -594,7 +594,7 @@ const SPECS: Record<OfficeKind, Spec> = {
       f('size', t('Width (cm)'), d.size, { type: 'number' }), f('labels', t('Element symbols on the atoms'), d.labels, { type: 'check' }), f('legend', t('A key of the elements under it'), d.legend, { type: 'check' })],
     grids: () => [],
     apply: (d, v) => {
-      const c = CRYSTALS.find(x => x[0] === v.structure)
+      const c = CRYSTALS.find(x => t(x[0]) === v.structure)
       // Another structure: its own lattice constant and bonds.
       if (c && c[0] !== d.structure) { d.structure = c[0]; d.a = c[3]; d.bonds = c[4] } else { d.a = n(v.a, d.a); d.bonds = v.bonds === 'true' }
       d.style = STYLES3D.find(s => s[1] === v.style)?.[0] ?? d.style; d.theta = n(v.theta, 70); d.phi = n(v.phi, 25)

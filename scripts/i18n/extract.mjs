@@ -57,6 +57,12 @@ try {
     if (m.CATEGORIES) m.CATEGORIES.forEach(([c]) => add(c, 'core'))
   }
   ;(await core('/src/core/autoBibliography.ts')).BIB_STYLES.forEach(([, l]) => add(l, 'core'))
+  // Insert ▸ Ornament's designs, 3D molecules and unit cells (named in lists).
+  const fy = await core('/src/core/fancy.ts')
+  for (const list of [fy.ORNAMENT_DIVIDER_NAMES, fy.ORNAMENT_CORNER_NAMES, fy.ORNAMENT_MOTIF_NAMES]) list.forEach(([, l]) => add(l, 'core'))
+  const c3 = await core('/src/core/chem3d.ts')
+  c3.MOLECULES.forEach(([l]) => add(l, 'core'))
+  c3.CRYSTALS.forEach(([l]) => add(l, 'core'))
   Object.values((await core('/src/spell/thesaurus.ts')).POS_NAME).forEach(l => add(l, 'core'))
   add('Normal', 'ribbon')
   for (const m of mm.MENU_BAR) { add(m.text, 'menu'); walk(m.items, 'menu') }
