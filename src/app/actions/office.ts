@@ -3,7 +3,7 @@
 // its tab's options.
 import { ENVELOPES, LABEL_SHEETS, OFFICE_KINDS, type OfficeKind } from '../../core/office.ts'
 import { CD_STYLES, LITHOLOGIES, PFD_TYPES } from '../../core/fieldsci.ts'
-import { CRYSTALS, MOLECULES } from '../../core/chem3d.ts'
+import { CRYSTALS, MOLECULES, sdfToXyz } from '../../core/chem3d.ts'
 import { ANIMALS, chessFen, chessPosition, CONSTRUCTIONS, newEqId, ORNAMENT_CORNER_NAMES, ORNAMENT_DIVIDER_NAMES, ORNAMENT_MOTIF_NAMES, SEQ_KINDS, SOLIDS, UML_LINKS } from '../../core/fancy.ts'
 import type { WidgetKind } from '../../core/widgets.ts'
 import * as C from '../../editor/commands.ts'
@@ -571,6 +571,7 @@ const SPECS: Record<OfficeKind, Spec> = {
     title: N_('3D molecule'),
     fields: d => [f('name', t('Molecule (from the library, or your own below)'), MOLECULES.some(m => m[0] === d.name) ? t(d.name) : t('My own (the atoms below)'),
       { type: 'select', options: [...MOLECULES.map(m => t(m[0])), t('My own (the atoms below)')] }),
+      f('pubchem', t('Find by name (PubChem): caffeine, aspirin, glucose... (fetched on OK)'), ''),
       f('xyz', t('Atoms: element x y z, a line each, in ångström (an .xyz file from Avogadro, VESTA, Gaussian... pasted)'), d.xyz, { type: 'textarea' }),
       f('style', t('Style'), STYLES3D.find(s => s[0] === d.style)?.[1] ?? '', { type: 'select', options: STYLES3D.map(s => s[1]) }),
       f('theta', t('View from above (degrees, 0 to 90)'), d.theta, { type: 'number' }), f('phi', t('Turned round (degrees)'), d.phi, { type: 'number' }),
@@ -582,12 +583,40 @@ const SPECS: Record<OfficeKind, Spec> = {
       d.xyz = lib && lib[0] !== d.name ? lib[1] : v.xyz; d.name = lib ? lib[0] : 'Custom'
       d.style = STYLES3D.find(s => s[1] === v.style)?.[0] ?? d.style; d.theta = n(v.theta, 65); d.phi = n(v.phi, 20)
       d.size = Math.max(2, Math.min(16, n(v.size, 6))); d.labels = v.labels === 'true'; d.legend = v.legend === 'true'
+      // A name to look up: fetched from PubChem after the window closes (3D
+      // coordinates, else the 2D drawing flat), then put in this molecule.
+      const name = v.pubchem?.trim()
+      if (name) void (async () => {
+        const { appStore } = await import('../store')
+        const say = (status: string) => appStore().set({ status })
+        say(t('Looking up "{0}" on PubChem…').replace('{0}', name))
+        const url = (rec: string) => `https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/${encodeURIComponent(name)}/SDF?record_type=${rec}`
+        let xyz = '', flat = false
+        try {
+          for (const rec of ['3d', '2d']) {
+            const r = await fetch(url(rec))
+            if (r.ok) { xyz = sdfToXyz(await r.text()); flat = rec === '2d' }
+            if (xyz) break
+          }
+        } catch {
+          say(t('PubChem could not be reached (offline?): the molecule is unchanged.')); return
+        }
+        if (!xyz) { say(t('"{0}" was not found on PubChem: the molecule is unchanged.').replace('{0}', name)); return }
+        const s = state(), w = s && W.currentWidget(s)
+        if (!w || w.widget.kind !== 'molecule3d') { say(t('Select the 3D molecule again to put "{0}" in it.').replace('{0}', name)); return }
+        const title = name.charAt(0).toUpperCase() + name.slice(1)
+        run(W.updateWidget(x => { Object.assign(x, { xyz, name: title }) }))
+        sync()
+        say((flat ? t('{0} from PubChem: {1} atoms (no 3D record: its flat 2D drawing).') : t('{0} from PubChem: {1} atoms in 3D.')).replace('{0}', title).replace('{1}', String(xyz.split('\n').length)))
+      })()
     },
   },
   crystal: {
     title: N_('Unit cell'),
     fields: d => [f('structure', t('Structure'), t(d.structure), { type: 'select', options: CRYSTALS.map(c => t(c[0])) }),
       f('a', t('Lattice constant a (Å; empty: the structure\'s own)'), d.a, { type: 'number' }),
+      f('cif', t('CIF (paste a .cif file; it replaces the structure above)'), d.cif ?? '', { type: 'textarea' }),
+      f('miller', t('Miller plane (h k l), e.g. 1 1 1 (empty: none)'), d.miller ?? ''),
       f('style', t('Style'), STYLES3D.find(s => s[0] === d.style)?.[1] ?? '', { type: 'select', options: STYLES3D.map(s => s[1]) }),
       f('bonds', t('Bonds to the nearest neighbours'), d.bonds, { type: 'check' }),
       f('theta', t('View from above (degrees, 0 to 90)'), d.theta, { type: 'number' }), f('phi', t('Turned round (degrees)'), d.phi, { type: 'number' }),
@@ -597,6 +626,8 @@ const SPECS: Record<OfficeKind, Spec> = {
       const c = CRYSTALS.find(x => t(x[0]) === v.structure)
       // Another structure: its own lattice constant and bonds.
       if (c && c[0] !== d.structure) { d.structure = c[0]; d.a = c[3]; d.bonds = c[4] } else { d.a = n(v.a, d.a); d.bonds = v.bonds === 'true' }
+      if (v.cif?.trim()) d.cif = v.cif; else delete d.cif
+      if (v.miller?.trim()) d.miller = v.miller.trim(); else delete d.miller
       d.style = STYLES3D.find(s => s[1] === v.style)?.[0] ?? d.style; d.theta = n(v.theta, 70); d.phi = n(v.phi, 25)
       d.size = Math.max(2, Math.min(16, n(v.size, 6))); d.labels = v.labels === 'true'; d.legend = v.legend === 'true'
     },

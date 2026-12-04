@@ -23,7 +23,7 @@ const elem = (s: string): [string, number] => ELEMENTS[s] ?? ELEMENTS[s.charAt(0
 
 export type Style3D = 'ballstick' | 'spacefill' | 'sticks'
 export interface MoleculeData { name: string; xyz: string; style: Style3D; theta: number; phi: number; size: number; labels: boolean; legend: boolean; color: string }
-export interface CrystalData { structure: string; a: number; style: Style3D; bonds: boolean; theta: number; phi: number; size: number; labels: boolean; legend: boolean; color: string }
+export interface CrystalData { structure: string; a: number; cif?: string; miller?: string; style: Style3D; bonds: boolean; theta: number; phi: number; size: number; labels: boolean; legend: boolean; color: string }
 
 // ------------------------------------------------------------ molecules
 
@@ -47,6 +47,24 @@ export const MOLECULES: [string, string][] = [
 
 export interface Atom { el: string; p: V3 }
 
+// A MOL / SDF file (V2000, as PubChem gives) to XYZ lines: the counts line
+// (the fourth) gives the number of atoms, each atom line x y z element.
+// Only the first record of the file is read; '' when there is none.
+export function sdfToXyz(sdf: string): string {
+  const lines = sdf.split(/\r?\n/)
+  const counts = lines.findIndex((l, i) => i >= 3 && /V2000/.test(l))
+  const at = counts >= 0 ? counts : 3
+  const n = parseInt((lines[at] ?? '').slice(0, 3), 10)
+  if (!(n > 0)) return ''
+  const out: string[] = []
+  for (const l of lines.slice(at + 1, at + 1 + n)) {
+    const p = l.trim().split(/\s+/)
+    if (p.length < 4 || !p.slice(0, 3).every(x => Number.isFinite(Number(x)))) return ''
+    out.push(`${p[3]} ${Number(p[0])} ${Number(p[1])} ${Number(p[2])}`)
+  }
+  return out.join('\n')
+}
+
 export function parseXyz(src: string): Atom[] {
   const out: Atom[] = []
   for (const line of src.split('\n')) {
@@ -69,9 +87,59 @@ const dist = (a: V3, b: V3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
 
 // ------------------------------------------------------------ crystals
 
-// [name, lattice ('cubic' | 'hex'), atoms as element and fractional
-// coordinates of the conventional cell, a (Å), bonds shown by default].
-export const CRYSTALS: [string, 'cubic' | 'hex', [string, V3][], number, boolean][] = [
+// Symmetry operations ("x, y+1/2, -z" ...) to functions of the fractional
+// coordinates; terms like 1/2, -x, +3/4 and 2x are read.
+export function symop(op: string): (f: V3) => V3 {
+  const parts = op.replace(/['"\s]/g, '').toLowerCase().split(',')
+  const terms = parts.map(p => (p.match(/[+-]?[^+-]+/g) ?? []).map(t => {
+    const m = /^([+-]?)([\d.]*(?:\/[\d.]+)?)\*?([xyz]?)$/.exec(t)
+    if (!m) return { k: -1, v: 0 }
+    const sign = m[1] === '-' ? -1 : 1
+    let v = 1
+    if (m[2]) { const [n, d] = m[2].split('/'); v = Number(n) / (d ? Number(d) : 1) }
+    return { k: m[3] ? 'xyz'.indexOf(m[3]) : -1, v: sign * v }
+  }))
+  return f => [0, 1, 2].map(i => (terms[i] ?? []).reduce((s, t) => s + (t.k < 0 ? t.v : t.v * f[t.k]), 0)) as V3
+}
+
+// All the atoms of a cell from its unique sites and symmetry operations,
+// wrapped into [0, 1) and without duplicates.
+export function symGen(sites: [string, V3][], ops: string[]): [string, V3][] {
+  const out: [string, V3][] = []
+  const seen = new Set<string>()
+  const wrap = (x: number) => { const w = x - Math.floor(x); return w > 1 - 1e-4 ? 0 : w }
+  for (const op of ops.length ? ops : ['x,y,z']) {
+    const g = symop(op)
+    for (const [el, f] of sites) {
+      const p = g(f).map(wrap) as V3
+      const k = el + p.map(x => x.toFixed(3)).join(',')
+      if (seen.has(k)) continue
+      seen.add(k); out.push([el, p])
+    }
+  }
+  return out
+}
+
+// Spinel (Fd-3m, origin at the centre of symmetry): Mg on 8a, Al on 16d,
+// O on 32e (u = 0.2624), each with the four face-centring translations.
+const FC: V3[] = [[0, 0, 0], [0, 0.5, 0.5], [0.5, 0, 0.5], [0.5, 0.5, 0]]
+const fcAll = (el: string, ps: V3[]): [string, V3][] => symGen(ps.map(p => [el, p] as [string, V3]), FC.map(t => `x+${t[0]},y+${t[1]},z+${t[2]}`))
+const U = 0.2624
+const SPINEL: [string, V3][] = [...fcAll('Mg', [[1 / 8, 1 / 8, 1 / 8], [7 / 8, 3 / 8, 3 / 8]]),
+  ...fcAll('Al', [[0.5, 0.5, 0.5], [0.25, 0.75, 0], [0.75, 0, 0.25], [0, 0.25, 0.75]]),
+  ...fcAll('O', [[U, U, U], [0.75 - U, 0.25 - U, U + 0.5], [0.25 - U, U + 0.5, 0.75 - U], [U + 0.5, 0.75 - U, 0.25 - U],
+    [U + 0.75, U + 0.25, 0.5 - U], [-U, -U, -U], [U + 0.25, 0.5 - U, U + 0.75], [0.5 - U, U + 0.75, U + 0.25]])]
+// Anatase: Ti in a body-centred tetragonal net, an O above and below each along c.
+const ANATASE_TI: V3[] = [[0, 0, 0], [0, 0.5, 0.25], [0.5, 0.5, 0.5], [0.5, 0, 0.75]]
+const ANATASE: [string, V3][] = symGen([...ANATASE_TI.map(p => ['Ti', p] as [string, V3]),
+  ...ANATASE_TI.flatMap(p => [-0.2081, 0.2081].map(dz => ['O', [p[0], p[1], p[2] + dz]] as [string, V3]))], [])
+
+// [name, lattice, atoms as element and fractional coordinates of the
+// conventional cell, a (Å), bonds shown by default, c/a when it is not 1].
+// 'hex' draws the hexagonal prism (three cells round the c axis); 'hexcell'
+// one hexagonal cell (a = b, 120° between them), as VESTA draws it.
+export type Lattice = 'cubic' | 'hex' | 'hexcell' | 'tetragonal'
+export const CRYSTALS: [string, Lattice, [string, V3][], number, boolean, number?][] = [
   ['Simple cubic (Po)', 'cubic', [['Po', [0, 0, 0]]], 3.35, false],
   ['Body-centred cubic (Fe)', 'cubic', [['Fe', [0, 0, 0]], ['Fe', [0.5, 0.5, 0.5]]], 2.87, false],
   ['Face-centred cubic (Cu)', 'cubic', [['Cu', [0, 0, 0]], ['Cu', [0.5, 0.5, 0]], ['Cu', [0.5, 0, 0.5]], ['Cu', [0, 0.5, 0.5]]], 3.61, false],
@@ -86,18 +154,147 @@ export const CRYSTALS: [string, 'cubic' | 'hex', [string, V3][], number, boolean
     ...[0.25, 0.75].flatMap(x => [0.25, 0.75].flatMap(y => [0.25, 0.75].map(z => ['F', [x, y, z]] as [string, V3])))], 5.46, true],
   ['Perovskite (CaTiO₃)', 'cubic', [['Ca', [0, 0, 0]], ['Ti', [0.5, 0.5, 0.5]], ['O', [0.5, 0.5, 0]], ['O', [0.5, 0, 0.5]], ['O', [0, 0.5, 0.5]]], 3.84, true],
   ['Hexagonal close-packed (Mg)', 'hex', [['Mg', [0, 0, 0]], ['Mg', [1 / 3, 2 / 3, 0.5]]], 3.21, false],
+  ['Wurtzite (ZnO)', 'hexcell', [['Zn', [0, 0, 0]], ['Zn', [1 / 3, 2 / 3, 0.5]], ['O', [0, 0, 0.382]], ['O', [1 / 3, 2 / 3, 0.882]]], 3.25, true, 1.602],
+  ['Graphite (C)', 'hexcell', [['C', [0, 0, 0.25]], ['C', [0, 0, 0.75]], ['C', [1 / 3, 2 / 3, 0.25]], ['C', [2 / 3, 1 / 3, 0.75]]], 2.46, true, 2.725],
+  ['Nickel arsenide (NiAs)', 'hexcell', [['Ni', [0, 0, 0]], ['Ni', [0, 0, 0.5]], ['As', [1 / 3, 2 / 3, 0.25]], ['As', [2 / 3, 1 / 3, 0.75]]], 3.62, true, 1.392],
+  ['Rutile (TiO₂)', 'tetragonal', [['Ti', [0, 0, 0]], ['Ti', [0.5, 0.5, 0.5]], ['O', [0.305, 0.305, 0]], ['O', [0.695, 0.695, 0]],
+    ['O', [0.805, 0.195, 0.5]], ['O', [0.195, 0.805, 0.5]]], 4.59, true, 0.644],
+  ['Anatase (TiO₂)', 'tetragonal', ANATASE, 3.78, true, 2.514],
+  ['Spinel (MgAl₂O₄)', 'cubic', SPINEL, 8.08, true],
+  ['Antifluorite (Li₂O)', 'cubic', [['O', [0, 0, 0]], ['O', [0.5, 0.5, 0]], ['O', [0.5, 0, 0.5]], ['O', [0, 0.5, 0.5]],
+    ...[0.25, 0.75].flatMap(x => [0.25, 0.75].flatMap(y => [0.25, 0.75].map(z => ['Li', [x, y, z]] as [string, V3])))], 4.61, true],
+  ['Cristobalite (SiO₂)', 'cubic', [...['0 0 0', '0.5 0.5 0', '0.5 0 0.5', '0 0.5 0.5', '0.25 0.25 0.25', '0.75 0.75 0.25', '0.75 0.25 0.75', '0.25 0.75 0.75']
+    .map(t => ['Si', t.split(' ').map(Number)] as [string, V3]),
+    ...[[0.125, 0.125, 0.125], [0.375, 0.375, 0.125], [0.375, 0.125, 0.375], [0.125, 0.375, 0.375], [0.625, 0.625, 0.125], [0.875, 0.875, 0.125], [0.875, 0.625, 0.375], [0.625, 0.875, 0.375],
+      [0.625, 0.125, 0.625], [0.875, 0.375, 0.625], [0.875, 0.125, 0.875], [0.625, 0.375, 0.875], [0.125, 0.625, 0.625], [0.375, 0.875, 0.625], [0.375, 0.625, 0.875], [0.125, 0.875, 0.875]]
+      .map(f => ['O', f] as [string, V3])], 7.16, true],
 ]
 
 const crystalOf = (name: string) => CRYSTALS.find(c => c[0] === name) ?? CRYSTALS[3]
 
+export interface Cell { a: number; b: number; c: number; alpha: number; beta: number; gamma: number }
+
+// Fractional to Cartesian for any cell: a along x, b in the xy plane at
+// gamma from a, c at alpha from b and beta from a.
+export function cellMatrix(L: Cell): (f: V3) => V3 {
+  const r = Math.PI / 180
+  const ca = Math.cos(L.alpha * r), cb = Math.cos(L.beta * r), cg = Math.cos(L.gamma * r), sg = Math.sin(L.gamma * r)
+  const cx = cb, cy = (ca - cb * cg) / sg, cz = Math.sqrt(Math.max(0, 1 - cx * cx - cy * cy))
+  const A: V3 = [L.a, 0, 0], B: V3 = [L.b * cg, L.b * sg, 0], C: V3 = [L.c * cx, L.c * cy, L.c * cz]
+  const near = (x: number) => (Math.abs(x) < 1e-9 ? 0 : x)
+  return f => [0, 1, 2].map(k => near(A[k] * f[0] + B[k] * f[1] + C[k] * f[2])) as V3
+}
+
+// ---- CIF
+
+// A CIF file's cell, its atom sites (element, fractional x y z) and its
+// symmetry operations. Uncertainties such as 5.640(2) are dropped.
+export function parseCif(src: string): { cell: Cell; sites: [string, V3][]; ops: string[] } {
+  const num = (s: string | undefined) => (s === undefined ? NaN : parseFloat(s.replace(/\(.*\)/, '')))
+  const lines = src.split(/\r?\n/)
+  const tokens = (l: string) => l.match(/'[^']*'|"[^"]*"|\S+/g)?.map(t => t.replace(/^['"]|['"]$/g, '')) ?? []
+  const tags = new Map<string, string>()
+  const loops: { heads: string[]; rows: string[][] }[] = []
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i].trim()
+    if (!l || l.startsWith('#')) continue
+    if (/^loop_/i.test(l)) {
+      const heads: string[] = []
+      while (i + 1 < lines.length && lines[i + 1].trim().startsWith('_')) heads.push(lines[++i].trim().split(/\s+/)[0].toLowerCase())
+      const vals: string[] = []
+      while (i + 1 < lines.length) {
+        const n = lines[i + 1].trim()
+        if (/^(loop_|_|data_)/i.test(n)) break
+        i++
+        if (!n || n.startsWith('#') || n.startsWith(';')) continue
+        vals.push(...tokens(n))
+      }
+      const rows: string[][] = []
+      for (let k = 0; k + heads.length <= vals.length; k += heads.length) rows.push(vals.slice(k, k + heads.length))
+      loops.push({ heads, rows })
+    } else if (l.startsWith('_')) {
+      const t = tokens(l)
+      let v = t[1]
+      if (v === undefined && i + 1 < lines.length && !lines[i + 1].trim().startsWith('_')) v = tokens(lines[++i])[0]
+      tags.set(t[0].toLowerCase(), v ?? '')
+    }
+  }
+  const g = (k: string, d: number) => { const v = num(tags.get(k)); return Number.isFinite(v) ? v : d }
+  const a = g('_cell_length_a', 1)
+  const cell: Cell = { a, b: g('_cell_length_b', a), c: g('_cell_length_c', a), alpha: g('_cell_angle_alpha', 90), beta: g('_cell_angle_beta', 90), gamma: g('_cell_angle_gamma', 90) }
+  const sites: [string, V3][] = []
+  const ops: string[] = []
+  for (const L of loops) {
+    const ix = (k: string) => L.heads.indexOf(k)
+    const fx = ix('_atom_site_fract_x')
+    if (fx >= 0) {
+      const sym = ix('_atom_site_type_symbol'), lab = ix('_atom_site_label'), fy = ix('_atom_site_fract_y'), fz = ix('_atom_site_fract_z')
+      for (const r of L.rows) {
+        const m = /^([A-Z][a-z]?)/.exec(sym >= 0 ? r[sym] : r[lab] ?? '') ?? /^([a-zA-Z]{1,2})/.exec(r[lab] ?? '')
+        const f: V3 = [num(r[fx]), num(r[fy]), num(r[fz])]
+        if (m && f.every(Number.isFinite)) sites.push([m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase(), f])
+      }
+    }
+    const op = [ix('_symmetry_equiv_pos_as_xyz'), ix('_space_group_symop_operation_xyz')].find(k => k >= 0)
+    if (op !== undefined) for (const r of L.rows) ops.push(r[op])
+  }
+  return { cell, sites, ops }
+}
+
+// ---- Miller planes
+
+// The polygon where the plane h x + k y + l z = 1 (fractional) cuts the
+// cell, in fractional coordinates, or [] when it misses it or is "0 0 0".
+export function millerPolygon(hkl: string): V3[] {
+  const n = hkl.trim().split(/[\s,]+/).map(Number)
+  if (n.length !== 3 || !n.every(Number.isFinite) || n.every(x => x === 0)) return []
+  const pts: V3[] = []
+  const push = (p: V3) => { if (!pts.some(q => dist(p, q) < 1e-6)) pts.push(p) }
+  const f = (p: V3) => n[0] * p[0] + n[1] * p[1] + n[2] * p[2] - 1
+  for (const [P, Q] of cellEdges()) {
+    const fp = f(P), fq = f(Q)
+    if (Math.abs(fp) < 1e-9) push(P)
+    if (Math.abs(fq) < 1e-9) push(Q)
+    if (fp * fq < 0) { const t = fp / (fp - fq); push([0, 1, 2].map(k => P[k] + t * (Q[k] - P[k])) as V3) }
+  }
+  if (pts.length < 3) return []
+  // Order round the centre, in a frame of the plane.
+  const c = [0, 1, 2].map(k => pts.reduce((s, p) => s + p[k], 0) / pts.length) as V3
+  const u = sub(pts[0], c)
+  const w = cross(n as V3, u)
+  return pts.sort((p, q) => Math.atan2(dot3(sub(p, c), w), dot3(sub(p, c), u)) - Math.atan2(dot3(sub(q, c), w), dot3(sub(q, c), u)))
+}
+const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+const dot3 = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+
+// The 12 edges of the cell, in fractional coordinates.
+function cellEdges(): [V3, V3][] {
+  const E: [V3, V3][] = []
+  const k = [0, 1]
+  for (const y of k) for (const z of k) E.push([[0, y, z], [1, y, z]])
+  for (const x of k) for (const z of k) E.push([[x, 0, z], [x, 1, z]])
+  for (const x of k) for (const y of k) E.push([[x, y, 0], [x, y, 1]])
+  return E
+}
+
 // The cell's atoms in Å, the copies on its faces, edges and corners
-// included (a corner atom shows at all eight corners), and its edges.
-export function crystalAtoms(d: CrystalData): { atoms: Atom[]; edges: [V3, V3][] } {
-  const [, lattice, basis] = crystalOf(d.structure)
-  const a = Number(d.a) > 0 ? Number(d.a) : crystalOf(d.structure)[3]
-  const c = lattice === 'hex' ? a * 1.624 : a
-  // Fractional to Cartesian: cubic, or hexagonal (a, a at 120°, c).
-  const cart = (f: V3): V3 => lattice === 'hex' ? [a * (f[0] - f[1] / 2), a * f[1] * Math.sqrt(3) / 2, c * f[2]] : [a * f[0], a * f[1], a * f[2]]
+// included (a corner atom shows at all eight corners), its edges, and the
+// Miller plane asked for (Cartesian polygon, empty when none). A CIF, when
+// given, overrides the structure picked from the list.
+export function crystalAtoms(d: CrystalData): { atoms: Atom[]; edges: [V3, V3][]; plane: V3[] } {
+  let cell: Cell, basis: [string, V3][], lattice: Lattice
+  const cif = d.cif?.trim() ? parseCif(d.cif) : null
+  if (cif && cif.sites.length) {
+    lattice = 'cubic'; cell = cif.cell; basis = symGen(cif.sites, cif.ops)
+  } else {
+    const [, lat, bs, a0, , ca] = crystalOf(d.structure)
+    const a = Number(d.a) > 0 ? Number(d.a) : a0
+    lattice = lat; basis = bs
+    const hexa = lat === 'hex' || lat === 'hexcell'
+    cell = { a, b: a, c: a * (ca ?? (lat === 'hex' ? 1.624 : 1)), alpha: 90, beta: 90, gamma: hexa ? 120 : 90 }
+  }
+  const cart = cellMatrix(cell)
   const atoms: Atom[] = []
   const seen = new Set<string>()
   const add = (el: string, f: V3) => {
@@ -106,6 +303,7 @@ export function crystalAtoms(d: CrystalData): { atoms: Atom[]; edges: [V3, V3][]
     seen.add(k)
     atoms.push({ el, p: cart(f) })
   }
+  const poly = d.miller?.trim() ? millerPolygon(d.miller).map(cart) : []
   if (lattice === 'hex') {
     // The hexagonal prism: three cells round the c axis, the hexagons'
     // corners and centres top and bottom, three atoms in the middle layer.
@@ -118,18 +316,13 @@ export function crystalAtoms(d: CrystalData): { atoms: Atom[]; edges: [V3, V3][]
       const p = corners[i], q = corners[(i + 1) % 6]
       edges.push([cart([p[0], p[1], 0]), cart([q[0], q[1], 0])], [cart([p[0], p[1], 1]), cart([q[0], q[1], 1])], [cart([p[0], p[1], 0]), cart([p[0], p[1], 1])])
     }
-    return { atoms, edges }
+    return { atoms, edges, plane: poly }
   }
   for (const [el, f] of basis) {
-    const opts = f.map(x => (Math.abs(x) < 1e-6 ? [0, 1] : [x]))
+    const opts = f.map(x => (Math.abs(x) < 1e-4 ? [0, 1] : [x]))
     for (const x of opts[0]) for (const y of opts[1]) for (const z of opts[2]) add(el, [x, y, z])
   }
-  const E: [V3, V3][] = []
-  const k = [0, 1]
-  for (const y of k) for (const z of k) E.push([cart([0, y, z]), cart([1, y, z])])
-  for (const x of k) for (const z of k) E.push([cart([x, 0, z]), cart([x, 1, z])])
-  for (const x of k) for (const y of k) E.push([cart([x, y, 0]), cart([x, y, 1])])
-  return { atoms, edges: E }
+  return { atoms, edges: cellEdges().map(([p, q]) => [cart(p), cart(q)] as [V3, V3]), plane: poly }
 }
 
 // Bonds in a crystal: each atom to its nearest neighbours of another
@@ -171,7 +364,7 @@ const drawnRadius = (el: string, style: Style3D) => {
   return style === 'spacefill' ? r * 1.35 + 0.35 : style === 'sticks' ? 0.12 : r * 0.38 + 0.12
 }
 
-function scene(atoms: Atom[], bonds: [number, number][], edges: [V3, V3][], o: { style: Style3D; theta: number; phi: number; size: number; labels: boolean; legend: boolean }): Drawing {
+function scene(atoms: Atom[], bonds: [number, number][], edges: [V3, V3][], o: { style: Style3D; theta: number; phi: number; size: number; labels: boolean; legend: boolean; color?: string }, plane: V3[] = []): Drawing {
   const { P, depth } = project(Number(o.theta) || 0, Number(o.phi) || 0)
   if (!atoms.length) return { w: 4, h: 1, shapes: [{ t: 'text', x: 2, y: 0.5, s: 'No atoms: element x y z, a line each', size: 8, color: '888888' }] }
   // Centre the structure on its middle.
@@ -193,6 +386,13 @@ function scene(atoms: Atom[], bonds: [number, number][], edges: [V3, V3][], o: {
   for (const [a, b] of edges) {
     const [ax, ay] = P(rel(a)), [bx, by] = P(rel(b))
     items.push({ z: Math.min(depth(rel(a)), depth(rel(b))) - 100, shapes: [{ t: 'line', pts: [[X(ax), Y(ay)], [X(bx), Y(by)]], stroke: '777777', lw: 0.6 }] })
+  }
+  // The Miller plane: a pale tint of the element's colour, at its middle's
+  // depth so the atoms in front of it are drawn over it.
+  if (plane.length >= 3) {
+    const col = /^[0-9A-Fa-f]{6}$/.test(o.color ?? '') ? o.color!.toUpperCase() : '1F6FB5'
+    const zc = plane.reduce((t, v) => t + depth(rel(v)), 0) / plane.length
+    items.push({ z: zc, shapes: [{ t: 'poly', pts: plane.map(v => { const [x, y] = P(rel(v)); return [X(x), Y(y)] as [number, number] }), fill: mix(col, 0.72), stroke: col, lw: 0.6 }] })
   }
   const stick = (o.style === 'sticks' ? 0.12 : 0.09) * s * pt * 2
   for (const [i, j] of bonds) {
@@ -241,8 +441,8 @@ export function moleculeDrawing(d: MoleculeData): Drawing {
 }
 
 export function crystalDrawing(d: CrystalData): Drawing {
-  const { atoms, edges } = crystalAtoms(d)
-  return scene(atoms, d.bonds ? crystalBonds(atoms) : [], edges, d)
+  const { atoms, edges, plane } = crystalAtoms(d)
+  return scene(atoms, d.bonds ? crystalBonds(atoms) : [], edges, d, plane)
 }
 
 export const MOLECULE_DEFAULT: MoleculeData = { name: 'Ethanol', xyz: MOLECULES.find(m => m[0] === 'Ethanol')![1], style: 'ballstick', theta: 65, phi: 20, size: 6, labels: false, legend: true, color: '1F6FB5' }
