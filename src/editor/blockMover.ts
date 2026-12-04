@@ -8,6 +8,7 @@ import { parseWidget } from '../core/widgets.ts'
 import { isCallout } from '../core/model.ts'
 import { isAtomicRaw, parsePosterHead, posterBlockFoot, posterBlockHead } from './atomicRaw.ts'
 import { TOC_TITLES, tocBlock } from './toc.ts'
+import { listTitle } from '../core/abbreviations.ts'
 import { t } from '../i18n/index.ts'
 
 // A drag started from a block's own handle (a page break's, a poster
@@ -50,7 +51,8 @@ export function blockUnits(state: EditorState): Unit[] {
     // A page break, an exam's questions or cover.
     const element = node.type.name === 'raw_latex' && isAtomicRaw(node, state)
     // A table of contents, a list of figures or of tables.
-    const toc = node.type.name === 'raw_latex' && !!tocBlock(node.textContent)
+    // A table of contents, list of figures... or the list of abbreviations.
+    const toc = node.type.name === 'raw_latex' && (!!tocBlock(node.textContent) || listTitle(node.textContent) !== null)
     units.push({ from: pos, to: end, movable: box || element || toc || ['table', 'math_block', 'figure'].includes(node.type.name) })
   })
   return units
@@ -128,8 +130,9 @@ export function blockMoverPlugin(): Plugin {
         grip.hidden = false
         const n = view.state.doc.nodeAt(u.from)
         const toc = n?.type.name === 'raw_latex' ? tocBlock(n.textContent) : null
-        if (toc || n?.type.name === 'figure' || (n?.type.name === 'theorem' && !isCallout(n.attrs.kind))) {
-          close.title = n?.type.name === 'figure' ? t('Remove this figure (Undo brings it back)') : toc ? t('Remove this {0} (Undo brings it back)', toc.kind === 'tableofcontents' ? t('Table of Contents') : t(TOC_TITLES[toc.kind]))
+        const acro = n?.type.name === 'raw_latex' && listTitle(n.textContent) !== null
+        if (toc || acro || n?.type.name === 'figure' || (n?.type.name === 'theorem' && !isCallout(n.attrs.kind))) {
+          close.title = n?.type.name === 'figure' ? t('Remove this figure (Undo brings it back)') : acro ? t('Remove the list of abbreviations (Undo brings it back)') : toc ? t('Remove this {0} (Undo brings it back)', toc.kind === 'tableofcontents' ? t('Table of Contents') : t(TOC_TITLES[toc.kind]))
             : t('Remove this {0} and its text (Undo brings it back)', t(n!.attrs.kind))
           close.style.left = `${r.right + 6}px`
           close.style.top = `${r.top + 1}px`
