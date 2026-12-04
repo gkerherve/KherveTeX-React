@@ -45,6 +45,18 @@ const ABOUT: [OfficeKind, string, string, string][] = [
   ['rota', 'Who works which shift each day, in colour', 'A rota or shift schedule: the people down the side, the days across, a shift code a day (E early, L late, N night, - off...); each code gets its own colour, and the key says what they mean.', 'A booktabs table, the shifts coloured with xcolor.'],
   ['dayjournal', 'A journal page for a day: priorities, hours, habits, notes', 'A daily journal page: the top priorities with boxes to tick, the day hour by hour, the habits to tick and room for notes and gratitude - print one for each day.', 'A booktabs table.'],
   ['weekjournal', 'A journal page for a week: goals, plans, habit tracker', 'A weekly journal page: the week\'s goals, each day\'s plans with a box to tick for each habit, and a review at the end.', 'A booktabs table.'],
+  ['lessonplan', 'A lesson plan: objectives, timed activities, reflection', 'A lesson plan: the class, length and room, the learning objectives to tick, each activity with its minutes and resources, and room to reflect on how it went.', 'A booktabs table.'],
+  ['worksheet', 'Numbered questions with marks and lines to answer on', 'Worksheet questions: each question numbered with its marks, lines under it to write the answer, a name and date line and the total marks worked out.', 'A booktabs table with ruled answer lines.'],
+  ['rubric', 'Criteria against levels, what each level looks like', 'A marking rubric: the criteria down the side, the levels across (Excellent, Good, Developing, Beginning...), and what work at each level looks like.', 'A booktabs table.'],
+  ['gradebook', 'Each student\'s marks, totals, percentages, class averages', 'A grade book: the students and their marks in each assessment out of its own total; the totals, percentages (green from 70 %, red under 50 %) and class averages are worked out.', 'A booktabs table.'],
+  ['seating', 'Desks in rows with each student\'s name', 'A seating plan: the board at the front and the desks in rows and columns, two students to a desk, filled with your class list from the front left.', 'A TikZ drawing.'],
+  ['classtimetable', 'The week\'s lessons, period by period', 'A class timetable: the periods with their times down the side, the days across, a lesson in each; Break and Lunch run across the week.', 'A booktabs table.'],
+  ['reportcomments', 'Each student\'s grade and report comment', 'Report comments: each student with their grade and a comment, ready for end-of-term reports.', 'A booktabs table.'],
+  ['moduleoutline', 'A module week by week: topics, reading, deadlines', 'A module outline: the module, credits, lecturer and times, then week by week its topic, the reading and what is due.', 'A booktabs table.'],
+  ['assessbrief', 'What students must do, by when, and how it is marked', 'An assessment brief: the module, weighting, deadline, length and how to submit, the learning outcomes it assesses and the task itself.', 'A booktabs table.'],
+  ['markscheme', 'Criteria with their marks, a column to award them', 'A marking scheme: each criterion, what earns its marks and how many, a column to write the marks awarded and the total worked out.', 'A booktabs table.'],
+  ['readinglist', 'Books and papers: essential, recommended, further', 'A reading list: each book or paper with its author, title and year, grouped as essential, recommended and further reading.', 'A booktabs table.'],
+  ['attendance', 'Students against sessions, a box to tick for each', 'An attendance sheet: the students down the side, the sessions across, a box for each to mark present, absent or late.', 'A booktabs table.'],
   ['mailmerge', 'One letter, label or certificate for each recipient', 'A mail merge: list your recipients and their details (name, address, amount...) in Edit…, and type the fields in your text as {{Name}}, {{Address}}. In the PDF everything after this element is printed once for each recipient, each copy on a new page, the fields filled in. Put it before the letter, certificate or label text to repeat.', 'The text after it repeated by kTeX for each recipient.'],
   ['contactline', 'Phone, email, website and address with their icons', 'A line of contact details, each after its icon: phone, email, website, address and LinkedIn - under a letterhead, at the foot of a letter or on a CV. Centred, left or right.', 'fontawesome5\'s icons.'],
   ['cvsection', 'A CV section: a heading and its entries, the dates in the margin', 'A section of a CV (Experience, Education, Skills...): its heading, then one entry a row - when, what in bold, the details - with a bullet, the dates in a column on the left. Made for the curve class; in another class it looks the same.', 'curve\'s rubric environment; in other classes a stand-in of the same look.'],
@@ -131,6 +143,15 @@ export const OFFICE_COMMANDS: Command[] = [
     tooltip: 'Financial statement, invoice, quote, budget, expense claim, timesheet, loan schedule, KPI cards and waterfall chart',
     menu: (['fintable', 'invoice', 'quote', 'budget', 'expenses', 'timesheet', 'loan', 'kpi', 'waterfall'] as OfficeKind[])
       .map(k => ({ text: OFFICE_NAMES[k], command: `of_${k}`, icon: 'office', iconArg: k })) },
+  // Office ▸ Teaching: teachers' and lecturers' elements, in two submenus.
+  { id: 'of_teaching', text: 'Teaching', icon: 'office', iconArg: 'teaching', popup: 'instant',
+    tooltip: 'For teachers (lesson plan, worksheet, rubric, grade book, seating plan, timetable, report comments, certificate) and lecturers (module outline, assessment brief, marking scheme, reading list, attendance)',
+    menu: [
+      { text: 'Teachers', icon: 'office', iconArg: 'teaching', items: (['lessonplan', 'worksheet', 'rubric', 'gradebook', 'seating', 'classtimetable', 'reportcomments', 'certificate'] as OfficeKind[])
+        .map(k => ({ text: OFFICE_NAMES[k], command: `of_${k}`, icon: 'office', iconArg: k })) },
+      { text: 'Lecturers', icon: 'office', iconArg: 'lecturing', items: (['moduleoutline', 'assessbrief', 'markscheme', 'readinglist', 'attendance'] as OfficeKind[])
+        .map(k => ({ text: OFFICE_NAMES[k], command: `of_${k}`, icon: 'office', iconArg: k })) },
+    ] },
   // Office ▸ Plan ▸ Timeline: the timeline, a rota and a Gantt chart.
   { id: 'of_plan', text: 'Timeline', icon: 'element', iconArg: 'timeline', popup: 'instant',
     tooltip: 'A timeline, a rota or shift schedule, or a Gantt chart',
@@ -185,6 +206,7 @@ const g = (label: string, ids: string[]) => ({ label, large: ids.map(k => `of_${
 export const ADMIN_TAB: RibbonTab = { name: 'Office', groups: [
   { label: 'Letters', large: ['of_mail', 'of_letterhead', 'of_signature', 'of_stamp'], rows: [['of_contactline'], ['of_clauses'], ['of_cvsection']], text: true }, g('Meetings', ['agenda', 'actions', 'calendar']), g('Forms', ['formfields', 'certificate']),
   { label: 'Plan', large: ['of_plan', 'ins_progress', 'ins_steps'] },
+  { label: 'Teaching', large: ['of_teaching'] },
   { label: 'Safety & Lab', large: ['sci_notebook'], rows: [['sci_risk'], ['sci_signs']], text: true },
   { label: 'Finance', large: ['of_finance', 'of_business'] },
 ] }

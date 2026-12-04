@@ -240,6 +240,81 @@ const SPECS: Record<OfficeKind, Spec> = {
     grids: () => [],
     apply: (d, v) => { d.size = Object.keys(ENVELOPES).find(k => ENVELOPES[k].name === v.size) ?? 'DL'; d.to = v.to; d.from = v.from },
   },
+  lessonplan: {
+    title: N_('Lesson plan'),
+    fields: d => [f('title', t('Title'), d.title), f('info', t('Class, length, room, teacher'), d.info), f('objectives', t('Learning objectives (one a line)'), d.objectives, { type: 'textarea' })],
+    grids: d => [{ label: t('Activities'), cols: [{ name: t('Minutes'), width: 6 }, { name: t('Activity'), width: 28 }, { name: t('Resources'), width: 14 }], rows: d.rows }],
+    apply: (d, v, g) => { d.title = v.title; d.info = v.info; d.objectives = v.objectives; d.rows = g[0] },
+  },
+  worksheet: {
+    title: N_('Worksheet questions'),
+    fields: d => [f('title', t('Title'), d.title), f('lines', t('Answer lines under each question'), d.lines, { type: 'number' })],
+    grids: d => [{ label: t('Questions - the marks are added up'), cols: [{ name: t('Question'), width: 34 }, { name: t('Marks'), width: 5, number: true }], rows: d.rows }],
+    apply: (d, v, g) => { d.title = v.title; d.lines = Math.max(0, Math.min(8, Math.round(n(v.lines, 2)))); d.rows = g[0] },
+  },
+  rubric: {
+    title: N_('Marking rubric'),
+    fields: d => [f('title', t('Title'), d.title), f('levels', t('Levels, best first (separated by commas, up to five)'), d.levels)],
+    grids: d => [{ label: t('Criteria - what each level looks like'), cols: [{ name: t('Criterion'), width: 10 }, ...[1, 2, 3, 4, 5].map(i => ({ name: t('Level {0}', i), width: 12 }))], rows: d.rows }],
+    apply: (d, v, g) => { d.title = v.title; d.levels = v.levels; d.rows = g[0] },
+  },
+  gradebook: {
+    title: N_('Grade book'),
+    fields: d => [f('title', t('Title'), d.title), f('tasks', t('Assessments (separated by commas, up to eight)'), d.tasks), f('outOf', t('Out of (each, separated by commas)'), d.outOf)],
+    grids: d => [{ label: t('Students and their marks - totals, percentages and averages are worked out'), cols: [{ name: t('Student'), width: 12 }, ...[1, 2, 3, 4, 5, 6, 7, 8].map(i => ({ name: String(i), width: 4, number: true }))], rows: d.rows }],
+    apply: (d, v, g) => { d.title = v.title; d.tasks = v.tasks; d.outOf = v.outOf; d.rows = g[0] },
+  },
+  seating: {
+    title: N_('Seating plan'),
+    fields: d => [f('title', t('Title'), d.title), f('cols', t('Columns of desks'), d.cols, { type: 'number' }), f('rowsN', t('Rows of desks'), d.rowsN, { type: 'number' }),
+      f('names', t('Names, front left first, two to a desk (separated by commas)'), d.names, { type: 'textarea' })],
+    grids: () => [],
+    apply: (d, v) => { d.title = v.title; d.cols = Math.max(1, Math.min(6, Math.round(n(v.cols, 3)))); d.rowsN = Math.max(1, Math.min(8, Math.round(n(v.rowsN, 3)))); d.names = v.names },
+  },
+  classtimetable: {
+    title: N_('Class timetable'),
+    fields: d => [f('title', t('Title'), d.title), f('days', t('Days (separated by commas)'), d.days)],
+    grids: d => [{ label: t('Periods - a lesson a day; a row with only its first cell (Break, Lunch) runs across'), cols: [{ name: t('Period'), width: 9 }, ...[1, 2, 3, 4, 5, 6].map(i => ({ name: String(i), width: 8 }))], rows: d.rows }],
+    apply: (d, v, g) => { d.title = v.title; d.days = v.days; d.rows = g[0] },
+  },
+  reportcomments: {
+    title: N_('Report comments'),
+    fields: d => [f('title', t('Title'), d.title)],
+    grids: d => [{ label: t('Students'), cols: [{ name: t('Student'), width: 12 }, { name: t('Grade'), width: 4 }, { name: t('Comment'), width: 36 }], rows: d.rows }],
+    apply: (d, v, g) => { d.title = v.title; d.rows = g[0] },
+  },
+  moduleoutline: {
+    title: N_('Module outline'),
+    fields: d => [f('title', t('Module'), d.title), f('info', t('Semester, credits, lecturer, times'), d.info)],
+    grids: d => [{ label: t('Weeks'), cols: [{ name: t('Week'), width: 4 }, { name: t('Topic'), width: 22 }, { name: t('Reading'), width: 14 }, { name: t('Due'), width: 10 }], rows: d.rows }],
+    apply: (d, v, g) => { d.title = v.title; d.info = v.info; d.rows = g[0] },
+  },
+  assessbrief: {
+    title: N_('Assessment brief'),
+    fields: d => [f('title', t('Title'), d.title), f('module', t('Module'), d.module), f('weight', t('Weighting'), d.weight), f('deadline', t('Deadline'), d.deadline),
+      f('length', t('Length'), d.length), f('submit', t('How to submit'), d.submit), f('outcomes', t('Learning outcomes assessed (one a line)'), d.outcomes, { type: 'textarea' }),
+      f('task', t('The task'), d.task, { type: 'textarea' })],
+    grids: () => [],
+    apply: (d, v) => { Object.assign(d, { title: v.title, module: v.module, weight: v.weight, deadline: v.deadline, length: v.length, submit: v.submit, outcomes: v.outcomes, task: v.task }) },
+  },
+  markscheme: {
+    title: N_('Marking scheme'),
+    fields: d => [f('title', t('Title'), d.title)],
+    grids: d => [{ label: t('Criteria - the marks are added up'), cols: [{ name: t('Criterion'), width: 12 }, { name: t('What earns the marks'), width: 28 }, { name: t('Marks'), width: 5, number: true }], rows: d.rows }],
+    apply: (d, v, g) => { d.title = v.title; d.rows = g[0] },
+  },
+  readinglist: {
+    title: N_('Reading list'),
+    fields: d => [f('title', t('Title'), d.title)],
+    grids: d => [{ label: t('Books and papers - grouped by their level'), cols: [{ name: t('Level'), options: ['Essential', 'Recommended', 'Further'] }, { name: t('Author'), width: 14 }, { name: t('Title'), width: 26 }, { name: t('Year'), width: 5 }], rows: d.rows }],
+    apply: (d, v, g) => { d.title = v.title; d.rows = g[0] },
+  },
+  attendance: {
+    title: N_('Attendance sheet'),
+    fields: d => [f('title', t('Title'), d.title), f('sessions', t('Sessions (separated by commas, up to twelve)'), d.sessions)],
+    grids: d => [{ label: t('Students'), cols: [{ name: t('Student'), width: 18 }], rows: d.rows }],
+    apply: (d, v, g) => { d.title = v.title; d.sessions = v.sessions; d.rows = g[0] },
+  },
   memo: {
     title: N_('Memo / fax cover'),
     fields: d => [f('kind', t('Kind'), d.kind, { type: 'select', options: ['Memo', 'Fax'] }), f('urgent', t('Urgent'), d.urgent, { type: 'check' }),
@@ -280,9 +355,28 @@ const SPECS: Record<OfficeKind, Spec> = {
     title: N_('Daily journal'),
     fields: d => [f('date', t('Date'), d.date), f('priorities', t('Top priorities (how many)'), d.priorities, { type: 'number' }),
       f('start', t('Schedule from (hour)'), d.start, { type: 'number' }), f('end', t('until (hour)'), d.end, { type: 'number' }),
-      f('habits', t('Habits to tick (separated by commas)'), d.habits)],
-    grids: () => [],
-    apply: (d, v) => { d.date = v.date; d.priorities = Math.max(1, Math.min(8, Math.round(n(v.priorities, 3)))); d.start = Math.round(n(v.start, 7)); d.end = Math.round(n(v.end, 20)); d.habits = v.habits },
+      f('habits', t('Habits to tick (separated by commas)'), d.habits),
+      f('notes', t('Notes and gratitude (one a line; empty: lines to write on)'), d.notes ?? '', { type: 'textarea' })],
+    // Every hour of the day's schedule, with what is planned for it.
+    grids: d => {
+      const a = Math.max(0, Math.min(23, Math.round(d.start))), b = Math.max(a + 1, Math.min(24, Math.round(d.end)))
+      const notes = new Map(((d.hours ?? []) as string[][]).map(([h, x]) => [Number.parseInt(h, 10), x ?? '']))
+      const hours = Array.from({ length: b - a }, (_, i) => [`${String(a + i).padStart(2, '0')}:00`, notes.get(a + i) ?? ''])
+      const todo = (d.todo ?? []) as string[]
+      return [
+        { label: t('Top priorities (empty: a line to write on)'), cols: [{ name: t('Priority'), width: 40 }], rows: Array.from({ length: Math.max(d.priorities, todo.length) }, (_, i) => [todo[i] ?? '']) },
+        { label: t('Schedule - what is planned for each hour (empty: a line to write on)'), help: t('Changing the hours above shows the new ones the next time this window opens.'),
+          cols: [{ name: t('Hour'), width: 6 }, { name: t('Note'), width: 36 }], rows: hours },
+      ]
+    },
+    apply: (d, v, g) => {
+      d.date = v.date; d.start = Math.round(n(v.start, 7)); d.end = Math.round(n(v.end, 20)); d.habits = v.habits; d.notes = v.notes
+      d.todo = g[0].map(r => r[0] ?? ''); d.priorities = Math.max(1, Math.min(8, Math.max(Math.round(n(v.priorities, 3)), d.todo.filter((x: string) => x.trim()).length)))
+      // Keep every hour's note, even of hours now outside the schedule.
+      const kept = new Map(((d.hours ?? []) as string[][]).map(([h, x]) => [Number.parseInt(h, 10), x ?? '']))
+      for (const [h, x] of g[1]) kept.set(Number.parseInt(h, 10), x ?? '')
+      d.hours = [...kept].filter(([, x]) => x.trim()).sort((p, q) => p[0] - q[0]).map(([h, x]) => [`${String(h).padStart(2, '0')}:00`, x])
+    },
   },
   weekjournal: {
     title: N_('Weekly journal'),

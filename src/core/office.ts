@@ -25,6 +25,9 @@ export const OFFICE_KINDS = [
   'purchase', 'pricelist', 'tickets',
   // Plan and Calendar
   'rota', 'dayjournal', 'weekjournal',
+  // Teaching: teachers, then lecturers
+  'lessonplan', 'worksheet', 'rubric', 'gradebook', 'seating', 'classtimetable', 'reportcomments',
+  'moduleoutline', 'assessbrief', 'markscheme', 'readinglist', 'attendance',
   // Book
   'epigraph', 'poem', 'chaptoc', 'endnotes',
   // Architect
@@ -45,6 +48,9 @@ export const OFFICE_NAMES: Record<OfficeKind, string> = {
   labels: 'Address Labels', envelope: 'Envelope', cards: 'Business Cards & Badges', mailmerge: 'Mail Merge', memo: 'Memo / Fax Cover',
   purchase: 'Purchase Order', pricelist: 'Price List & Catalogue', tickets: 'Event & Raffle Tickets',
   rota: 'Rota / Shift Schedule', dayjournal: 'Daily Journal', weekjournal: 'Weekly Journal',
+  lessonplan: 'Lesson Plan', worksheet: 'Worksheet Questions', rubric: 'Marking Rubric', gradebook: 'Grade Book', seating: 'Seating Plan',
+  classtimetable: 'Class Timetable', reportcomments: 'Report Comments', moduleoutline: 'Module Outline', assessbrief: 'Assessment Brief',
+  markscheme: 'Marking Scheme', readinglist: 'Reading List', attendance: 'Attendance Sheet',
   epigraph: 'Epigraph', poem: 'Poem', chaptoc: 'Chapter Contents', endnotes: 'Notes (Endnotes)',
   floorplan: 'Floor Plan', titleblock: 'Title Block', scalebar: 'Scale & North', rooms: 'Room Schedule', revisions: 'Revisions',
   ...FIELD_NAMES,
@@ -89,8 +95,21 @@ export interface PurchaseData { number: string; supplier: string; deliver: strin
 export interface PriceListData { title: string; currency: string; note: string; rows: string[][]; color: string } // [category or code, item, description, price]; a row with only its first cell is a category
 export interface TicketsData { style: 'event' | 'raffle'; event: string; when: string; where: string; price: string; first: number; count: number; color: string }
 export interface RotaData { title: string; days: string; rows: string[][]; key: string; color: string } // [person, shift per day...]
-export interface DayJournalData { date: string; start: number; end: number; priorities: number; habits: string; color: string }
+// todo: the priorities' text; hours: [hour, note] for the schedule; notes: notes and gratitude.
+export interface DayJournalData { date: string; start: number; end: number; priorities: number; habits: string; color: string; todo?: string[]; hours?: string[][]; notes?: string }
 export interface WeekJournalData { week: string; goals: number; habits: string; color: string }
+export interface LessonPlanData { title: string; info: string; objectives: string; rows: string[][]; color: string } // [time, activity, resources]
+export interface WorksheetData { title: string; lines: number; rows: string[][]; color: string } // [question, marks]
+export interface RubricData { title: string; levels: string; rows: string[][]; color: string } // [criterion, level 1..4]
+export interface GradeBookData { title: string; tasks: string; outOf: string; rows: string[][]; color: string } // [student, marks...]
+export interface SeatingData { title: string; cols: number; rowsN: number; names: string; color: string }
+export interface ClassTimetableData { title: string; days: string; rows: string[][]; color: string } // [period/time, a lesson a day]
+export interface ReportCommentsData { title: string; rows: string[][]; color: string } // [student, grade, comment]
+export interface ModuleOutlineData { title: string; info: string; rows: string[][]; color: string } // [week, topic, reading, task]
+export interface AssessBriefData { title: string; module: string; weight: string; deadline: string; length: string; submit: string; outcomes: string; task: string; color: string }
+export interface MarkSchemeData { title: string; rows: string[][]; color: string } // [criterion, what earns the marks, marks]
+export interface ReadingListData { title: string; rows: string[][]; color: string } // [level, author, title, year]
+export interface AttendanceData { title: string; sessions: string; rows: string[][]; color: string } // [student]
 export interface CardsData { style: 'card' | 'badge'; org: string; address: string; fill: boolean; outline: boolean; rows: string[][]; color: string } // [name, role, phone, email]
 export interface MailMergeData { fields: string; rows: string[][]; newpage: boolean; color: string } // fields: names, separated by commas
 export interface ContactLineData { phone: string; email: string; web: string; address: string; linkedin: string; align: 'center' | 'left' | 'right'; color: string }
@@ -112,6 +131,8 @@ export interface OfficeData extends FieldData, FancyData {
   orgchart: OrgChartData; swot: SwotData; compare: CompareData
   labels: LabelsData; envelope: EnvelopeData; cards: CardsData; mailmerge: MailMergeData; memo: MemoData
   purchase: PurchaseData; pricelist: PriceListData; tickets: TicketsData; rota: RotaData; dayjournal: DayJournalData; weekjournal: WeekJournalData
+  lessonplan: LessonPlanData; worksheet: WorksheetData; rubric: RubricData; gradebook: GradeBookData; seating: SeatingData; classtimetable: ClassTimetableData
+  reportcomments: ReportCommentsData; moduleoutline: ModuleOutlineData; assessbrief: AssessBriefData; markscheme: MarkSchemeData; readinglist: ReadingListData; attendance: AttendanceData
   epigraph: EpigraphData; poem: PoemData; chaptoc: ChapTocData; endnotes: EndnotesData
   cvsection: CvSectionData
   floorplan: FloorPlanData; titleblock: TitleBlockData; scalebar: ScaleBarData; rooms: RoomsData; revisions: RevisionsData
@@ -165,6 +186,44 @@ export const OFFICE_DEFAULTS: OfficeData = {
     ['Amira', 'E', 'E', 'L', 'L', '-', '-', 'N'], ['Ben', 'L', 'L', '-', 'E', 'E', 'N', '-'], ['Chloe', '-', 'N', 'N', '-', 'L', 'E', 'E'], ['Dev', 'N', '-', 'E', 'E', 'N', 'L', 'L']] },
   dayjournal: { date: 'Friday 4 December 2026', start: 7, end: 20, priorities: 3, habits: 'Water, Exercise, Read, Sleep 8 h', color: '1F6FB5' },
   weekjournal: { week: 'Week of 7 December 2026', goals: 3, habits: 'Exercise, Read, No phone after 10', color: '1F6FB5' },
+  lessonplan: { title: 'Lesson plan: Photosynthesis', info: 'Year 8 Science · 60 minutes · Room S2 · Mrs Patel', color: '2E7D32',
+    objectives: 'Name what a plant needs for photosynthesis\nWrite the word equation\nExplain why leaves are green', rows: [
+      ['0-10', 'Starter: what do plants eat? Think, pair, share', 'Slide 1'], ['10-25', 'Demonstration: pondweed in light and in the dark', 'Lamp, pondweed, test tubes'],
+      ['25-45', 'Pairs: label the leaf diagram and write the equation', 'Worksheet 3'], ['45-55', 'Quiz: five questions on mini whiteboards', 'Whiteboards'], ['55-60', 'Plenary: exit ticket', 'Sticky notes']] },
+  worksheet: { title: 'Fractions - practice', lines: 2, color: '1F6FB5', rows: [['Write three fifths as a decimal.', '1'], ['Simplify 12/18.', '1'],
+    ['Which is larger, 3/4 or 5/8? Explain how you know.', '2'], ['A cake is cut into 8 slices. Sam eats 3. What fraction is left?', '2']] },
+  rubric: { title: 'Marking rubric: persuasive essay', levels: 'Excellent (4), Good (3), Developing (2), Beginning (1)', color: '6A1B9A', rows: [
+    ['Argument', 'Clear, convincing position all through', 'Clear position, mostly supported', 'Position stated but weakly supported', 'No clear position'],
+    ['Evidence', 'Strong, varied and well explained', 'Relevant, some explanation', 'Little or loosely related', 'None'],
+    ['Organisation', 'Logical, with smooth links', 'Mostly logical', 'Hard to follow in places', 'No clear order'],
+    ['Language', 'Precise and persuasive; no errors', 'Clear; few errors', 'Plain; several errors', 'Errors get in the way']] },
+  gradebook: { title: 'Grade book - 9B Mathematics', tasks: 'Test 1, Homework, Project, Test 2', outOf: '40, 20, 50, 40', color: '1F6FB5', rows: [
+    ['Ali Khan', '34', '18', '42', '36'], ['Bea Jones', '28', '15', '38', '31'], ['Chen Wei', '39', '20', '47', '38'], ['Dara O\'Neill', '22', '12', '35', '27']] },
+  seating: { title: 'Seating plan - 9B, Room 12', cols: 3, rowsN: 3, color: '1F6FB5', names: 'Ali, Bea, Chen, Dara, Eve, Finn, Gita, Hugo, Isla, Jay, Kemi, Leo, Mia, Noor, Oscar, Pia, Raj, Sara' },
+  classtimetable: { title: 'Timetable - 9B', days: 'Monday, Tuesday, Wednesday, Thursday, Friday', color: '00838F', rows: [
+    ['1  8:50', 'Maths', 'English', 'Science', 'Maths', 'History'], ['2  9:50', 'English', 'French', 'Maths', 'Science', 'English'],
+    ['Break', '', '', '', '', ''], ['3  11:10', 'Science', 'PE', 'Geography', 'English', 'Art'], ['4  12:10', 'History', 'Maths', 'Music', 'Computing', 'PE']] },
+  reportcomments: { title: 'End-of-term reports - 9B Science', color: '1F6FB5', rows: [
+    ['Ali Khan', 'A', 'Ali works with care and asks thoughtful questions. Next step: show every step of his working.'],
+    ['Bea Jones', 'B', 'Bea has grown in confidence in practicals. Next step: revise the key terms each week.']] },
+  moduleoutline: { title: 'Module outline: CHEM2041 Surface Science', info: 'Semester 1 · 20 credits · Dr G. Kerherve · Lectures Mon 10:00, Lab Thu 14:00', color: '1F6FB5', rows: [
+    ['1', 'Introduction: why surfaces matter', 'Attard & Barnes, ch. 1', ''], ['2', 'Ultra-high vacuum and clean surfaces', 'ch. 2', 'Problem sheet 1'],
+    ['3', 'Surface structure and LEED', 'ch. 3', ''], ['4', 'Photoelectron spectroscopy (XPS)', 'ch. 4; Watts & Wolstenholme', 'Lab report 1 due'],
+    ['5', 'Adsorption and catalysis', 'ch. 5', 'Problem sheet 2'], ['6', 'Reading week', '', '']] },
+  assessbrief: { title: 'Assessment brief: Lab report 1', module: 'CHEM2041 Surface Science', weight: '30 %', deadline: 'Friday 30 October 2026, 16:00', length: '2,000 words',
+    submit: 'Online, as a PDF', color: '1F6FB5',
+    outcomes: 'Interpret XPS spectra of oxidised metal surfaces\nRelate binding energy shifts to chemical state\nReport results clearly with figures and references',
+    task: 'Analyse the Ti 2p and O 1s spectra you recorded. Fit each spectrum, identify the oxidation states present, and discuss how the surface changed with annealing.' },
+  markscheme: { title: 'Marking scheme: Lab report 1', color: '1F6FB5', rows: [
+    ['Introduction', 'Aim stated; context and theory with references', '10'], ['Method', 'Enough detail to repeat the experiment', '10'],
+    ['Results', 'Spectra fitted and shown clearly, with uncertainties', '30'], ['Discussion', 'Chemical states identified and justified', '35'],
+    ['Presentation', 'Clear figures, units, references', '15']] },
+  readinglist: { title: 'Reading list: Surface Science', color: '1F6FB5', rows: [
+    ['Essential', 'Attard, G. and Barnes, C.', 'Surfaces (Oxford Chemistry Primers)', '1998'],
+    ['Essential', 'Watts, J. F. and Wolstenholme, J.', 'An Introduction to Surface Analysis by XPS and AES', '2019'],
+    ['Recommended', 'Kolasinski, K. W.', 'Surface Science: Foundations of Catalysis and Nanoscience', '2020'],
+    ['Further', 'Hüfner, S.', 'Photoelectron Spectroscopy', '2003']] },
+  attendance: { title: 'Attendance - CHEM2041 labs', sessions: 'Wk 1, Wk 2, Wk 3, Wk 4, Wk 5, Wk 6, Wk 7, Wk 8', color: '1F6FB5', rows: [['Ali Khan'], ['Bea Jones'], ['Chen Wei'], ['Dara O\'Neill'], ['Eve Smith']] },
   quote: { kind: 'Quote', from: 'Northbridge Consulting Ltd\n12 Harbour Street\nBristol BS1 4QA', to: 'Harbourside Developments\n3 Quay Road\nBristol BS1 5TT',
     number: 'Q-2026-031', date: '24 Nov 2026', valid: '24 Dec 2026', currency: '£', vat: 20, accept: true, color: '1F6FB5',
     notes: 'Prices are fixed until the date above. Work starts within two weeks of acceptance.', rows: [
@@ -268,7 +327,9 @@ export function tableLatex(t: TableSpec): string {
   if (t.info) {
     const block = (ls: string[], align: string) => ls.length
       ? `\\begin{minipage}[t]{0.48\\linewidth}${align}${ls.map((l, i) => (i === 0 ? `\\textbf{${tex(l)}}` : tex(l))).join('\\\\')}\\end{minipage}` : `\\begin{minipage}[t]{0.48\\linewidth}\\mbox{}\\end{minipage}`
-    out.push(`${block(t.info[0], '\\raggedright ')}\\hfill${block(t.info[1], '\\raggedleft ')}\\par\\vspace{1.2cm}\\noindent`)
+    // Details on one side only: across the whole width.
+    if (!t.info[1].length) out.push(`{\\raggedright ${t.info[0].map((l, i) => (i === 0 ? `\\textbf{${tex(l)}}` : tex(l))).join('\\\\')}\\par}\\vspace{1.2cm}\\noindent`)
+    else out.push(`${block(t.info[0], '\\raggedright ')}\\hfill${block(t.info[1], '\\raggedleft ')}\\par\\vspace{1.2cm}\\noindent`)
   }
   // Across the text width, the columns spread out, rows with room.
   out.push(`{\\setlength{\\tabcolsep}{6pt}\\renewcommand{\\arraystretch}{1.45}\\begin{tabularx}{\\linewidth}{${spec}}`, '\\toprule')
@@ -1156,6 +1217,113 @@ function cardsDrawing(d: CardsData): Drawing {
   return { w: W, h: H, shapes }
 }
 
+// ---- Teaching: teachers' and lecturers' elements ----
+
+const list = (s: string) => s.split(',').map(x => x.trim()).filter(Boolean)
+const W_ = (n: number) => '_'.repeat(Math.max(8, n))
+
+function lessonPlanTable(d: LessonPlanData): TableSpec {
+  const rows: TableRow[] = [{ cells: ['Learning objectives'], style: 'heading' }, ...lines(d.objectives).map(o => ({ cells: ['☐', o, ''] })),
+    { cells: ['Activities'], style: 'heading' }, ...d.rows.filter(r => r.some(c => (c ?? '').trim())).map(r => ({ cells: [r[0] ?? '', r[1] ?? '', r[2] ?? ''] })),
+    { cells: ['Reflection: what went well, what to change'], style: 'heading' }, { cells: ['', W_(40), ''] }, { cells: ['', W_(40), ''] }]
+  return { title: d.title, info: [[d.info], []], cols: [{ align: 'l' }, { align: 'l', width: 9 }, { align: 'l', width: 4.5 }], header: ['Minutes', 'Activity', 'Resources'], rows, color: d.color }
+}
+
+function worksheetTable(d: WorksheetData): TableSpec {
+  const rows: TableRow[] = []
+  d.rows.filter(r => (r[0] ?? '').trim()).forEach((r, i) => {
+    rows.push({ cells: [`${i + 1}.`, r[0], has(r[1]) ? `[${num(r[1])}]` : ''] })
+    for (let k = 0; k < Math.max(0, Math.min(8, d.lines)); k++) rows.push({ cells: ['', W_(40), ''] })
+  })
+  const total = d.rows.reduce((t, r) => t + (has(r[1]) ? num(r[1]) : 0), 0)
+  return { title: d.title, info: [['Name: ______________________'], [`Date: ____________   Total: ____ / ${total}`]], cols: [{ align: 'l' }, { align: 'l', width: 13 }, { align: 'r' }], rows, color: d.color }
+}
+
+function rubricTable(d: RubricData): TableSpec {
+  const lv = list(d.levels).slice(0, 5)
+  return { title: d.title, cols: [{ align: 'l', width: 2.8 }, ...lv.map(() => ({ align: 'l' as const, width: 3.2 }))], header: ['Criterion', ...lv],
+    rows: d.rows.filter(r => (r[0] ?? '').trim()).map(r => ({ cells: [r[0], ...lv.map((_, i) => r[i + 1] ?? '')] })), color: d.color }
+}
+
+function gradeBookTable(d: GradeBookData): TableSpec {
+  const tasks = list(d.tasks).slice(0, 8), out = list(d.outOf).map(num)
+  const total = out.slice(0, tasks.length).reduce((a, b) => a + (Number.isFinite(b) ? b : 0), 0)
+  const rows: TableRow[] = d.rows.filter(r => (r[0] ?? '').trim()).map(r => {
+    const got = tasks.map((_, i) => (has(r[i + 1]) ? num(r[i + 1]) : NaN))
+    const sum = got.reduce((a, b) => a + (Number.isFinite(b) ? b : 0), 0)
+    const pct = total ? Math.round(sum / total * 100) : 0
+    return { cells: [r[0], ...got.map(g => (Number.isFinite(g) ? String(g) : '')), String(sum), `${pct}%`], colors: [undefined, ...got.map(() => undefined), undefined, pct >= 70 ? GOOD : pct < 50 ? BAD : undefined] }
+  })
+  const avg = (i: number) => { const v = rows.map(r => num(r.cells[i])).filter(Number.isFinite); return v.length ? (Math.round(v.reduce((a, b) => a + b, 0) / v.length * 10) / 10).toString() : '' }
+  rows.push({ cells: ['Class average', ...tasks.map((_, i) => avg(i + 1)), avg(tasks.length + 1), ''], style: 'total' })
+  return { title: d.title, cols: [{ align: 'l' }, ...tasks.map(() => ({ align: 'r' as const })), { align: 'r' }, { align: 'r' }],
+    header: ['Student', ...tasks.map((t, i) => (Number.isFinite(out[i]) ? `${t} (/${out[i]})` : t)), `Total (/${total})`, '%'], rows, color: d.color }
+}
+
+function classTimetableTable(d: ClassTimetableData): TableSpec {
+  const days = list(d.days).slice(0, 7)
+  return { title: d.title, cols: [{ align: 'l' }, ...days.map(() => ({ align: 'c' as const }))], header: ['', ...days],
+    rows: d.rows.filter(r => r.some(c => (c ?? '').trim())).map(r => (days.every((_, i) => !(r[i + 1] ?? '').trim()) ? { cells: [r[0]], style: 'heading' as const } : { cells: [r[0], ...days.map((_, i) => r[i + 1] ?? '')] })), color: d.color }
+}
+
+function reportCommentsTable(d: ReportCommentsData): TableSpec {
+  return { title: d.title, cols: [{ align: 'l' }, { align: 'c' }, { align: 'l', width: 11 }], header: ['Student', 'Grade', 'Comment'],
+    rows: d.rows.filter(r => (r[0] ?? '').trim()).map(r => ({ cells: [r[0], r[1] ?? '', r[2] ?? ''] })), color: d.color }
+}
+
+function moduleOutlineTable(d: ModuleOutlineData): TableSpec {
+  return { title: d.title, info: [[d.info], []], cols: [{ align: 'c' }, { align: 'l', width: 6.5 }, { align: 'l', width: 4.5 }, { align: 'l', width: 3.2 }], header: ['Week', 'Topic', 'Reading', 'Due'],
+    rows: d.rows.filter(r => r.some(c => (c ?? '').trim())).map(r => ({ cells: [r[0] ?? '', r[1] ?? '', r[2] ?? '', r[3] ?? ''] })), color: d.color }
+}
+
+function assessBriefTable(d: AssessBriefData): TableSpec {
+  const rows: TableRow[] = [['Module', d.module], ['Weighting', d.weight], ['Deadline', d.deadline], ['Length', d.length], ['Submission', d.submit]]
+    .filter(([, v]) => (v ?? '').trim()).map(([k, v]) => ({ cells: [k, v] }))
+  rows.push({ cells: ['Learning outcomes assessed'], style: 'heading' }, ...lines(d.outcomes).map((o, i) => ({ cells: [`LO${i + 1}`, o] })),
+    { cells: ['The task'], style: 'heading' }, { cells: ['', d.task] })
+  return { title: d.title, cols: [{ align: 'l' }, { align: 'l', width: 12 }], rows, color: d.color }
+}
+
+function markSchemeTable(d: MarkSchemeData): TableSpec {
+  const rows: TableRow[] = d.rows.filter(r => (r[0] ?? '').trim()).map(r => ({ cells: [r[0], r[1] ?? '', has(r[2]) ? String(num(r[2])) : (r[2] ?? ''), ''] }))
+  const total = d.rows.reduce((t, r) => t + (has(r[2]) ? num(r[2]) : 0), 0)
+  rows.push({ cells: ['', 'Total', String(total), ''], style: 'total' })
+  return { title: d.title, cols: [{ align: 'l' }, { align: 'l', width: 8 }, { align: 'r' }, { align: 'r' }], header: ['Criterion', 'What earns the marks', 'Marks', 'Awarded'], rows, color: d.color }
+}
+
+function readingListTable(d: ReadingListData): TableSpec {
+  const rows: TableRow[] = []
+  let level = ''
+  for (const r of d.rows.filter(r => (r[1] ?? '').trim() || (r[2] ?? '').trim())) {
+    if ((r[0] ?? '').trim() && r[0] !== level) { level = r[0]; rows.push({ cells: [level], style: 'heading' }) }
+    rows.push({ cells: [r[1] ?? '', r[2] ?? '', r[3] ?? ''] })
+  }
+  return { title: d.title, cols: [{ align: 'l', width: 4.5 }, { align: 'l', width: 8.5 }, { align: 'r' }], header: ['Author', 'Title', 'Year'], rows, color: d.color }
+}
+
+function attendanceTable(d: AttendanceData): TableSpec {
+  const ss = list(d.sessions).slice(0, 12)
+  return { title: d.title, cols: [{ align: 'l' }, ...ss.map(() => ({ align: 'c' as const }))], header: ['Student', ...ss],
+    rows: d.rows.filter(r => (r[0] ?? '').trim()).map(r => ({ cells: [r[0], ...ss.map(() => '☐')] })), note: 'Mark ✓ present, A absent, L late.', color: d.color }
+}
+
+// A seating plan: desks in rows and columns of pairs, the board at the
+// front, a name on each desk.
+function seatingDrawing(d: SeatingData): Drawing {
+  const C = hex(d.color), cols = Math.max(1, Math.min(6, Math.round(d.cols))), rowsN = Math.max(1, Math.min(8, Math.round(d.rowsN)))
+  const names = list(d.names)
+  const dw = 4.4, dh = 1.3, gx = 0.8, gy = 0.7, W = cols * dw + (cols - 1) * gx, H = rowsN * dh + (rowsN - 1) * gy + 2.4
+  const shapes: Shape[] = [{ t: 'rect', x: W * 0.2, y: H - 0.6, w: W * 0.6, h: 0.45, fill: C }, text(W / 2, H - 0.38, 'Board', { size: 8, bold: true, color: 'FFFFFF' })]
+  let k = 0
+  for (let r = 0; r < rowsN; r++) for (let c = 0; c < cols; c++) {
+    const x = c * (dw + gx), y = H - 1.6 - (r + 1) * dh - r * gy
+    shapes.push({ t: 'rect', x, y, w: dw, h: dh, fill: 'F7F9FC', stroke: '888888', lw: 0.5, r: 0.1 }, { t: 'line', pts: [[x + dw / 2, y], [x + dw / 2, y + dh]], stroke: 'BBBBBB', lw: 0.4 })
+    for (const half of [0, 1]) shapes.push(text(x + dw / 4 + half * dw / 2, y + dh / 2, clip(names[k++] ?? '', 12), { size: 8, color: INK }))
+  }
+  shapes.push(text(W / 2, 0.15, d.title, { size: 9, bold: true, color: C }))
+  return { w: W, h: H, shapes }
+}
+
 // ---- Memo, purchase order, price list, tickets, rota, journals ----
 
 // A memo or fax cover: its heading block (To, From, CC, Date, Subject),
@@ -1204,13 +1372,22 @@ function rotaTable(d: RotaData): TableSpec {
 // the habits to tick and room for notes.
 function dayJournalTable(d: DayJournalData): TableSpec {
   const rows: TableRow[] = [{ cells: ['Top priorities'], style: 'heading' }]
-  for (let i = 0; i < Math.max(1, Math.min(8, d.priorities)); i++) rows.push({ cells: ['☐', '_'.repeat(60)] })
+  // Each priority's text when typed in, a line to write on otherwise.
+  const todo = (d.todo ?? []).map(x => x.trim())
+  for (let i = 0; i < Math.max(1, Math.min(8, d.priorities, Math.max(d.priorities, todo.filter(Boolean).length))); i++) rows.push({ cells: ['☐', todo[i] || '_'.repeat(60)] })
   rows.push({ cells: ['Schedule'], style: 'heading' })
   const a = Math.max(0, Math.min(23, Math.round(d.start))), b = Math.max(a + 1, Math.min(24, Math.round(d.end)))
-  for (let h = a; h < b; h++) rows.push({ cells: [`${String(h).padStart(2, '0')}:00`, '_'.repeat(60)], style: 'muted' })
+  const notes = new Map((d.hours ?? []).map(([h, n]) => [Number.parseInt(h, 10), (n ?? '').trim()]))
+  for (let h = a; h < b; h++) {
+    const n = notes.get(h)
+    rows.push({ cells: [`${String(h).padStart(2, '0')}:00`, n || '_'.repeat(60)], style: n ? 'normal' : 'muted' })
+  }
   const habits = d.habits.split(',').map(x => x.trim()).filter(Boolean)
   if (habits.length) { rows.push({ cells: ['Habits'], style: 'heading' }); rows.push({ cells: ['', habits.map(x => `☐ ${x}`).join('    ')] }) }
-  rows.push({ cells: ['Notes and gratitude'], style: 'heading' }, { cells: ['', '_'.repeat(60)] }, { cells: ['', '_'.repeat(60)] })
+  rows.push({ cells: ['Notes and gratitude'], style: 'heading' })
+  const nl = lines(d.notes ?? '')
+  for (const l of nl) rows.push({ cells: ['', l] })
+  for (let i = nl.length; i < 2; i++) rows.push({ cells: ['', '_'.repeat(60)] })
   return { title: d.date, cols: [{ align: 'l' }, { align: 'l', width: 13.5 }], rows, color: d.color }
 }
 
@@ -1418,6 +1595,18 @@ export function officeRender(kind: OfficeKind, data: unknown): OfficeOut {
     case 'invoice': return { table: invoiceTable(d) }
     case 'quote': return { table: quoteTable(d) }
     case 'memo': return { table: memoTable(d) }
+    case 'lessonplan': return { table: lessonPlanTable(d) }
+    case 'worksheet': return { table: worksheetTable(d) }
+    case 'rubric': return { table: rubricTable(d) }
+    case 'gradebook': return { table: gradeBookTable(d) }
+    case 'seating': return { drawing: seatingDrawing(d) }
+    case 'classtimetable': return { table: classTimetableTable(d) }
+    case 'reportcomments': return { table: reportCommentsTable(d) }
+    case 'moduleoutline': return { table: moduleOutlineTable(d) }
+    case 'assessbrief': return { table: assessBriefTable(d) }
+    case 'markscheme': return { table: markSchemeTable(d) }
+    case 'readinglist': return { table: readingListTable(d) }
+    case 'attendance': return { table: attendanceTable(d) }
     case 'purchase': return { table: purchaseTable(d) }
     case 'pricelist': return { table: priceListTable(d) }
     case 'rota': return { table: rotaTable(d) }
@@ -1490,7 +1679,7 @@ export function officePackages(kinds: Set<string>): string[] {
   if (used.some(k => { const o = officeRender(k, OFFICE_DEFAULTS[k]); return o.drawing && !o.latex }) || ['labels', 'envelope', 'cards', 'tickets'].some(k => kinds.has(k))) pk.push('tikz')
   if (kinds.has('formfields')) pk.push('hyperref')
   if (kinds.has('compare')) pk.push('amssymb', 'amsmath')
-  if (kinds.has('dayjournal') || kinds.has('weekjournal')) pk.push('amssymb')
+  if (['dayjournal', 'weekjournal', 'lessonplan', 'attendance'].some(k => kinds.has(k))) pk.push('amssymb')
   if (kinds.has('contactline')) pk.push('fontawesome5')
   if (kinds.has('epigraph')) pk.push('epigraph')
   if (kinds.has('poem')) pk.push('verse')
