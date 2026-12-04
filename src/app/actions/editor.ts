@@ -348,10 +348,27 @@ async function theoremTitle(): Promise<void> {
 let showMarks = false
 let latexSource = false
 export const showLatexSource = () => latexSource
+// The LaTeX source shown in the text makes the lines longer than the PDF's:
+// shown on pages, the page breaks no longer match the PDF. So it shows in
+// the Continuous view (no pages), and turned off it goes back to the
+// Visual view; leaving the Continuous view turns it off.
+let watching = false
 export function setShowLatexSource(on: boolean): void {
   latexSource = on
   document.body.classList.toggle('kt-latex-source', on)
   setCommandChecked('show_latex_source', on)
+  const st = appStore()
+  if (on) {
+    const tab = st.get().tab
+    if (tab !== 'continuous') st.set({ tab: 'continuous' })
+    if (!watching) {
+      watching = true
+      st.subscribe(() => { if (latexSource && st.get().tab !== 'continuous') setShowLatexSource(false) })
+    }
+  } else if (st.get().tab === 'continuous') {
+    // Off: back to the pages (the Visual view).
+    st.set({ tab: 'visual' })
+  }
 }
 
 const actions: Record<string, Handler> = {
