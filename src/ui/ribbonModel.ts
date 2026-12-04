@@ -1305,7 +1305,7 @@ export const RIBBON_TABS: RibbonTab[] = [
   ] },
   { name: 'Design', groups: [
     { label: 'Document Formatting', large: ['design_themes', { widget: 'stylesets' }], rows: [['title_page'], ['chapter_titles'], ['page_edge']], text: true },
-    { label: 'Formatting', large: ['design_colors', 'design_fonts'], rows: [['para_spacing'], ['set_default'], ['book_microtype']], text: true },
+    { label: 'Formatting', large: ['design_colors'], rows: [['para_spacing'], ['set_default'], ['book_microtype']], text: true },
     { label: 'Page Background', large: ['watermark', 'page_color', 'page_borders'] },
     { label: 'Text Effects', large: ['of_wordart', 'ins_dropcap'] },
     { label: 'Document type', large: [{ widget: 'classes' }] },

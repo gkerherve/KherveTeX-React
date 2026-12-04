@@ -38,6 +38,13 @@ const ABOUT: [OfficeKind, string, string, string][] = [
   ['labels', 'A sheet of address labels (Avery L7160 and others)', 'Address labels printed on a whole A4 sheet of labels, each address on its own label, laid out for the sheet you choose (Avery L7160, L7163, L7165, L7173, L7651); more addresses go on more sheets. Tick Fill the sheet for return-address labels. The sheet is a page of its own in the PDF: print it on the labels at actual size (100%).', 'A page of its own, each label placed with TikZ.'],
   ['envelope', 'An addressed envelope, printed at the envelope\'s size', 'An envelope (DL, C5, C6 or US #10): the address where the window or the post office expects it and, if you want, your return address at the top left. It is a page of its own at the envelope\'s size in the PDF: feed the envelope into the printer and print that page.', 'A page of its own at the envelope size.'],
   ['cards', 'Business cards or name badges, ten to an A4 sheet', 'Business cards (85 × 55 mm, ten to an A4 sheet) with name, role, phone, email, organisation and address, or name badges with the name large. One card a person, or tick Fill the sheet to repeat each card; cut lines show where to cut.', 'A page of its own, each card placed with TikZ.'],
+  ['memo', 'An internal memo or a fax cover: To, From, CC, Date, Subject', 'A memo or fax cover sheet: the heading block offices use (To, From, CC, Date, the pages of a fax and the Subject), marked Urgent if you tick it; the memo itself is the text you type under it.', 'A table of the heading.'],
+  ['purchase', 'An order to a supplier, its totals worked out', 'A purchase order: the supplier and where to deliver, the order number and dates, each item\'s code, description, quantity and price; the amounts, VAT and total are worked out, with a line to authorise it.', 'A booktabs table.'],
+  ['pricelist', 'Prices by category: a menu, a shop, a catalogue', 'A price list or catalogue: items under their category headings, each with its code, name, description and price - a café menu, a shop\'s prices, a product catalogue.', 'A booktabs table.'],
+  ['tickets', 'Numbered tickets with a stub, ten to an A4 sheet', 'Event or raffle tickets, ten to an A4 sheet, each numbered on the ticket and on a stub to tear off along a dashed line: a concert\'s (event, date, place, price) or a raffle\'s (the buyer\'s name and phone on the stub, the draw date on the ticket).', 'A page of its own, each ticket placed with TikZ.'],
+  ['rota', 'Who works which shift each day, in colour', 'A rota or shift schedule: the people down the side, the days across, a shift code a day (E early, L late, N night, - off...); each code gets its own colour, and the key says what they mean.', 'A booktabs table, the shifts coloured with xcolor.'],
+  ['dayjournal', 'A journal page for a day: priorities, hours, habits, notes', 'A daily journal page: the top priorities with boxes to tick, the day hour by hour, the habits to tick and room for notes and gratitude - print one for each day.', 'A booktabs table.'],
+  ['weekjournal', 'A journal page for a week: goals, plans, habit tracker', 'A weekly journal page: the week\'s goals, each day\'s plans with a box to tick for each habit, and a review at the end.', 'A booktabs table.'],
   ['mailmerge', 'One letter, label or certificate for each recipient', 'A mail merge: list your recipients and their details (name, address, amount...) in Edit…, and type the fields in your text as {{Name}}, {{Address}}. In the PDF everything after this element is printed once for each recipient, each copy on a new page, the fields filled in. Put it before the letter, certificate or label text to repeat.', 'The text after it repeated by kTeX for each recipient.'],
   ['contactline', 'Phone, email, website and address with their icons', 'A line of contact details, each after its icon: phone, email, website, address and LinkedIn - under a letterhead, at the foot of a letter or on a CV. Centred, left or right.', 'fontawesome5\'s icons.'],
   ['cvsection', 'A CV section: a heading and its entries, the dates in the margin', 'A section of a CV (Experience, Education, Skills...): its heading, then one entry a row - when, what in bold, the details - with a bullet, the dates in a column on the left. Made for the curve class; in another class it looks the same.', 'curve\'s rubric environment; in other classes a stand-in of the same look.'],
@@ -83,7 +90,10 @@ export const OFFICE_COMMANDS: Command[] = [
     // A month, a week or a day.
     ? { id: 'of_calendar', text: OFFICE_NAMES[k], icon: 'office', iconArg: k, tooltip: tip, popup: 'instant',
       menu: [{ text: 'Month', command: 'of_cal_month', icon: 'office', iconArg: k }, { text: 'Week', command: 'of_cal_week', icon: 'office', iconArg: k },
-        { text: 'Day', command: 'of_cal_day', icon: 'office', iconArg: k }] }
+        { text: 'Day', command: 'of_cal_day', icon: 'office', iconArg: k }, '-',
+        // Journals: a page to fill in for a day or a week.
+        { text: OFFICE_NAMES.dayjournal, command: 'of_dayjournal', icon: 'office', iconArg: 'dayjournal' },
+        { text: OFFICE_NAMES.weekjournal, command: 'of_weekjournal', icon: 'office', iconArg: 'weekjournal' }] }
     : { id: `of_${k}`, text: OFFICE_NAMES[k], icon: 'office', iconArg: k, tooltip: tip })),
   // Insert ▸ Illustrations ▸ Diagrams.
   { id: 'ill_diagrams', text: 'Diagrams', icon: 'office', iconArg: 'mindmap', popup: 'instant',
@@ -119,14 +129,20 @@ export const OFFICE_COMMANDS: Command[] = [
     tooltip: 'Financial statement, invoice, quote, budget, expense claim, timesheet, loan schedule, KPI cards and waterfall chart',
     menu: (['fintable', 'invoice', 'quote', 'budget', 'expenses', 'timesheet', 'loan', 'kpi', 'waterfall'] as OfficeKind[])
       .map(k => ({ text: OFFICE_NAMES[k], command: `of_${k}`, icon: 'office', iconArg: k })) },
+  // Office ▸ Plan ▸ Timeline: the timeline, a rota and a Gantt chart.
+  { id: 'of_plan', text: 'Timeline', icon: 'element', iconArg: 'timeline', popup: 'instant',
+    tooltip: 'A timeline, a rota or shift schedule, or a Gantt chart',
+    menu: [{ text: 'Timeline', command: 'ins_timeline', icon: 'element', iconArg: 'timeline' },
+      { text: OFFICE_NAMES.rota, command: 'of_rota', icon: 'office', iconArg: 'rota' },
+      { text: 'Gantt Chart', command: 'ins_gantt', icon: 'element', iconArg: 'gantt' }] },
   // Office ▸ Mail: labels, envelopes, cards (and the mail merge).
   { id: 'of_mail', text: 'Mail', icon: 'office', iconArg: 'envelope', popup: 'instant',
-    tooltip: 'Mail merge, address labels, envelopes, business cards and name badges',
-    menu: (['mailmerge', 'labels', 'envelope', 'cards'] as OfficeKind[]).map(k => ({ text: OFFICE_NAMES[k], command: `of_${k}`, icon: 'office', iconArg: k })) },
+    tooltip: 'Memo and fax cover, mail merge, address labels, envelopes, business cards and name badges',
+    menu: (['memo', 'mailmerge', 'labels', 'envelope', 'cards'] as OfficeKind[]).map(k => ({ text: OFFICE_NAMES[k], command: `of_${k}`, icon: 'office', iconArg: k })) },
   // Office ▸ Business: the organisation and decisions.
   { id: 'of_business', text: 'Business', icon: 'office', iconArg: 'orgchart', popup: 'instant',
-    tooltip: 'Org chart, SWOT matrix and comparison table',
-    menu: (['orgchart', 'swot', 'compare'] as OfficeKind[]).map(k => ({ text: OFFICE_NAMES[k], command: `of_${k}`, icon: 'office', iconArg: k })) },
+    tooltip: 'Org chart, SWOT matrix, comparison table, purchase order, price list and catalogue, event and raffle tickets',
+    menu: (['orgchart', 'swot', 'compare', 'purchase', 'pricelist', 'tickets'] as OfficeKind[]).map(k => ({ text: OFFICE_NAMES[k], command: `of_${k}`, icon: 'office', iconArg: k })) },
   // Science (more): each field's elements in one drop-down.
   ...([['sm_chemeng', 'Chem. Eng.', 'pfd', ['pfd', 'mccabe', 'streamtable', 'massbalance'], 'Chemical engineering: process flow diagram, McCabe-Thiele, stream table, mass balance'],
     ['sm_architect', 'Architect', 'floorplan', ['floorplan', 'scalebar', 'titleblock', 'rooms', 'revisions'], 'Architecture: floor plan, scale bar, title block, room schedule, revisions'],
@@ -166,7 +182,7 @@ const g = (label: string, ids: string[]) => ({ label, large: ids.map(k => `of_${
 // (timeline, progress bars, steps) and the lab's safety and notebook.
 export const ADMIN_TAB: RibbonTab = { name: 'Office', groups: [
   { label: 'Letters', large: ['of_mail', 'of_letterhead', 'of_signature', 'of_stamp'], rows: [['of_contactline'], ['of_clauses'], ['of_cvsection']], text: true }, g('Meetings', ['agenda', 'actions', 'calendar']), g('Forms', ['formfields', 'certificate']),
-  { label: 'Plan', large: ['ins_timeline', 'ins_progress', 'ins_steps'] },
+  { label: 'Plan', large: ['of_plan', 'ins_progress', 'ins_steps'] },
   { label: 'Safety & Lab', large: ['sci_notebook'], rows: [['sci_risk'], ['sci_signs']], text: true },
   { label: 'Finance', large: ['of_finance', 'of_business'] },
 ] }

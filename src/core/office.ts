@@ -20,7 +20,11 @@ export const OFFICE_KINDS = [
   // Business
   'orgchart', 'swot', 'compare',
   // Mail
-  'labels', 'envelope', 'cards', 'mailmerge',
+  'labels', 'envelope', 'cards', 'mailmerge', 'memo',
+  // Business: buying and selling, events
+  'purchase', 'pricelist', 'tickets',
+  // Plan and Calendar
+  'rota', 'dayjournal', 'weekjournal',
   // Book
   'epigraph', 'poem', 'chaptoc', 'endnotes',
   // Architect
@@ -38,7 +42,9 @@ export const OFFICE_NAMES: Record<OfficeKind, string> = {
   fintable: 'Financial Statement', invoice: 'Invoice', budget: 'Budget vs Actual', loan: 'Loan Schedule',
   kpi: 'KPI Cards', waterfall: 'Waterfall Chart', quote: 'Quote / Estimate', expenses: 'Expense Claim', timesheet: 'Timesheet',
   orgchart: 'Org Chart', swot: 'SWOT Matrix', compare: 'Comparison Table',
-  labels: 'Address Labels', envelope: 'Envelope', cards: 'Business Cards & Badges', mailmerge: 'Mail Merge',
+  labels: 'Address Labels', envelope: 'Envelope', cards: 'Business Cards & Badges', mailmerge: 'Mail Merge', memo: 'Memo / Fax Cover',
+  purchase: 'Purchase Order', pricelist: 'Price List & Catalogue', tickets: 'Event & Raffle Tickets',
+  rota: 'Rota / Shift Schedule', dayjournal: 'Daily Journal', weekjournal: 'Weekly Journal',
   epigraph: 'Epigraph', poem: 'Poem', chaptoc: 'Chapter Contents', endnotes: 'Notes (Endnotes)',
   floorplan: 'Floor Plan', titleblock: 'Title Block', scalebar: 'Scale & North', rooms: 'Room Schedule', revisions: 'Revisions',
   ...FIELD_NAMES,
@@ -78,6 +84,13 @@ export interface SwotData { titles: string[]; items: string[]; color: string }  
 export interface CompareData { title: string; options: string; rows: string[][]; color: string }       // options: column names; [feature, value per option]
 export interface LabelsData { sheet: string; addresses: string; fill: boolean; outline: boolean; color: string } // addresses: a blank line between two
 export interface EnvelopeData { size: string; from: string; to: string; color: string }
+export interface MemoData { kind: 'Memo' | 'Fax'; to: string; from: string; cc: string; date: string; subject: string; pages: string; urgent: boolean; color: string }
+export interface PurchaseData { number: string; supplier: string; deliver: string; date: string; needed: string; currency: string; vat: number; notes: string; rows: string[][]; color: string } // [code, desc, qty, price]
+export interface PriceListData { title: string; currency: string; note: string; rows: string[][]; color: string } // [category or code, item, description, price]; a row with only its first cell is a category
+export interface TicketsData { style: 'event' | 'raffle'; event: string; when: string; where: string; price: string; first: number; count: number; color: string }
+export interface RotaData { title: string; days: string; rows: string[][]; key: string; color: string } // [person, shift per day...]
+export interface DayJournalData { date: string; start: number; end: number; priorities: number; habits: string; color: string }
+export interface WeekJournalData { week: string; goals: number; habits: string; color: string }
 export interface CardsData { style: 'card' | 'badge'; org: string; address: string; fill: boolean; outline: boolean; rows: string[][]; color: string } // [name, role, phone, email]
 export interface MailMergeData { fields: string; rows: string[][]; newpage: boolean; color: string } // fields: names, separated by commas
 export interface ContactLineData { phone: string; email: string; web: string; address: string; linkedin: string; align: 'center' | 'left' | 'right'; color: string }
@@ -97,7 +110,8 @@ export interface OfficeData extends FieldData, FancyData {
   fintable: FinTableData; invoice: InvoiceData; budget: BudgetData; loan: LoanData; kpi: KpiData; waterfall: WaterfallData
   quote: QuoteData; expenses: ExpensesData; timesheet: TimesheetData
   orgchart: OrgChartData; swot: SwotData; compare: CompareData
-  labels: LabelsData; envelope: EnvelopeData; cards: CardsData; mailmerge: MailMergeData
+  labels: LabelsData; envelope: EnvelopeData; cards: CardsData; mailmerge: MailMergeData; memo: MemoData
+  purchase: PurchaseData; pricelist: PriceListData; tickets: TicketsData; rota: RotaData; dayjournal: DayJournalData; weekjournal: WeekJournalData
   epigraph: EpigraphData; poem: PoemData; chaptoc: ChapTocData; endnotes: EndnotesData
   cvsection: CvSectionData
   floorplan: FloorPlanData; titleblock: TitleBlockData; scalebar: ScaleBarData; rooms: RoomsData; revisions: RevisionsData
@@ -137,6 +151,20 @@ export const OFFICE_DEFAULTS: OfficeData = {
   kpi: { color: '1F6FB5', rows: [['Revenue', '£494k', '+11.4%'], ['Gross margin', '57.3%', '+1.8 pts'], ['Customers', '1,284', '+6.2%'], ['Churn', '3.1%', '-0.4 pts']] },
   waterfall: { currency: '£k', start: 'Opening cash: 120', end: 'Closing cash', color: '1F6FB5', rows: [
     ['Sales receipts', '310'], ['Supplier payments', '-165'], ['Salaries', '-118'], ['Loan', '40'], ['Tax', '-22']] },
+  memo: { kind: 'Memo', to: 'All site staff', from: 'Jane Smith, Operations Manager', cc: 'Health and Safety Committee', date: '4 December 2026',
+    subject: 'Fire drill on Thursday', pages: '1', urgent: false, color: '1F6FB5' },
+  purchase: { number: 'PO-2026-118', supplier: 'Northgate Office Supplies Ltd\n12 Mill Lane\nLeeds LS1 4AB', deliver: 'Northbridge Consulting Ltd\n12 Harbour Street\nBristol BS1 4QA',
+    date: '4 Dec 2026', needed: '11 Dec 2026', currency: '£', vat: 20, color: '1F6FB5', notes: 'Please quote this order number on your invoice.', rows: [
+      ['CH-40', 'Office chair, mesh back', '6', '129'], ['DK-16', 'Desk, height-adjustable', '2', '349'], ['PP-A4', 'Copier paper, A4 (box of 5 reams)', '10', '21.50']] },
+  pricelist: { title: 'Price list 2027', currency: '£', color: '1F6FB5', note: 'Prices include VAT. Free delivery on orders over £50.', rows: [
+    ['Coffee'], ['C-01', 'Espresso', 'Single shot, Brazilian blend', '2.20'], ['C-02', 'Flat white', 'Double shot with steamed milk', '3.10'],
+    ['Cakes'], ['K-01', 'Carrot cake', 'With cream-cheese icing', '3.50'], ['K-02', 'Lemon drizzle', 'A slice', '2.90']] },
+  tickets: { style: 'event', event: 'Winter Concert', when: 'Saturday 12 December 2026, 7.30 pm', where: 'St Mary\'s Hall, Riverside', price: '£8',
+    first: 1, count: 10, color: '1F6FB5' },
+  rota: { title: 'Rota - week of 7 December 2026', days: 'Mon, Tue, Wed, Thu, Fri, Sat, Sun', key: 'E early 7-15, L late 14-22, N night 22-7, - off', color: '1F6FB5', rows: [
+    ['Amira', 'E', 'E', 'L', 'L', '-', '-', 'N'], ['Ben', 'L', 'L', '-', 'E', 'E', 'N', '-'], ['Chloe', '-', 'N', 'N', '-', 'L', 'E', 'E'], ['Dev', 'N', '-', 'E', 'E', 'N', 'L', 'L']] },
+  dayjournal: { date: 'Friday 4 December 2026', start: 7, end: 20, priorities: 3, habits: 'Water, Exercise, Read, Sleep 8 h', color: '1F6FB5' },
+  weekjournal: { week: 'Week of 7 December 2026', goals: 3, habits: 'Exercise, Read, No phone after 10', color: '1F6FB5' },
   quote: { kind: 'Quote', from: 'Northbridge Consulting Ltd\n12 Harbour Street\nBristol BS1 4QA', to: 'Harbourside Developments\n3 Quay Road\nBristol BS1 5TT',
     number: 'Q-2026-031', date: '24 Nov 2026', valid: '24 Dec 2026', currency: '£', vat: 20, accept: true, color: '1F6FB5',
     notes: 'Prices are fixed until the date above. Work starts within two weeks of acceptance.', rows: [
@@ -247,7 +275,8 @@ export function tableLatex(t: TableSpec): string {
       // (pifont's need Zapf Dingbats, which the offline TeX set lacks).
       if (s === '✓') return `\\textcolor[HTML]{${GOOD}}{\\ensuremath{\\checkmark}}`
       if (s === '✗') return `\\textcolor[HTML]{${BAD}}{\\ensuremath{\\boldsymbol{\\times}}}`
-      let v = tex(s)
+      // ☐ (a journal's boxes to tick): amssymb's square, the text font has none.
+      let v = tex(s).replaceAll('☐', '\\ensuremath{\\square}')
       const col = r.colors?.[i]
       if (col) v = `\\textcolor[HTML]{${hex(col)}}{${v}}`
       if (r.style === 'subtotal' || r.style === 'total' || r.style === 'heading') v = `\\textbf{${v}}`
@@ -1115,6 +1144,123 @@ function cardsDrawing(d: CardsData): Drawing {
   return { w: W, h: H, shapes }
 }
 
+// ---- Memo, purchase order, price list, tickets, rota, journals ----
+
+// A memo or fax cover: its heading block (To, From, CC, Date, Subject),
+// the memo's text following it in the document.
+function memoTable(d: MemoData): TableSpec {
+  const rows: TableRow[] = [['To', d.to], ['From', d.from], ['CC', d.cc], ['Date', d.date], ...(d.kind === 'Fax' ? [['Pages', d.pages]] : []), ['Subject', d.subject]]
+    .filter(([, v]) => (v ?? '').trim()).map(([k, v]) => ({ cells: [k, v], style: k === 'Subject' ? 'subtotal' : 'normal' }))
+  return { title: d.urgent ? `${d.kind.toUpperCase()} - URGENT` : d.kind.toUpperCase(), cols: [{ align: 'l' }, { align: 'l', width: 12 }], rows, color: d.color }
+}
+
+// A purchase order: what is bought from whom, the invoice's totals.
+function purchaseTable(d: PurchaseData): TableSpec {
+  const t = invoiceTable({ from: d.deliver, to: d.supplier, number: d.number, date: d.date, due: '', currency: d.currency, vat: d.vat, notes: '', color: d.color,
+    rows: d.rows.map(r => [[r[0], r[1]].filter(x => (x ?? '').trim()).join(' - '), r[2] ?? '', r[3] ?? '']) } as unknown as InvoiceData)
+  return {
+    ...t, title: `Purchase order ${d.number}`,
+    info: [lines(d.supplier).length ? ['Supplier', ...lines(d.supplier)] : [], ['Deliver to', ...lines(d.deliver), `Order date: ${d.date}`, ...(d.needed ? [`Needed by: ${d.needed}`] : [])]],
+    note: [d.notes, 'Authorised by: ______________________   Date: ____________'].filter(Boolean).join('\n'),
+  }
+}
+
+// A price list or catalogue: categories as headings, each item's code,
+// name, description and price.
+function priceListTable(d: PriceListData): TableSpec {
+  const rows: TableRow[] = d.rows.filter(r => r.some(c => (c ?? '').trim())).map(r => (r.slice(1).every(c => !(c ?? '').trim())
+    ? { cells: [r[0] ?? ''], style: 'heading' as const }
+    : { cells: [r[0] ?? '', r[1] ?? '', r[2] ?? '', has(r[3]) ? money(num(r[3]), d.currency, 2, false) : (r[3] ?? '')] }))
+  return { title: d.title, cols: [{ align: 'l' }, { align: 'l' }, { align: 'l', width: 7 }, { align: 'r' }], header: ['Code', 'Item', 'Description', 'Price'], rows, note: d.note || undefined, color: d.color }
+}
+
+// A rota: each person's shift a day, each shift in its own colour.
+const SHIFT_COLOURS = ['1F6FB5', 'E65100', '6A1B9A', '2E7D32', 'C62828', '00838F']
+export function rotaDays(d: RotaData): string[] { return d.days.split(',').map(x => x.trim()).filter(Boolean).slice(0, 10) }
+function rotaTable(d: RotaData): TableSpec {
+  const days = rotaDays(d)
+  const codes = [...new Set(d.rows.flatMap(r => r.slice(1, days.length + 1)).map(c => (c ?? '').trim()).filter(c => c && c !== '-'))]
+  const colour = (c: string) => (c && c !== '-' ? SHIFT_COLOURS[codes.indexOf(c) % SHIFT_COLOURS.length] : GREY)
+  const rows: TableRow[] = d.rows.filter(r => (r[0] ?? '').trim()).map(r => {
+    const cells = [r[0], ...days.map((_, i) => (r[i + 1] ?? '').trim())]
+    return { cells, colors: cells.map((c, i) => (i ? colour(c) : undefined)) }
+  })
+  return { title: d.title, cols: [{ align: 'l' }, ...days.map(() => ({ align: 'c' as const }))], header: ['', ...days], rows, note: d.key ? `Key: ${d.key}` : undefined, color: d.color }
+}
+
+// A day's journal page: the top priorities to tick, the day hour by hour,
+// the habits to tick and room for notes.
+function dayJournalTable(d: DayJournalData): TableSpec {
+  const rows: TableRow[] = [{ cells: ['Top priorities'], style: 'heading' }]
+  for (let i = 0; i < Math.max(1, Math.min(8, d.priorities)); i++) rows.push({ cells: ['☐', '_'.repeat(60)] })
+  rows.push({ cells: ['Schedule'], style: 'heading' })
+  const a = Math.max(0, Math.min(23, Math.round(d.start))), b = Math.max(a + 1, Math.min(24, Math.round(d.end)))
+  for (let h = a; h < b; h++) rows.push({ cells: [`${String(h).padStart(2, '0')}:00`, '_'.repeat(60)], style: 'muted' })
+  const habits = d.habits.split(',').map(x => x.trim()).filter(Boolean)
+  if (habits.length) { rows.push({ cells: ['Habits'], style: 'heading' }); rows.push({ cells: ['', habits.map(x => `☐ ${x}`).join('    ')] }) }
+  rows.push({ cells: ['Notes and gratitude'], style: 'heading' }, { cells: ['', '_'.repeat(60)] }, { cells: ['', '_'.repeat(60)] })
+  return { title: d.date, cols: [{ align: 'l' }, { align: 'l', width: 13.5 }], rows, color: d.color }
+}
+
+// A week's journal page: the goals, each day's plans with its habits to tick.
+function weekJournalTable(d: WeekJournalData): TableSpec {
+  const habits = d.habits.split(',').map(x => x.trim()).filter(Boolean).slice(0, 5)
+  const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+  const rows: TableRow[] = []
+  for (let i = 0; i < Math.max(0, Math.min(6, d.goals)); i++) rows.push({ cells: [i ? '' : 'Goals', `☐ ${'_'.repeat(34)}`, ...habits.map(() => '')] })
+  for (const day of days) rows.push({ cells: [day, '_'.repeat(38), ...habits.map(() => '☐')] })
+  rows.push({ cells: ['Review', '_'.repeat(38), ...habits.map(() => '')], style: 'muted' })
+  return { title: d.week, cols: [{ align: 'l' }, { align: 'l', width: 8.5 }, ...habits.map(() => ({ align: 'c' as const }))], header: ['', 'Plans', ...habits], rows, color: d.color }
+}
+
+// Tickets, ten to an A4 sheet (95 x 54 mm), each with a stub to tear off
+// and the same number on both: a concert's, or a raffle's with the
+// buyer's name and phone on the stub.
+const TICKET = { cols: 2, rows: 5, w: 95, h: 54, left: 10, top: 13.5, stub: 30 }
+export const ticketNumbers = (d: TicketsData): number[] => Array.from({ length: Math.max(1, Math.min(500, Math.round(d.count))) }, (_, i) => Math.round(d.first) + i)
+const ticketNo = (n: number) => `No. ${String(n).padStart(3, '0')}`
+function ticketsLatex(d: TicketsData): string {
+  const per = TICKET.cols * TICKET.rows, nums = ticketNumbers(d), pages: string[][] = []
+  for (let p = 0; p < nums.length; p += per) {
+    pages.push(nums.slice(p, p + per).flatMap((n, i) => {
+      const c = i % TICKET.cols, r = Math.floor(i / TICKET.cols), x = TICKET.left + c * TICKET.w, y = TICKET.top + r * TICKET.h
+      const corner = `([xshift=${mm(x)},yshift=-${mm(y)}]current page.north west)`
+      const stub = d.style === 'raffle'
+        ? `{\\bfseries\\color{kOt}${ticketNo(n)}}\\\\[2mm]{\\scriptsize Name\\\\[3mm]\\rule{24mm}{0.3pt}\\\\[1mm]Phone\\\\[3mm]\\rule{24mm}{0.3pt}}`
+        : `{\\bfseries\\color{kOt}${ticketNo(n)}}\\\\[2mm]{\\scriptsize ${tex(d.event)}\\\\${tex(d.price)}}`
+      const main = d.style === 'raffle'
+        ? `{\\large\\bfseries\\color{kOt}${tex(d.event)}}\\\\[1mm]{\\small Raffle ticket ${ticketNo(n)}}\\\\[2mm]{\\footnotesize Draw: ${tex(d.when)}\\\\${tex(d.where)}}\\\\[2mm]{\\bfseries ${tex(d.price)}}`
+        : `{\\large\\bfseries\\color{kOt}${tex(d.event)}}\\\\[2mm]{\\footnotesize ${tex(d.when)}\\\\${tex(d.where)}}\\\\[2mm]{\\bfseries ${tex(d.price)}}\\hfill{\\small ${ticketNo(n)}}`
+      return [`\\draw[gray!45,line width=0.3pt] ${corner} rectangle ++(${mm(TICKET.w)},-${mm(TICKET.h)});`,
+        `\\fill[kOt] ${corner} rectangle ++(${mm(TICKET.w)},-2mm);`,
+        `\\draw[gray!70,dashed,line width=0.4pt] ([xshift=${mm(x + TICKET.stub)},yshift=-${mm(y + 2)}]current page.north west) -- ++(0,-${mm(TICKET.h - 2)});`,
+        at(x + 3, y + 6, TICKET.stub - 5, stub), at(x + TICKET.stub + 4, y + 7, TICKET.w - TICKET.stub - 8, main)]
+    }))
+  }
+  return ownPages(A4[0], A4[1], pages).replace('\\begingroup', `\\begingroup\\definecolor{kOt}{HTML}{${hex(d.color)}}`)
+}
+function ticketsDrawing(d: TicketsData): Drawing {
+  const C = hex(d.color), W = A4[0] / 10, H = A4[1] / 10
+  const nums = ticketNumbers(d)
+  const shapes: Shape[] = [{ t: 'rect', x: 0, y: 0, w: W, h: H, fill: 'FFFFFF', stroke: 'BBBBBB', lw: 0.5 }]
+  for (let i = 0; i < TICKET.cols * TICKET.rows; i++) {
+    const n = nums[i]
+    if (n === undefined) break
+    const c = i % TICKET.cols, r = Math.floor(i / TICKET.cols), x = (TICKET.left + c * TICKET.w) / 10, top = H - (TICKET.top + r * TICKET.h) / 10
+    const sx = x + TICKET.stub / 10
+    shapes.push({ t: 'rect', x, y: top - TICKET.h / 10, w: TICKET.w / 10, h: TICKET.h / 10, stroke: 'C8C8C8', lw: 0.4 },
+      { t: 'rect', x, y: top - 0.2, w: TICKET.w / 10, h: 0.2, fill: C },
+      { t: 'line', pts: [[sx, top - 0.2], [sx, top - TICKET.h / 10]], stroke: '999999', lw: 0.4, dash: true } as Shape,
+      text(x + 0.3, top - 0.8, ticketNo(n), { anchor: 'west', size: 8, bold: true, color: C }),
+      text(x + 0.3, top - 1.3, d.style === 'raffle' ? 'Name ______' : clip(d.event, 16), { anchor: 'west', size: 5.5, color: GREY }),
+      text(sx + 0.4, top - 0.9, clip(d.event, 30), { anchor: 'west', size: 10, bold: true, color: C }),
+      text(sx + 0.4, top - 1.6, d.style === 'raffle' ? `Raffle ticket ${ticketNo(n)}` : clip(d.when, 44), { anchor: 'west', size: 6.5, color: INK }),
+      text(sx + 0.4, top - 2.1, clip(d.style === 'raffle' ? `Draw: ${d.when}` : d.where, 44), { anchor: 'west', size: 6.5, color: INK }),
+      text(sx + 0.4, top - 3.2, d.price, { anchor: 'west', size: 9, bold: true, color: INK }))
+  }
+  return { w: W, h: H, shapes }
+}
+
 // The mail merge: the recipients, and a mark where the merged part of the
 // document begins (serializer.ts repeats what follows it for each one).
 export const MERGE_MARK = '%kTeX-mail-merge\n'
@@ -1259,6 +1405,13 @@ export function officeRender(kind: OfficeKind, data: unknown): OfficeOut {
     case 'fintable': return { table: finTable(d) }
     case 'invoice': return { table: invoiceTable(d) }
     case 'quote': return { table: quoteTable(d) }
+    case 'memo': return { table: memoTable(d) }
+    case 'purchase': return { table: purchaseTable(d) }
+    case 'pricelist': return { table: priceListTable(d) }
+    case 'rota': return { table: rotaTable(d) }
+    case 'dayjournal': return { table: dayJournalTable(d) }
+    case 'weekjournal': return { table: weekJournalTable(d) }
+    case 'tickets': return { drawing: ticketsDrawing(d), latex: ticketsLatex(d) }
     case 'expenses': return { table: expensesTable(d) }
     case 'timesheet': return { table: timesheetTable(d) }
     case 'orgchart': return { drawing: orgChartDrawing(d) }
@@ -1322,9 +1475,10 @@ export function officePackages(kinds: Set<string>): string[] {
   if (!used.length) return pk
   pk.push('xcolor')
   if (used.some(k => officeRender(k, OFFICE_DEFAULTS[k]).table)) pk.push('booktabs', 'array', 'colortbl')
-  if (used.some(k => { const o = officeRender(k, OFFICE_DEFAULTS[k]); return o.drawing && !o.latex }) || ['labels', 'envelope', 'cards'].some(k => kinds.has(k))) pk.push('tikz')
+  if (used.some(k => { const o = officeRender(k, OFFICE_DEFAULTS[k]); return o.drawing && !o.latex }) || ['labels', 'envelope', 'cards', 'tickets'].some(k => kinds.has(k))) pk.push('tikz')
   if (kinds.has('formfields')) pk.push('hyperref')
   if (kinds.has('compare')) pk.push('amssymb', 'amsmath')
+  if (kinds.has('dayjournal') || kinds.has('weekjournal')) pk.push('amssymb')
   if (kinds.has('contactline')) pk.push('fontawesome5')
   if (kinds.has('epigraph')) pk.push('epigraph')
   if (kinds.has('poem')) pk.push('verse')
