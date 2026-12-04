@@ -12,11 +12,19 @@ const FAMILY: Record<string, string> = { sans: ` font-family="'KTeX LMSans10', '
 // Ids of the masks and arcs, unique on the page.
 let uid = 0
 
+// hex mixed with `to` (w = 0: hex, 1: to).
+function mixHex(hex: string, w: number, to: string): string {
+  const a = parseInt(hex, 16), b = parseInt(to, 16)
+  return [16, 8, 0].map(sh => Math.round(((a >> sh) & 255) * (1 - w) + ((b >> sh) & 255) * w).toString(16).padStart(2, '0')).join('').toUpperCase()
+}
+
 export function drawingSvgInner(d: Drawing, base = '/'): string {
   const H = d.h
   const Y = (y: number) => H - y
   const c = (h?: string) => (h ? '#' + h.replace('#', '') : 'none')
   const out: string[] = []
+  // Gradients of shaded balls, one per colour.
+  const defs: string[] = [], balls = new Map<string, string>()
   const pt = (a: number, r: number, x: number, y: number) => [x + r * Math.cos(a * Math.PI / 180), Y(y + r * Math.sin(a * Math.PI / 180))]
   for (const s of d.shapes) {
     switch (s.t) {
@@ -40,6 +48,19 @@ export function drawingSvgInner(d: Drawing, base = '/'): string {
         out.push(`<polygon points="${s.pts.map(([x, y]) => `${x},${Y(y)}`).join(' ')}" fill="${c(s.fill)}" stroke="${c(s.stroke)}" stroke-width="${(s.lw ?? 0.5) / 28.35}" stroke-linejoin="round"/>`)
         break
       case 'circle':
+        if (s.ball && s.fill) {
+          // As TikZ's ball shading: a white highlight up and left, the
+          // colour, darkening to near black at the rim.
+          const h = s.fill.replace('#', '').toUpperCase()
+          let id = balls.get(h)
+          if (!id) {
+            id = `kball${++uid}`
+            balls.set(h, id)
+            defs.push(`<radialGradient id="${id}" cx="0.5" cy="0.5" r="0.5" fx="0.36" fy="0.3"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.12" stop-color="#${mixHex(h, 0.75, 'FFFFFF')}"/><stop offset="0.5" stop-color="#${h}"/><stop offset="0.85" stop-color="#${mixHex(h, 0.45, '000000')}"/><stop offset="1" stop-color="#${mixHex(h, 0.7, '000000')}"/></radialGradient>`)
+          }
+          out.push(`<circle cx="${s.x}" cy="${Y(s.y)}" r="${s.r}" fill="url(#${id})" stroke="${c(s.stroke)}" stroke-width="${(s.lw ?? 0.6) / 28.35}"/>`)
+          break
+        }
         out.push(`<circle cx="${s.x}" cy="${Y(s.y)}" r="${s.r}" fill="${c(s.fill)}" stroke="${c(s.stroke)}" stroke-width="${(s.lw ?? 0.6) / 28.35}"/>`)
         break
       case 'text': {
@@ -104,7 +125,7 @@ export function drawingSvgInner(d: Drawing, base = '/'): string {
       }
     }
   }
-  return out.join('')
+  return (defs.length ? `<defs>${defs.join('')}</defs>` : '') + out.join('')
 }
 
 // The whole <svg> element as text, sized in cm.

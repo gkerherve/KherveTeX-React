@@ -417,6 +417,24 @@ function scene(atoms: Atom[], bonds: [number, number][], edges: [V3, V3][], o: {
   const wire = o.style === 'wireframe'
   // Wireframe: thin lines, a little over a point whatever the size.
   const stick = wire ? 2 : (o.style === 'sticks' ? 0.12 : 0.09) * s * pt * 2
+  // A bond's half as a lit cylinder: a dark rim, the colour, then paler
+  // and narrower strokes shifted towards the light (top left), so it
+  // looks round, smoothly, at any size.
+  const tube = (ax: number, ay: number, bx: number, by: number, c: string): Shape[] => {
+    const L = Math.hypot(bx - ax, by - ay) || 1
+    let nx = -(by - ay) / L, ny = (bx - ax) / L
+    if (nx - ny > 0) { nx = -nx; ny = -ny }   // the side facing up and left
+    const w = stick / pt
+    const layer = (k: number, off: number, col: string): Shape => ({ t: 'line', pts: [[ax + nx * w * off, ay + ny * w * off], [bx + nx * w * off, by + ny * w * off]], stroke: col, lw: stick * k })
+    return [
+      { t: 'line', pts: [[ax, ay], [bx, by]], stroke: mix(c, 0.6, '000000'), lw: stick + 0.5 },
+      layer(1, 0, mix(c, 0.25, '000000')),
+      layer(0.8, 0.06, c),
+      layer(0.55, 0.12, mix(c, 0.25)),
+      layer(0.32, 0.17, mix(c, 0.5)),
+      layer(0.12, 0.2, mix(c, 0.8)),
+    ]
+  }
   for (const [i, j] of bonds) {
     if (o.style === 'spacefill') break
     const z = (depth(rel(atoms[i].p)) + depth(rel(atoms[j].p))) / 2
@@ -426,8 +444,7 @@ function scene(atoms: Atom[], bonds: [number, number][], edges: [V3, V3][], o: {
     const half = (x: number, y: number, el: string): Shape[] => wire
       // Wireframe: one line per half, white atoms (H) a light grey so they show.
       ? [{ t: 'line', pts: [[X(x), Y(y)], [X(mx), Y(my)]], stroke: lightness(colorOf(el)) > 0.85 ? 'B4B4B4' : colorOf(el), lw: stick }]
-      : [{ t: 'line', pts: [[X(x), Y(y)], [X(mx), Y(my)]], stroke: mix(colorOf(el), 0.45, '000000'), lw: stick + 0.8 },
-        { t: 'line', pts: [[X(x), Y(y)], [X(mx), Y(my)]], stroke: colorOf(el) === 'FFFFFF' ? 'E8E8E8' : colorOf(el), lw: stick }]
+      : tube(X(x), Y(y), X(mx), Y(my), colorOf(el) === 'FFFFFF' ? 'E8E8E8' : colorOf(el))
     items.push({ z, shapes: [...half(ax, ay, atoms[i].el), ...half(bx, by, atoms[j].el)] })
   }
   const bonded = new Set(bonds.flat())
@@ -444,10 +461,8 @@ function scene(atoms: Atom[], bonds: [number, number][], edges: [V3, V3][], o: {
       items.push({ z: depth(rel(a.p)) + 0.01, shapes: sh })
       return
     }
-    const shapes: Shape[] = [{ t: 'circle', x, y, r, fill: c, stroke: mix(c, 0.55, '000000'), lw: 0.5 },
-      // The light on it: a paler disc up and left, a white glint.
-      { t: 'circle', x: x - r * 0.25, y: y + r * 0.25, r: r * 0.55, fill: mix(c, 0.35) },
-      { t: 'circle', x: x - r * 0.38, y: y + r * 0.38, r: r * 0.2, fill: mix(c, 0.8) }]
+    // A sphere lit from the top left (smooth shading, page and PDF).
+    const shapes: Shape[] = [{ t: 'circle', x, y, r, fill: c, stroke: mix(c, 0.6, '000000'), lw: 0.3, ball: true }]
     if (o.labels && r > 0.12) shapes.push({ t: 'text', x, y, s: a.el, size: Math.max(5, Math.min(10, r * 14)), bold: true, color: (o.mono ? lightness(c) > 0.55 : ['FFFFFF', 'FFC832', 'F0C8A0', '90E050', '1FF01F', 'D9FFFF', '8AFF00', '3DFF00', 'FFD123', 'C0C0C0', 'BFC2C7'].includes(c)) ? '222222' : 'FFFFFF' })
     items.push({ z: depth(rel(a.p)), shapes })
   })
@@ -458,7 +473,7 @@ function scene(atoms: Atom[], bonds: [number, number][], edges: [V3, V3][], o: {
     let x = 0.2
     for (const el of els) {
       const c = colorOf(el)
-      shapes.push({ t: 'circle', x: x + 0.18, y: 0.35, r: 0.16, fill: c, stroke: mix(c, 0.55, '000000'), lw: 0.4 },
+      shapes.push({ t: 'circle', x: x + 0.18, y: 0.35, r: 0.16, fill: c, stroke: mix(c, 0.6, '000000'), lw: 0.3, ball: true },
         { t: 'text', x: x + 0.45, y: 0.35, s: el, size: 8, color: '333333', anchor: 'west' })
       x += 0.55 + el.length * 0.18 + 0.4
     }

@@ -7,7 +7,9 @@ export type Shape =
   | { t: 'rect'; x: number; y: number; w: number; h: number; fill?: string; stroke?: string; lw?: number; r?: number }
   | { t: 'line'; pts: [number, number][]; stroke: string; lw?: number; dash?: boolean; arrow?: boolean }
   | { t: 'poly'; pts: [number, number][]; fill: string; stroke?: string; lw?: number }
-  | { t: 'circle'; x: number; y: number; r: number; fill?: string; stroke?: string; lw?: number }
+  // ball: shaded as a sphere lit from the top left (TikZ's ball shading in
+  // the PDF, a radial gradient on the page) in the fill colour.
+  | { t: 'circle'; x: number; y: number; r: number; fill?: string; stroke?: string; lw?: number; ball?: boolean }
   // tex: the LaTeX to typeset instead of s (math, Greek), unescaped; s is what the editor shows.
   // font / italic / pt (an exact size, not rounded to LaTeX's sizes) and
   // fx (outline, shadow, a colour per letter, along an arc of radius
@@ -59,6 +61,11 @@ export function drawingTikz(d: Drawing): string {
         body.push(`\\path[fill=${col(s.fill)}${s.stroke ? `,draw=${col(s.stroke)},line width=${f(s.lw ?? 0.5)}pt` : ''}] ${s.pts.map(([x, y]) => `(${f(x)},${f(y)})`).join(' -- ')} -- cycle;`)
         break
       case 'circle':
+        if (s.ball && s.fill) {
+          body.push(`\\shade[ball color=${col(s.fill)}] (${f(s.x)},${f(s.y)}) circle (${f(s.r)});`)
+          if (s.stroke) body.push(`\\draw[${col(s.stroke)},line width=${f(s.lw ?? 0.6)}pt] (${f(s.x)},${f(s.y)}) circle (${f(s.r)});`)
+          break
+        }
         body.push(`\\path[${[s.fill ? `fill=${col(s.fill)}` : '', s.stroke ? `draw=${col(s.stroke)},line width=${f(s.lw ?? 0.6)}pt` : ''].filter(Boolean).join(',')}] (${f(s.x)},${f(s.y)}) circle (${f(s.r)});`)
         break
       case 'text': {
