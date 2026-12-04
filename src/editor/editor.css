@@ -1182,6 +1182,8 @@ pre.kt-raw-widget.ProseMirror-selectednode + p > .kt-widget-wrap .kt-widget-tag,
    (\arraystretch), \tabcolsep 5pt, booktabs' room around its rules; the
    title \large over a \smallskip, the details at the body's size. */
 .kt-o-table { font-size: 0.91em; margin: -2px 0 -7px; }
+.kt-o-toggle { cursor: pointer; }
+.kt-o-toggle:hover { background: color-mix(in srgb, var(--kO) 14%, white); border-radius: 3px; }
 .kt-o-wl { display: inline-block; width: calc(100% - 2.5em); border-bottom: 0.6px solid #666; vertical-align: baseline; height: 0.9em; }
 .kt-widget-agenda .kt-o-table { margin: -8px 0 2px; }
 /* Drawings whose printed box differs from the drawn one (axis labels, a chemfig's depth). */

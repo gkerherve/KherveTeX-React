@@ -3,12 +3,13 @@
 // drawing as SVG.
 import { OFFICE_KINDS, officeRender, type OfficeKind, type TableSpec } from '../core/office.ts'
 import { drawingSvg } from './widgetView.ts'
+import { t as tx } from '../i18n/index.ts'
 import { rubricElement } from './rubricView.ts'
 import type { CvSectionData } from '../core/office.ts'
 
 export const isOfficeKind = (k: string): k is OfficeKind => (OFFICE_KINDS as readonly string[]).includes(k)
 
-function table(t: TableSpec): HTMLElement {
+function table(t: TableSpec, onCell?: (row: number, col: number) => void): HTMLElement {
   const C = '#' + t.color
   const box = document.createElement('div')
   box.className = 'kt-o-table'
@@ -46,6 +47,13 @@ function table(t: TableSpec): HTMLElement {
       if (r.colors?.[i]) td.style.color = '#' + r.colors[i]
       // A comparison's tick and cross, coloured as printed.
       if (c === '✓') { td.style.color = '#2E7D32'; td.style.fontWeight = '700' } else if (c === '✗') td.style.color = '#C62828'
+      // A cell a click changes (an attendance mark), as a checklist's box.
+      if (onCell && r.toggles?.[i] && r.src !== undefined) {
+        const src = r.src
+        td.classList.add('kt-o-toggle')
+        td.title = tx('Click: present, absent, late, empty')
+        td.addEventListener('mousedown', ev => { ev.preventDefault(); ev.stopPropagation(); onCell(src, i) })
+      }
     })
   }
   box.appendChild(tb)
@@ -58,7 +66,7 @@ function table(t: TableSpec): HTMLElement {
   return box
 }
 
-export function officeView(body: HTMLElement, kind: OfficeKind, data: unknown) {
+export function officeView(body: HTMLElement, kind: OfficeKind, data: unknown, onCell?: (row: number, col: number) => void) {
   // A CV section: drawn as curve prints its rubric, the title of each
   // entry in bold.
   if (kind === 'cvsection') {
@@ -72,6 +80,6 @@ export function officeView(body: HTMLElement, kind: OfficeKind, data: unknown) {
     return
   }
   const o = officeRender(kind, data)
-  if (o.table) body.appendChild(table(o.table))
+  if (o.table) body.appendChild(table(o.table, onCell))
   else if (o.drawing) body.appendChild(drawingSvg(o.drawing))
 }

@@ -302,7 +302,9 @@ const text = (x: number, y: number, s: string, o: Partial<Extract<Shape, { t: 't
 // ---------------------------------------------------------------- tables
 
 export type RowStyle = 'normal' | 'heading' | 'subtotal' | 'total' | 'muted'
-export interface TableRow { cells: string[]; style?: RowStyle; colors?: (string | undefined)[] }
+// src / toggles: the cells a click on the page changes (an attendance mark),
+// and the data row they belong to.
+export interface TableRow { cells: string[]; style?: RowStyle; colors?: (string | undefined)[]; src?: number; toggles?: boolean[] }
 export interface TableSpec {
   title?: string
   // Lines above the table: [left, right] blocks; the first line of each bold.
@@ -1301,10 +1303,17 @@ function readingListTable(d: ReadingListData): TableSpec {
   return { title: d.title, cols: [{ align: 'l', width: 4.5 }, { align: 'l', width: 8.5 }, { align: 'r' }], header: ['Author', 'Title', 'Year'], rows, color: d.color }
 }
 
+// An attendance mark, in the order a click goes through them.
+export const ATTEND_MARKS = ['', '✓', 'A', 'L']
+export function nextAttendMark(v: string): string { const i = ATTEND_MARKS.indexOf((v ?? '').trim()); return ATTEND_MARKS[(i + 1) % ATTEND_MARKS.length] }
 function attendanceTable(d: AttendanceData): TableSpec {
   const ss = list(d.sessions).slice(0, 12)
   return { title: d.title, cols: [{ align: 'l' }, ...ss.map(() => ({ align: 'c' as const }))], header: ['Student', ...ss],
-    rows: d.rows.filter(r => (r[0] ?? '').trim()).map(r => ({ cells: [r[0], ...ss.map(() => '☐')] })), note: 'Mark ✓ present, A absent, L late.', color: d.color }
+    rows: d.rows.flatMap((r, src) => ((r[0] ?? '').trim() ? [{
+      cells: [r[0], ...ss.map((_, i) => ATTEND_MARKS.includes((r[i + 1] ?? '').trim()) && (r[i + 1] ?? '').trim() ? (r[i + 1] ?? '').trim() : '☐')],
+      colors: [undefined, ...ss.map((_, i) => ({ A: BAD, L: 'E65100' } as Record<string, string>)[(r[i + 1] ?? '').trim()])],
+      src, toggles: [false, ...ss.map(() => true)],
+    }] : [])), note: 'Key: ✓ present, A absent, L late.', color: d.color }
 }
 
 // A seating plan: desks in rows and columns of pairs, the board at the

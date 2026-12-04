@@ -43,12 +43,12 @@ function svg(w: number, h: number, inner: string): SVGSVGElement {
   return s
 }
 
-export function widgetElement(w: Widget, opts: { select: () => void; remove: () => void; edit: () => void; toggle?: (i: number) => void }): HTMLElement {
+export function widgetElement(w: Widget, opts: { select: () => void; remove: () => void; edit: () => void; toggle?: (i: number) => void; cell?: (row: number, col: number) => void }): HTMLElement {
   const box = el('div', `kt-widget kt-widget-${w.kind}`)
   box.contentEditable = 'false'
   box.title = t('{0}: click to select (its tab opens), double-click to edit', t(WIDGET_NAMES[w.kind]))
   const body = el('div', 'kt-widget-body')
-  if (isOfficeKind(w.kind)) officeView(body, w.kind, w.data)
+  if (isOfficeKind(w.kind)) officeView(body, w.kind, w.data, opts.cell)
   else switch (w.kind) {
     case 'checklist': checklist(body, w.data as ChecklistData, opts.toggle); break
     case 'progress': progress(body, w.data as ProgressData); break
