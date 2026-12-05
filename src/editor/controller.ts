@@ -50,7 +50,7 @@ import { chapters, chaptersPlugin, foldedChapters } from './chapters.ts'
 import { editorKeymaps } from './keymap.ts'
 import { loadFonts, pdfFont, primaryFamily } from './latexFonts.ts'
 import { anchorTargets, normalizeForMatch, screenFontFor, type DocLayout, type PageAnchor, type PageGeometry } from './layout.ts'
-import { computeColumnSpacers, computeSpacers, refreshColumns, sameSpacers, type FloatAt, type PageStart, type PdfFloat } from './paginate.ts'
+import { computeColumnSpacers, computeSpacers, footNoteTop, refreshColumns, sameSpacers, type FloatAt, type PageStart, type PdfFloat } from './paginate.ts'
 import { layoutKey, layoutPlugin, widgetGuardPlugin, runInHitPlugin, pagesKey, pagesPlugin, type Spacer } from './plugins.ts'
 import { bibliographyPlugin } from './bibView.ts'
 import { moderncvPlugin } from './cvView.ts'
@@ -1185,7 +1185,8 @@ export class EditorController implements ViewHost {
         pdfPaged, own ? [] : this.pdfColumnStarts(),
         { notes: this.footnoteBoxes(geo).map(n => ({ pos: n.pos, height: n.height })) }, this.columnNudge)
       : computeSpacers(this.view, geo, this.flowEl, own ? [] : starts, pdfPaged, figuresFloat(this.meta), allStarts ? this.pdfPages : 0,
-        this.anchorsDoc === this.view.state.doc, pdfPaged ? this.pdfPages : 0, old, this.editedSincePdf(), own ? new Map() : this.floatPlaces())
+        this.anchorsDoc === this.view.state.doc, pdfPaged ? this.pdfPages : 0, old, this.editedSincePdf(), own ? new Map() : this.floatPlaces(),
+        /^tufte/i.test(this.meta.documentclass || '') ? [] : this.footnoteBoxes(geo).map(n => ({ pos: n.pos, height: n.height })))
     // Two layouts, each giving the other (a line on the edge of a sheet):
     // the breaks flip back and forth and never settle. Keep these and
     // finish, so the sheets are counted - before, the count of an earlier
@@ -1449,15 +1450,22 @@ export class EditorController implements ViewHost {
         }
       }
     }
-    for (const [sheet, items] of notes) {
-      const g = sheet < sheets - 1 ? gap / 2 : 0
-      let y = (sheet + 1) * H - g - geo.bottomPx + 4
-      out.push(`<div class="kt-fn-rule" style="left:${geo.leftPx}px;top:${y}px;width:${geo.widthPx * 0.3}px"></div>`)
-      for (const it of items) {
-        out.push(`<div class="kt-fn" style="left:${geo.leftPx}px;right:${geo.rightPx}px;top:${y + 2}px;`
-          + `font-family:${L.bodyChar.family};font-size:${small}px;line-height:${small * 1.407}px">`
-          + `<sup style="font-size:${small * 0.75}px">${it.n}</sup> ${esc(it.text)}</div>`)
-        y += small * 1.407
+    // One column: at the foot of the text area, as LaTeX sets them, each
+    // note wrapped to the text's width; the text on that sheet ends above
+    // them (computeSpacers keeps that room).
+    if (notes.size) {
+      const heights = new Map<number, number>()
+      this.footnoteBoxes(geo).forEach((b, i) => heights.set(i + 1, b.height))
+      for (const [sheet, items] of notes) {
+        const hs = items.map(it => heights.get(it.n) ?? small * 1.407 + 6)
+        let y = footNoteTop(geo, sheet, hs.reduce((a, h) => a + h, 0))
+        out.push(`<div class="kt-fn-rule" style="left:${geo.leftPx}px;top:${y}px;width:${(geo.widthPx - geo.leftPx - geo.rightPx) * 0.4}px"></div>`)
+        items.forEach((it, j) => {
+          out.push(`<div class="kt-fn" style="left:${geo.leftPx}px;right:${geo.rightPx}px;top:${y + 4}px;white-space:normal;text-align:justify;`
+            + `font-family:${L.bodyChar.family};font-size:${small}px;line-height:${small * 1.407}px">`
+            + `<sup style="font-size:${small * 0.75}px">${it.n}</sup> ${esc(it.text)}</div>`)
+          y += hs[j]
+        })
       }
     }
 

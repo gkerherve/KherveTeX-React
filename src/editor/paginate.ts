@@ -422,6 +422,13 @@ function forcePageStarts(units: Unit[], pageStarts: readonly PageStart[]): Map<n
 // fit in what is left of a sheet is taken out of the flow there, the text
 // after it filling the sheet, and drawn at the top of the next sheet, the
 // text there starting under it: where LaTeX puts it.
+// The footnotes at the foot of a sheet's text area: the top of the rule
+// over notes `h` px tall (paintOverlay draws them there).
+export const NOTE_SEP = 10
+export function footNoteTop(geo: PageGeometry, sheet: number, h: number): number {
+  return (sheet + 1) * geo.heightPx - geo.bottomPx - h - 4
+}
+
 export function computeSpacers(view: EditorView, geo: PageGeometry, page: HTMLElement,
   pageStarts: readonly PageStart[] = [], pdfPaged = false,
   floats = false,
@@ -453,7 +460,13 @@ export function computeSpacers(view: EditorView, geo: PageGeometry, page: HTMLEl
   // on that sheet, at its top, at its foot (the text there ending above
   // it), on a sheet of its own, or where it stands in the text - not
   // guessed. A figure without one is placed as below.
-  floatAt: ReadonlyMap<number, FloatAt> = new Map()): { spacers: Spacer[]; measure: PageMeasure } {
+  floatAt: ReadonlyMap<number, FloatAt> = new Map(),
+  // Each footnote's mark and the height of its note. LaTeX sets the notes
+  // at the foot of the text area of the page their mark is on, and the
+  // text there ends above them: a line that would run into them goes to
+  // the next sheet, even where the PDF's pages are followed (the editor's
+  // type a little taller than TeX's must not write over the notes).
+  notes: readonly { pos: number; height: number }[] = []): { spacers: Spacer[]; measure: PageMeasure } {
   const root = view.dom as HTMLElement
   const z = zoomOf(page) || 1
   // y from the top of the first sheet.
@@ -532,6 +545,22 @@ export function computeSpacers(view: EditorView, geo: PageGeometry, page: HTMLEl
   let shift = 0
   let k = 0
   let first = true
+  // The notes whose marks are in each unit: the unit starting last at or
+  // before the mark (a line unit starts where its line does).
+  const notesIn = new Map<number, number>()
+  for (const n of notes) {
+    let best = -1
+    units.forEach((u, j) => { if (u.pos <= n.pos && (best < 0 || u.pos >= units[best].pos)) best = j })
+    if (best >= 0) notesIn.set(best, (notesIn.get(best) ?? 0) + n.height)
+  }
+  const unitNotes = (i: number): number => notesIn.get(i) ?? 0
+  const noteH = new Map<number, number>()
+  // \skip\footins: between the text and the rule over the notes.
+  const noteSep = NOTE_SEP
+  const noteTop = (sheet: number, extra: number) => {
+    const h = (noteH.get(sheet) ?? 0) + extra
+    return h > 0 ? footNoteTop(geo, sheet, h) - noteSep : Infinity
+  }
   // Floating figures waiting for the top of the next sheet: where each is
   // drawn now (its top), its height and the space it gave up.
   let pending: { pos: number; top: number; box: number; lift: number }[] = []
@@ -637,6 +666,11 @@ export function computeSpacers(view: EditorView, geo: PageGeometry, page: HTMLEl
       return end <= contentBottom(k) + slack
     }
     let skip = 0
+    // The notes of the marks on this line: on this sheet, with the line.
+    const ownNotes = unitNotes(i)
+    // Running into the notes at this sheet's foot (its own, or those of
+    // the lines above it): the next sheet.
+    const intoNotes = !u.empty && !u.float && t > contentTop(k) + 1 && b > noteTop(k, ownNotes) + 0.5
     // Nothing printed on the sheet yet (empty lines, which the PDF leaves
     // out before a new page): a page break or chapter starts no new sheet,
     // as LaTeX's \newpage on an empty page does not.
@@ -656,6 +690,10 @@ export function computeSpacers(view: EditorView, geo: PageGeometry, page: HTMLEl
       // left-hand one before it stays blank.
       if (u.odd && !pageStarts.length && (k + 1 + skip) % 2 === 1) skip += 1
       want = contentTop(k + 1 + skip) + u.gap
+    } else if (intoNotes && !(u.forced && !first)) {
+      move = true
+      want = contentTop(k + 1)
+      ranOn = !!pdfPages || (bounded && k + 1 >= nextPage[i] - 1)
     } else if (b > contentBottom(k) + 0.5 && t > contentTop(k) + 1 && (typed || !fitsSlack())
       // PDF paging: only near the paper's edge, not into the bottom margin.
       && (pastEdge || typed || (!pdfPages
@@ -698,6 +736,7 @@ export function computeSpacers(view: EditorView, geo: PageGeometry, page: HTMLEl
       lag = 0
     }
     lag += ownLag
+    if (ownNotes) noteH.set(k, (noteH.get(k) ?? 0) + ownNotes)
     if (!u.empty) sheetText = true
     first = false
   })
