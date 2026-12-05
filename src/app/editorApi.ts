@@ -29,6 +29,15 @@ export interface EditorApi {
   findCount?(text: string, opts: { caseSensitive: boolean; wholeWord: boolean }): { index: number; count: number }
   // Scroll to the block holding this plain-text snippet (PDF → Visual sync).
   revealText(snippet: string): boolean
+  // Show in Code / PDF / Visual (core/sourceMap.ts): each top-level block
+  // (its model block, null for one the model drops, and the text it
+  // shows), the selection as a block and offsets in that text, and
+  // selecting such a place (scrolled to the middle, flashed).
+  syncBlocks?(): { blocks: (Block | null)[]; texts: string[] }
+  syncSelection?(): { block: number; from: number; to: number } | null
+  revealSync?(block: number, from: number, to: number): boolean
+  // Hand pending edits to the store now (the Code view reads it).
+  flush?(): void
   // The PDF page (1-based) a point of the page view shows, and how far
   // down that page it is (0..1), for the PDF to follow the text; null with
   // no page view.

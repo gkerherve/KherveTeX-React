@@ -198,6 +198,9 @@ export function showContextMenu(ed: EditorController, e: MouseEvent): boolean {
     { text: t('Paste'), run: () => { void runAction('paste') } },
     { text: t('Delete'), run: () => ed.run((s, d) => { d?.(s.tr.deleteSelection()); return true }), disabled: state.selection.empty },
     '-', { text: t('Select All'), run: () => { void runAction('select_all') } },
+    // The same place in the LaTeX and in the PDF (app/syncNav.ts).
+    '-', { text: t('Show in Code'), run: () => { void import('../app/syncNav.ts').then(m => m.visualToCode()) } },
+    { text: t('Show in PDF'), run: () => { void import('../app/syncNav.ts').then(m => m.visualToPdf()) } },
     '-', selectionHidden(state)
       ? { text: t('Compile again'), run: () => { void runAction('no_compile') } }
       : { text: t('Do not compile'), run: () => { void runAction('no_compile') } },

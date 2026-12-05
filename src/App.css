@@ -512,3 +512,10 @@
 
 /* "Page 3 of 12" in the status bar. */
 .sb-pages { flex: none; margin: 0 10px 0 6px; font-size: 12px; color: var(--text-muted, #666); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* Show in PDF: the place marked pulses, then stays lightly marked. */
+.pdf-mark { animation: pdf-mark-pulse 1.6s ease-out; }
+@keyframes pdf-mark-pulse {
+  0%, 30% { background: rgba(255, 190, 0, 0.75); outline-width: 2px; }
+  100% { background: rgba(255, 200, 0, 0.35); outline-width: 1px; }
+}

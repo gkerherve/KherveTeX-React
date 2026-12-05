@@ -45,7 +45,7 @@ export function PdfWindow() {
   return (
     <div className='pdf-panel' style={{ width: '100vw', height: '100vh', boxSizing: 'border-box' }}>
       <PdfView pdf={pdf} message={message} zoom={100} fit
-        onShowIn={(target, snippet) => post.current({ kind: 'show-in', target, snippet })} />
+        onShowIn={(target, hit) => post.current({ kind: 'show-in', target, hit })} />
     </div>
   )
 }

@@ -56,6 +56,7 @@ import { bibliographyPlugin } from './bibView.ts'
 import { moderncvPlugin } from './cvView.ts'
 import { isFreePoster, posterBackground, posterClass, posterPlugin } from './posterView.ts'
 import { showContextMenu } from './contextMenu.ts'
+import { revealSync, syncBlocks, syncSelection } from './syncPlace.ts'
 import { setRibbonWidgets } from './ribbonState.ts'
 import { SPELL_CURRENT, SPELL_REFRESH, spellCurrentPlugin, spellPlugin } from './spell.ts'
 import { grammarItems, misspellings, replaceWord } from './spellList.ts'
@@ -1758,6 +1759,10 @@ export class EditorController implements ViewHost {
       },
       replaceAll: (find, repl, opts) => C.replaceAll(find, repl, opts, this.view.state, tr => this.view.dispatch(tr)),
       revealText: snippet => this.revealText(snippet),
+      syncBlocks: () => syncBlocks(this.view),
+      syncSelection: () => syncSelection(this.view),
+      revealSync: (block, from, to) => revealSync(this.view, block, from, to),
+      flush: () => this.flushExport(),
       focus: () => this.view.focus(),
       misspellings: () => [...misspellings(this.view.state.doc, spellHighlighter()), ...grammarItems(this.view.state.doc, grammarChecker())]
         .sort((a, b) => a.start - b.start || a.end - b.end),

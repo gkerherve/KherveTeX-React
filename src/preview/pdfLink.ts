@@ -11,6 +11,7 @@ import { isTauri } from '../platform'
 import { setSetting, setting } from '../platform/settings'
 import { setCommandChecked } from '../ui/commands'
 import { showInFromPdf } from './PdfPanel'
+import type { PdfHit } from './PdfView'
 
 export const PDF_WINDOW_HASH = '#pdf-window'
 const LABEL = 'pdf'
@@ -29,7 +30,7 @@ export interface PdfUpdate {
 export type PdfWindowEvent =
   | { kind: 'ready' }
   | { kind: 'closed'; width: number; height: number }
-  | { kind: 'show-in'; target: 'visual' | 'code'; snippet: string }
+  | { kind: 'show-in'; target: 'visual' | 'code'; hit: PdfHit }
 
 let tauriWin: WebviewWindow | null = null
 let popup: Window | null = null
@@ -53,7 +54,7 @@ function send(): void {
 
 function onEvent(e: PdfWindowEvent): void {
   if (e.kind === 'ready') send()
-  else if (e.kind === 'show-in') showInFromPdf(e.target, e.snippet)
+  else if (e.kind === 'show-in') showInFromPdf(e.target, e.hit)
   else if (e.kind === 'closed') {
     setSetting('pdf_window_geometry', [e.width, e.height])
     open = false

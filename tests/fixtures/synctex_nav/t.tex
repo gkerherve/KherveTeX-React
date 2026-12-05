@@ -1,0 +1,41 @@
+\documentclass[12pt]{article}
+\usepackage[a4paper,top=2.5cm,bottom=2.5cm,left=2.5cm,right=2.5cm]{geometry}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{multicol}
+\usepackage{float}
+\usepackage{setspace}
+\providecommand{\Kstroke}{K\hspace{-0.55em}\raisebox{-0.5ex}{\rotatebox{40}{--}}\hspace{-0.1em}}
+\providecommand{\texorpdfstring}[2]{#1}
+\makeatletter
+\AtBeginDocument{%
+\@ifundefined{keyword}{\newenvironment{keyword}{\par\medskip\noindent\textbf{Keywords:}\ \def\sep{\unskip, }}{\par\medskip}}{}%
+\@ifundefined{abstract}{\newenvironment{abstract}{\par\begin{quote}\small\noindent\textbf{Abstract.}\ }{\end{quote}\par}}{}%
+\@ifundefined{table}{\newenvironment{table}[1][]{\par\begin{center}\def\caption##1{\par\textit{##1}\par}}{\end{center}\par}}{}%
+\@ifundefined{caption}{\newcommand{\caption}[2][]{\par{\centering #2\par}}}{}%
+}
+\providecommand{\kt@head}[2]{\par\medskip\noindent{#1#2}\par\nobreak\smallskip}
+\providecommand{\section}{\@ifstar{\kt@head\Large}{\kt@head\Large}}
+\providecommand{\subsection}{\@ifstar{\kt@head\large}{\kt@head\large}}
+\providecommand{\subsubsection}{\@ifstar{\kt@head\bfseries}{\kt@head\bfseries}}
+\providecommand{\addto}[2]{}
+\providecommand{\chaptername}{Chapter}
+\providecommand{\tablename}{Table}
+\providecommand{\figurename}{Figure}
+\providecommand{\headerps@out}{}
+\makeatother
+\begin{document}
+\section{Introduction}
+
+Alpha words alpha0 alpha1 alpha2 alpha3 alpha4 alpha5 alpha6 alpha7 alpha8 alpha9 alpha10 alpha11 alpha12 alpha13 alpha14 alpha15 alpha16 alpha17 alpha18 alpha19 alpha20 alpha21 alpha22 alpha23 alpha24 alpha25 alpha26 alpha27 alpha28 alpha29 alpha30 alpha31 alpha32 alpha33 alpha34 alpha35 alpha36 alpha37 alpha38 alpha39 alpha40 alpha41 alpha42 alpha43 alpha44 alpha45 alpha46 alpha47 alpha48 alpha49 alpha50 alpha51 alpha52 alpha53 alpha54 alpha55 alpha56 alpha57 alpha58 alpha59 end of alpha.
+
+\begin{itemize}
+  \item first bullet item here
+  \item second bullet item here
+\end{itemize}
+
+\section{Methods}
+
+Beta words beta0 beta1 beta2 beta3 beta4 beta5 beta6 beta7 beta8 beta9 beta10 beta11 beta12 beta13 beta14 beta15 beta16 beta17 beta18 beta19 beta20 beta21 beta22 beta23 beta24 beta25 beta26 beta27 beta28 beta29 beta30 beta31 beta32 beta33 beta34 beta35 beta36 beta37 beta38 beta39 beta40 beta41 beta42 beta43 beta44 beta45 beta46 beta47 beta48 beta49 beta50 beta51 beta52 beta53 beta54 beta55 beta56 beta57 beta58 beta59 end of beta.
+\end{document}

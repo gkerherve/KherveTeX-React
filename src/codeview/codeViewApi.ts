@@ -12,6 +12,11 @@ export interface CodeViewApi {
   replace(text: string, repl: string, o: FindOpts): { index: number; count: number }
   replaceAll(text: string, repl: string, o: FindOpts): number
   clearFind(): void
+  // Show in Code: select [from, to) of the LaTeX, centred and marked.
+  revealRange(from: number, to: number): boolean
+  // The LaTeX as it stands, and the selection in it.
+  text(): string
+  selection(): [number, number]
 }
 
 // Every match of `text` in `s`: [start, end] pairs.

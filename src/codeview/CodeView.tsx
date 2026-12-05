@@ -9,12 +9,10 @@
 // colours. Both wrap at the same width, as QPlainTextEdit wraps.
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { serializeFor, useCompileUi } from '../app/compile'
-import { editorApi } from '../app/editorApi'
+import { codeToPdf, codeToVisual } from '../app/syncNav'
 import { appStore, editDoc, replaceDoc, useApp } from '../app/store'
 import { importTex } from '../core/importers'
 import { ContextMenu, type ContextMenuState } from '../preview/ContextMenu'
-import { pdfApi } from '../preview/PdfView'
-import { setCommandChecked } from '../ui/commands'
 import { N_, t } from '../i18n'
 import { matchesOf, setCodeViewApi, type FindOpts } from './codeViewApi'
 import {
@@ -297,28 +295,42 @@ export function CodeView() {
   }, [readOnly])
   const clearFind = useCallback(() => { setHit([]); hitAt.current = null }, [])
 
+  // Show in Code: select [from, to), in the middle of the view, marked
+  // with the yellow band (a caret alone: its word is marked).
+  const revealRange = useCallback((from: number, to: number): boolean => {
+    const el = area.current, sc = scroller.current
+    if (!el || !sc) return false
+    const n = el.value.length
+    from = Math.max(0, Math.min(n, from)); to = Math.max(from, Math.min(n, to))
+    let a = from, b = to
+    if (a === b) {
+      while (a > 0 && /[\p{L}\p{N}]/u.test(el.value[a - 1])) a--
+      while (b < n && /[\p{L}\p{N}]/u.test(el.value[b])) b++
+      if (a === b) b = Math.min(n, a + 1)
+    }
+    el.focus({ preventScroll: true })
+    showHit([a, b])
+    el.setSelectionRange(from, to)
+    const c = caretXY(from)
+    sc.scrollTop = Math.max(0, c.top - sc.clientHeight / 2)
+    return true
+  }, [caretXY, showHit])
+  const textNow = useCallback(() => area.current?.value ?? '', [])
+  const selectionNow = useCallback((): [number, number] => {
+    const el = area.current
+    return el ? [el.selectionStart, el.selectionEnd] : [0, 0]
+  }, [])
+
   useEffect(() => {
-    const api = { scrollToSnippet, cursorSnippet: snippet, find, replace, replaceAll, clearFind }
+    const api = { scrollToSnippet, cursorSnippet: snippet, find, replace, replaceAll, clearFind, revealRange, text: textNow, selection: selectionNow }
     setCodeViewApi(api)
     return () => setCodeViewApi(null)
-  }, [scrollToSnippet, snippet, find, replace, replaceAll, clearFind])
+  }, [scrollToSnippet, snippet, find, replace, replaceAll, clearFind, revealRange, textNow, selectionNow])
 
-  // MainWindow._nav_latex_to_formatted / _nav_latex_to_pdf.
-  const showInVisual = () => {
-    const s = snippet()
-    if (s && editorApi()?.revealText(s)) appStore().set({ tab: 'visual' })
-  }
-  const showInPdf = () => {
-    const s = snippet()
-    if (!s) return
-    const st = appStore().get()
-    // _show_side_tab: bring the side panel back if the PDF is hidden.
-    if (st.layout !== 'side' && st.layout !== 'window') {
-      appStore().set({ layout: 'side', autoCompile: true })
-      setCommandChecked('side_by_side', true)
-    }
-    setTimeout(() => void pdfApi()?.findText(s), 50)
-  }
+  // MainWindow._nav_latex_to_formatted / _nav_latex_to_pdf: the place
+  // under the caret (or the selection), exactly (syncNav.ts).
+  const showInVisual = () => { const [a, b] = selectionNow(); void codeToVisual(textNow(), a, b) }
+  const showInPdf = () => { const [a, b] = selectionNow(); void codeToPdf(textNow(), a, b) }
 
   const exec = (cmd: string) => () => {
     area.current?.focus()

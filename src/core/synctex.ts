@@ -302,3 +302,38 @@ export function floatPlaces(data: SyncData, tag: number, source: string, blocks:
     return { page: reg.page, where: 'here' }
   })
 }
+
+// Reverse search: the input line of `tag` that set the text at (x, y) of
+// page `page` (1-based; PDF points from the top left). Only the boxes of
+// printed lines count (all they print from one line): the one holding
+// the point, else the nearest (between two lines, the page's own boxes
+// would answer with the line the page was shipped at). null: no box.
+export function lineAt(data: SyncData, tag: number, page: number, x: number, y: number): number | null {
+  const boxes = data.pages[page - 1]
+  if (!boxes) return null
+  const prints = (b: SyncBox) => !b.rule && b.width > 0.01 && b.bottom - b.top > 0.01
+  let best: { line: number; score: number } | null = null
+  // A line of text: what it holds that prints comes from its own line.
+  const uniform = (b: SyncBox): boolean => b.kids.every(k => !prints(k) || (k.tag === b.tag && k.line === b.line && uniform(k)))
+  const visit = (b: SyncBox) => {
+    if (prints(b) && b.tag === tag && b.line > 0 && uniform(b)) {
+      const dx = x < b.x ? b.x - x : x > b.x + b.width ? x - b.x - b.width : 0
+      const dy = y < b.top ? b.top - y : y > b.bottom ? y - b.bottom : 0
+      const score = dy * 4 + dx
+      if (!best || score < best.score) best = { line: b.line, score }
+    }
+    b.kids.forEach(visit)
+  }
+  boxes.forEach(visit)
+  return (best as { line: number } | null)?.line ?? null
+}
+
+// The input tag of the main .tex file `texPath`, as pageStarts finds it.
+export function mainTag(data: SyncData, texPath: string): number | undefined {
+  const main = texPath.replace(/\\/g, '/').split('/').pop()!.toLowerCase()
+  const dir = texPath.replace(/\\/g, '/').split('/').slice(0, -1).join('/').toLowerCase()
+  return [...data.inputs].find(([, p]) => {
+    const q = p.replace(/\\/g, '/').toLowerCase()
+    return q.endsWith('/' + main) || q === main || q === `./${main}` || q === `${dir}/${main}`
+  })?.[0]
+}
