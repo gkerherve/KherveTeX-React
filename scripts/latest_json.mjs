@@ -22,6 +22,8 @@ const PLATFORMS = [
   // install would fetch the AppImage and fail to install it.
   [/(amd64|x86_64)\.AppImage$/i, ['linux-x86_64-appimage']],
   [/(amd64|x86_64)\.deb$/i, ['linux-x86_64-deb']],
+  // Raspberry Pi (arm64): the .deb only.
+  [/(arm64|aarch64)\.deb$/i, ['linux-aarch64-deb']],
 ]
 const REQUIRED = ['windows-x86_64', 'darwin-aarch64']
 

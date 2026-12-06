@@ -125,6 +125,12 @@ jobs:
             runner: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
             bundles: appimage,deb
+          # Raspberry Pi (64-bit Raspberry Pi OS): the .deb, built natively
+          # on GitHub's arm64 runner (free on a public repo).
+          - name: Linux arm64
+            runner: ubuntu-22.04-arm
+            target: aarch64-unknown-linux-gnu
+            bundles: deb
           - name: macOS Apple Silicon
             runner: macos-latest
             target: aarch64-apple-darwin
@@ -182,6 +188,11 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
+          # The archived Python script fetches the x86_64 Linux tectonic only:
+          # on arm64 Linux, the aarch64 one.
+          if [ "$RUNNER_OS" = Linux ] && [ "$(uname -m)" = aarch64 ]; then
+            sed -i 's/return "x86_64-unknown-linux-musl"/return "aarch64-unknown-linux-musl"/' packaging/fetch_tectonic.py
+          fi
           python packaging/fetch_tectonic.py --warm
 
       - uses: actions/setup-node@v4
@@ -230,15 +241,17 @@ jobs:
         run: |
           set -euo pipefail
           B=src-tauri/target/${{ matrix.target }}/release/bundle
-          ls -la $B/appimage $B/deb
-          ls $B/appimage/*.AppImage $B/appimage/*.AppImage.sig $B/deb/*.deb $B/deb/*.deb.sig
+          # The arm64 (Raspberry Pi) leg builds the .deb only.
+          FILES="$B/deb/*.deb $B/deb/*.deb.sig"
+          case "${{ matrix.bundles }}" in *appimage*) FILES="$B/appimage/*.AppImage $B/appimage/*.AppImage.sig $FILES";; esac
+          ls -la $FILES
           dpkg -c $B/deb/*.deb > deb.txt
           grep -c tectonic_cache deb.txt
           grep 'bin/tectonic' deb.txt
           # The updater needs both signed bundles (linux-x86_64-appimage and
           # -deb in latest.json): upload any the action left out.
           HAVE=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets" --paginate --jq '.[].name')
-          for f in $B/appimage/*.AppImage $B/appimage/*.AppImage.sig $B/deb/*.deb $B/deb/*.deb.sig; do
+          for f in $FILES; do
             n=$(basename "$f")
             if ! grep -qxF "$n" <<<"$HAVE"; then
               gh api --method POST -H "Content-Type: application/octet-stream" --input "$f" \

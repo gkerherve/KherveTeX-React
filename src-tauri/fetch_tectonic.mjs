@@ -43,7 +43,7 @@ function hostTriple() {
   } catch { /* no rustc on PATH: derive it */ }
   if (process.platform === 'win32') return 'x86_64-pc-windows-msvc'
   if (process.platform === 'darwin') return `${process.arch === 'arm64' ? 'aarch64' : 'x86_64'}-apple-darwin`
-  return 'x86_64-unknown-linux-gnu'
+  return `${process.arch === 'arm64' ? 'aarch64' : 'x86_64'}-unknown-linux-gnu`
 }
 
 // `tauri build --target <triple>` tells its beforeBuildCommand which one.
@@ -54,7 +54,8 @@ const targetTriple = () => process.env.TAURI_ENV_TARGET_TRIPLE || hostTriple()
 function releaseTarget(triple) {
   if (triple.includes('windows')) return ['x86_64-pc-windows-msvc', 'zip']
   if (triple.includes('apple')) return [triple, 'tar.gz']
-  return ['x86_64-unknown-linux-musl', 'tar.gz']
+  // aarch64 Linux (Raspberry Pi): tectonic's aarch64 musl build.
+  return [`${triple.startsWith('aarch64') ? 'aarch64' : 'x86_64'}-unknown-linux-musl`, 'tar.gz']
 }
 
 function version(exe) {
