@@ -19,6 +19,17 @@
         "5181"
       ],
       "port": 5181
+    },
+    {
+      "name": "ktex-elements",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "--port",
+        "5192",
+        "--strictPort"
+      ],
+      "port": 5192
     }
   ]
 }

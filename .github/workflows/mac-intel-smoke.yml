@@ -1,4 +1,4 @@
-# Smoke-test a published Intel Mac DMG on a real Intel Mac (macos-13).
+# Smoke-test a published Intel Mac DMG on a real Intel Mac (macos-15-intel).
 #
 # release.yml builds the Intel app on the Apple Silicon runner, where it
 # cannot run. This takes the DMG as users download it from the release,
@@ -17,7 +17,7 @@ on:
 
 jobs:
   smoke:
-    runs-on: macos-13
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
         with:
