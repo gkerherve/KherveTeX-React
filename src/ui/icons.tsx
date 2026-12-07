@@ -1892,42 +1892,14 @@ export function ColorSwatch({ arg = '#ffeb3b', size = 16 }: IconProps) {
   )
 }
 
-// ----- app icon: "kTeX" above a page bearing the LaTeX logo -----
+// ----- app icon: the Kherve family icon kCAD set — a steel-grey blackboard
+// with a chalk integral on kTeX's blue, "kTeX" in bold white beneath
+// (public/icon.png, the same picture as src-tauri/icons) -----
 
 export function AppIcon({ size = 24 }: IconProps) {
-  const sz = 100
-  const m = sz * 0.06
-  const radius = sz * 0.22
-  const w = sz - 2 * m
-  const h = w
-  const pw = w * 0.54
-  const ph = h * 0.48
-  const px = m + (w - pw) / 2
-  const py = m + h * 0.45
-  const fold = pw * 0.22
   return (
-    <svg className='kicon' width={size} height={size} viewBox='0 0 100 100'
-      aria-hidden='true'>
-      <rect x={m} y={m} width={w} height={h} rx={radius} fill='#1a6dd8'
-        stroke='#155bb5' strokeWidth={2} />
-      <text x={50} y={m + h * 0.05 + h * 0.165} textAnchor='middle'
-        dominantBaseline='central' fontFamily={SANS} fontWeight={700}
-        fontSize={27} fill='#ffffff'>kTeX</text>
-      <path d={`M${px},${py} L${px + pw - fold},${py} L${px + pw},${py + fold}
-        L${px + pw},${py + ph} L${px},${py + ph} Z`} fill='#ffffff'
-        stroke='#cfd6e0' strokeWidth={1.2} />
-      <path d={`M${px + pw - fold},${py} L${px + pw - fold},${py + fold}
-        L${px + pw},${py + fold}`} fill='none' stroke='#cfd6e0'
-        strokeWidth={1.2} />
-      <text x={px + pw / 2} y={py + ph * 0.62} textAnchor='middle'
-        dominantBaseline='central' fontFamily="'Times New Roman', serif"
-        fontSize={11} fill='#1a1a1a'>
-        L<tspan dx={-3} dy={-3} fontSize={8}>A</tspan>
-        <tspan dx={-1} dy={3}>T</tspan>
-        <tspan dx={-1.5} dy={2.5}>E</tspan>
-        <tspan dx={-0.5} dy={-2.5}>X</tspan>
-      </text>
-    </svg>
+    <img className='kicon' width={size} height={size} alt='' aria-hidden='true'
+      src={`${import.meta.env.BASE_URL}icon.png`} style={{ display: 'block' }} />
   )
 }
 
