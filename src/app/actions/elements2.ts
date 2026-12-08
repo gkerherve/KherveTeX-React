@@ -120,11 +120,18 @@ export async function editMore(): Promise<boolean> {
         { key: 'title', label: t('Title (optional):'), value: g.title },
         { key: 'data', label: t('Data:'), value: csv, type: 'code', rows: 10,
           help: t('First line: the series names after a comma. Then one line per label: label, value, value… (a pie uses the first value).') },
+        { key: 'start', label: t('Value axis starts:'), value: g.zero === false ? t('At the smallest value') : t('At 0'),
+          type: 'select', options: [t('At 0'), t('At the smallest value')] },
+        { key: 'min', label: t('Axis minimum (empty = automatic):'), value: g.min ?? '' },
+        { key: 'max', label: t('Axis maximum (empty = automatic):'), value: g.max ?? '' },
       ])
       if (r) run(W.updateWidget<'chart'>(x => {
         const rows = lines(r.data).map(l => l.split(/[,;\t]/).map(c => c.trim()))
         const made = chartFromRows(rows, x.color)
         x.title = r.title.trim()
+        x.zero = r.start !== t('At the smallest value')
+        x.min = r.min.trim()
+        x.max = r.max.trim()
         if (made) { x.labels = made.labels; x.series = made.series; x.legend = x.legend || made.series.length > 1 }
       }))
       break
@@ -183,6 +190,7 @@ const actions: Record<string, Handler> = {
   ...Object.fromEntries((['bar', 'hbar', 'line', 'pie'] as ChartType[]).map(t => [`ch_${t}`, upd('chart', (d: ChartData) => { d.type = t })])),
   ...Object.fromEntries((['small', 'medium', 'large'] as const).map(z => [`ch_${z}`, upd('chart', (d: ChartData) => { d.size = z })])),
   ch_legend: upd('chart', (d: ChartData) => { d.legend = !d.legend }),
+  ch_zero: upd('chart', (d: ChartData) => { d.zero = d.zero === false }),
   ...Object.fromEntries((['normalsize', 'large', 'Large', 'huge'] as IconSize[]).map(z => [`ic_${z}`, () => { run(W.updateIcon(i => { i.size = z })); sync() }])),
 }
 

@@ -11,7 +11,34 @@ export interface GaugeData { items: { label: string; value: number }[]; style: '
 export interface StepsData { steps: { title: string; text: string }[]; layout: 'horizontal' | 'vertical'; color: string }
 export interface GanttData { tasks: { name: string; start: number; end: number; milestone?: boolean }[]; periods: number; unit: string; grid: boolean; color: string }
 export type ChartType = 'bar' | 'hbar' | 'line' | 'pie'
-export interface ChartData { type: ChartType; title: string; labels: string[]; series: { name: string; values: number[] }[]; size: 'small' | 'medium' | 'large'; legend: boolean; color: string }
+export interface ChartData {
+  type: ChartType; title: string; labels: string[]; series: { name: string; values: number[] }[]; size: 'small' | 'medium' | 'large'; legend: boolean; color: string
+  // The value axis: start at 0 (the default) or at the data's minimum;
+  // min / max fix either end ('' = from the data).
+  zero?: boolean; min?: string; max?: string
+}
+
+// The value axis's range and step: 0 or the data's minimum at the bottom
+// (rounded down to a nice step), the maximum rounded up; a min / max the
+// user typed wins.
+export function chartRange(d: ChartData, values: number[]): { lo: number; hi: number; step: number } {
+  const vals = values.filter(v => Number.isFinite(v))
+  const num = (t: string | undefined) => {
+    const v = t !== undefined && t.trim() !== '' ? Number(t.trim().replace(',', '.')) : NaN
+    return Number.isFinite(v) ? v : null
+  }
+  const setLo = num(d.min), setHi = num(d.max)
+  const dmin = vals.length ? Math.min(...vals) : 0
+  const dmax = vals.length ? Math.max(...vals) : 1
+  let lo = setLo ?? (d.zero === false ? dmin : Math.min(0, dmin))
+  let hi = setHi ?? Math.max(dmax, d.zero === false ? dmax : 0)
+  if (!(hi > lo)) hi = lo + 1
+  const { step } = niceMax(hi - lo)
+  if (setLo === null) lo = Math.floor(lo / step + 1e-9) * step
+  if (setHi === null) hi = Math.ceil(hi / step - 1e-9) * step
+  if (!(hi > lo)) hi = lo + step
+  return { lo, hi, step }
+}
 
 export const MORE_DEFAULTS = {
   pullquote: { text: 'The best way to predict the future is to invent it.', author: 'Alan Kay', style: 'rules', color: '1F6FB5' } as PullQuoteData,
@@ -38,7 +65,7 @@ export const MORE_DEFAULTS = {
       { name: 'Data analysis', start: 6, end: 10 }, { name: 'Writing', start: 9, end: 12 }, { name: 'Submission', start: 12, end: 12, milestone: true }],
   } as GanttData,
   chart: {
-    type: 'bar', title: 'Yield by sample', size: 'medium', legend: true, color: '1F6FB5',
+    type: 'bar', title: 'Yield by sample', size: 'medium', legend: true, color: '1F6FB5', zero: true, min: '', max: '',
     labels: ['A', 'B', 'C', 'D'], series: [{ name: '2025', values: [85, 78, 91, 80] }, { name: '2026', values: [88, 84, 93, 86] }],
   } as ChartData,
 }
@@ -233,8 +260,12 @@ export function chartDrawing(d: ChartData): Drawing {
     return { w: W, h: H, shapes }
   }
   const legend = d.legend && series.length > 1
-  const max = Math.max(0, ...series.flatMap(s => s.values.filter(v => Number.isFinite(v))))
-  const { top, step } = niceMax(max)
+  const { lo, hi, step } = chartRange(d, series.flatMap(s => s.values))
+  const span = hi - lo
+  const at = (v: number) => (Math.min(hi, Math.max(lo, v)) - lo) / span  // 0..1 on the axis
+  const base = at(0)                      // bars grow from 0, or the axis end
+  const ticks: number[] = []
+  for (let v = lo; v <= hi + step * 1e-6; v += step) ticks.push(Math.round(v / step) * step)
   const B = (d.type === 'hbar' ? 0.7 : 0.9) + (legend ? 0.5 : 0)
   if (legend) {
     let x = 0.3
@@ -247,8 +278,8 @@ export function chartDrawing(d: ChartData): Drawing {
   if (d.type === 'hbar') {
     const L = Math.min(4, Math.max(0.8, ...d.labels.map(l => textW(l, 9))) + 0.3)
     const x0 = L, y0 = B, pw = W - L - 0.4, ph = H - B - T
-    for (let v = 0; v <= top + 1e-9; v += step) {
-      const x = x0 + (v / top) * pw
+    for (const v of ticks) {
+      const x = x0 + at(v) * pw
       shapes.push({ t: 'line', pts: [[x, y0], [x, y0 + ph]], stroke: LIGHT, lw: 0.5 })
       shapes.push({ t: 'text', x, y: y0 - 0.12, s: fmtNum(v), anchor: 'north', size: 8, color: '777777' })
     }
@@ -257,17 +288,17 @@ export function chartDrawing(d: ChartData): Drawing {
       const gy = y0 + ph - (i + 1) * gh
       shapes.push({ t: 'text', x: x0 - 0.12, y: gy + gh / 2, s: lab, anchor: 'east', size: 9, color: INK })
       series.forEach((s, j) => {
-        const v = Math.max(0, s.values[i] ?? 0)
-        shapes.push({ t: 'rect', x: x0, y: gy + gh * 0.14 + (series.length - 1 - j) * bh, w: (v / top) * pw, h: bh * 0.92, fill: pal[j % pal.length] })
+        const v = at(s.values[i] ?? 0)
+        shapes.push({ t: 'rect', x: x0 + Math.min(base, v) * pw, y: gy + gh * 0.14 + (series.length - 1 - j) * bh, w: Math.abs(v - base) * pw, h: bh * 0.92, fill: pal[j % pal.length] })
       })
     })
-    shapes.push({ t: 'line', pts: [[x0, y0], [x0, y0 + ph]], stroke: '999999', lw: 0.6 })
+    shapes.push({ t: 'line', pts: [[x0 + base * pw, y0], [x0 + base * pw, y0 + ph]], stroke: '999999', lw: 0.6 })
     return { w: W, h: H, shapes }
   }
-  const L = Math.max(0.9, fmtNum(top).length * 0.17 + 0.35)
+  const L = Math.max(0.9, Math.max(fmtNum(lo).length, fmtNum(hi).length) * 0.17 + 0.35)
   const x0 = L, y0 = B, pw = W - L - 0.3, ph = H - B - T
-  for (let v = 0; v <= top + 1e-9; v += step) {
-    const y = y0 + (v / top) * ph
+  for (const v of ticks) {
+    const y = y0 + at(v) * ph
     shapes.push({ t: 'line', pts: [[x0, y], [x0 + pw, y]], stroke: LIGHT, lw: 0.5 })
     shapes.push({ t: 'text', x: x0 - 0.12, y, s: fmtNum(v), anchor: 'east', size: 8, color: '777777' })
   }
@@ -275,18 +306,18 @@ export function chartDrawing(d: ChartData): Drawing {
   d.labels.forEach((lab, i) => shapes.push({ t: 'text', x: x0 + (i + 0.5) * gw, y: y0 - 0.12, s: lab, anchor: 'north', size: 9, color: INK }))
   if (d.type === 'line') {
     series.forEach((s, j) => {
-      const pts = d.labels.map((_, i) => [x0 + (i + 0.5) * gw, y0 + (Math.max(0, s.values[i] ?? 0) / top) * ph] as [number, number])
+      const pts = d.labels.map((_, i) => [x0 + (i + 0.5) * gw, y0 + at(s.values[i] ?? 0) * ph] as [number, number])
       if (pts.length > 1) shapes.push({ t: 'line', pts, stroke: pal[j % pal.length], lw: 1.6 })
       for (const [x, y] of pts) shapes.push({ t: 'circle', x, y, r: 0.075, fill: pal[j % pal.length] })
     })
   } else {
     const bw = gw * 0.72 / series.length
     d.labels.forEach((_, i) => series.forEach((s, j) => {
-      const v = Math.max(0, s.values[i] ?? 0)
-      shapes.push({ t: 'rect', x: x0 + i * gw + gw * 0.14 + j * bw, y: y0, w: bw * 0.92, h: (v / top) * ph, fill: pal[j % pal.length] })
+      const v = at(s.values[i] ?? 0)
+      shapes.push({ t: 'rect', x: x0 + i * gw + gw * 0.14 + j * bw, y: y0 + Math.min(base, v) * ph, w: bw * 0.92, h: Math.abs(v - base) * ph, fill: pal[j % pal.length] })
     }))
   }
-  shapes.push({ t: 'line', pts: [[x0, y0], [x0 + pw, y0]], stroke: '999999', lw: 0.6 })
+  shapes.push({ t: 'line', pts: [[x0, y0 + base * ph], [x0 + pw, y0 + base * ph]], stroke: '999999', lw: 0.6 })
   return { w: W, h: H, shapes }
 }
 

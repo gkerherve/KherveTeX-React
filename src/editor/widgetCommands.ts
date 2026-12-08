@@ -292,7 +292,7 @@ export function syncElementChecks(state: EditorState, check: (id: string, on: bo
       case 'gauge': check(`gg_${d.style}`, true); break
       case 'steps': check(`st_${d.layout}`, true); break
       case 'gantt': check('gt_grid', !!d.grid); break
-      case 'chart': check(`ch_${d.type}`, true); check(`ch_${d.size}`, true); check('ch_legend', !!d.legend); break
+      case 'chart': check(`ch_${d.type}`, true); check(`ch_${d.size}`, true); check('ch_legend', !!d.legend); check('ch_zero', d.zero !== false); break
       case 'plot': check('plot_reverse', !!d.reverse_x); check('plot_points', !!d.points); check('plot_yticks', !!d.y_ticks); break
       case 'circuit': check(`circ_${d.layout}`, true); break
       case 'feynman': check(`fey_${d.process}`, true); break

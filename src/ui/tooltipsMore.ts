@@ -93,6 +93,7 @@ export const MORE_TIPS: Record<string, Tip> = {
   act_ch_pie: T('Pie', 'A pie of the first series, with each slice\'s share.', ''),
   act_ch_small: T('Small', 'An 8 cm wide chart.', ''), act_ch_medium: T('Medium', 'An 11 cm wide chart.', ''), act_ch_large: T('Large', 'A 14 cm wide chart (made smaller if the page is narrower).', ''),
   act_ch_legend: T('Legend', 'The key of the series under the chart.', ''),
+  act_ch_zero: T('Start at 0', 'The value axis starts at 0 (on) or just below the smallest value (off), so small differences show. An exact minimum or maximum is set in Edit chart.', ''),
   act_ic_normalsize: T('Text size', 'The icon as big as the text.', ''), act_ic_large: T('Large', 'A little larger than the text.', ''), act_ic_Large: T('Larger', 'Clearly larger than the text.', ''), act_ic_huge: T('Huge', 'A large icon, for a flyer or a title.', ''),
 
   // ------------------------------------------------------ fancy tables
