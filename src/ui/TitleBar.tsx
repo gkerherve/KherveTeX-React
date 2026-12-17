@@ -1,15 +1,18 @@
 // The window's blue title bar, as Word's on a Mac: the system title bar is
 // hidden (tauri.conf.json titleBarStyle "Overlay") and the three window
 // buttons sit over this bar. On it: AutoSave, Save, Export .pdf, Overleaf AutoSync
-// and Sync with Overleaf on the left, the document's name in the middle. The bar moves the window
-// (data-tauri-drag-region) and a double-click on it zooms it, as the
-// system's does. Shown in the macOS app only (or with ?titlebar in a
+// and Sync with Overleaf on the left, the document's name in the middle. Any
+// part of the bar that is not a control moves the window (dragBar: Tauri's
+// data-tauri-drag-region only works on the very element clicked, so the gaps
+// between the bar's many controls did not move it) and a double-click there
+// zooms it, as the system's does. Shown in the macOS app only (or with ?titlebar in a
 // browser, to try it).
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type MouseEvent as BarMouse } from 'react'
 import { overleafAutoSyncOn, overleafLinked } from '../app/actions/overleaf'
 import { PREFS_EVENT, pref, setPref } from '../app/prefs'
 import { runAction } from '../app/actions'
 import { appStore, useApp } from '../app/store'
+import { getCurrentWindow } from '@tauri-apps/api/window'
 import { isTauri } from '../platform'
 import { Icon } from './icons'
 import { lookupTip, useTipProps } from './Tooltip'
@@ -21,6 +24,19 @@ export function titleBarShown(): boolean {
   if (typeof window === 'undefined') return false
   if (new URLSearchParams(window.location.search).has('titlebar')) return true
   return isTauri() && /Mac/i.test(navigator.platform || navigator.userAgent) && !window.location.hash.includes('splash')
+}
+
+// A press on the bar outside its controls drags the window; a double-click
+// there zooms it (maximize / restore).
+const CONTROLS = 'button, a, input, select, textarea, [role="menu"], [role="switch"], .rb-pop, .tb-pop'
+
+function dragBar(e: BarMouse) {
+  if (e.button !== 0 || !isTauri()) return
+  if ((e.target as Element).closest(CONTROLS)) return
+  e.preventDefault()
+  const win = getCurrentWindow()
+  if (e.detail === 2) void win.toggleMaximize()
+  else void win.startDragging()
 }
 
 // AutoSave on: every minute (Preferences ▸ Save sets other intervals).
@@ -56,7 +72,7 @@ export function TitleBar() {
   const saveTip = useTipProps({ rich: lookupTip('act_save')!, shortcut: '⌘S' })
   const pdfTip = useTipProps({ rich: lookupTip('act_export_pdf')! })
   return (
-    <div className='titlebar' data-tauri-drag-region>
+    <div className='titlebar' onMouseDown={dragBar}>
       <div className='tb-left'>
         <button type='button' className={'tb-autosave' + (autosave ? ' on' : '')} role='switch' aria-checked={autosave}
           title={autosave ? t('AutoSave is on: your document is saved every minute. Click to turn it off.')
@@ -110,8 +126,8 @@ export function TitleBar() {
           <Icon name='tb_sync' size={16} /><span>{t('Sync')}</span>
         </button>
       </div>
-      <div className='tb-title' data-tauri-drag-region>{title}</div>
-      <div className='tb-right' data-tauri-drag-region><WordControls onBar /></div>
+      <div className='tb-title'>{title}</div>
+      <div className='tb-right'><WordControls onBar /></div>
     </div>
   )
 }
