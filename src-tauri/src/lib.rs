@@ -13,6 +13,7 @@ mod smoke;
 mod system;
 mod tectonic;
 mod updater;
+mod windowdrag;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -44,6 +45,7 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            windowdrag::start_window_drag,
             fsops::read_file,
             secrets::secret_get,
             secrets::secret_set,

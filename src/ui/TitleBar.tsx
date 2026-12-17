@@ -12,6 +12,7 @@ import { overleafAutoSyncOn, overleafLinked } from '../app/actions/overleaf'
 import { PREFS_EVENT, pref, setPref } from '../app/prefs'
 import { runAction } from '../app/actions'
 import { appStore, useApp } from '../app/store'
+import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { isTauri } from '../platform'
 import { Icon } from './icons'
@@ -34,9 +35,11 @@ function dragBar(e: BarMouse) {
   if (e.button !== 0 || !isTauri()) return
   if ((e.target as Element).closest(CONTROLS)) return
   e.preventDefault()
-  const win = getCurrentWindow()
-  if (e.detail === 2) void win.toggleMaximize()
-  else void win.startDragging()
+  // start_window_drag (windowdrag.rs): Tauri's startDragging gives macOS
+  // whatever event is current when the IPC lands, so it started the drag
+  // only on some spots of the bar.
+  if (e.detail === 2) void getCurrentWindow().toggleMaximize()
+  else void invoke('start_window_drag').catch(() => getCurrentWindow().startDragging())
 }
 
 // AutoSave on: every minute (Preferences ▸ Save sets other intervals).
