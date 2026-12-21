@@ -63,7 +63,7 @@ export const MENU_BAR: MenuBarMenu[] = [
     { text: '&Theme', items: ['theme_light', 'theme_dark'] },
   ] },
   { text: '&Insert', items: [
-    'pagebreak', 'hrule', 'show_date', 'multicol', 'poster_block', 'poster_window', '-',
+    'pagebreak', 'hrule', 'show_date', { text: '&Date and time', items: ['ins_date_iso', 'ins_datetime_iso', 'ins_timestamp_iso', 'ins_date_long', 'ins_date_field'] }, 'multicol', 'poster_block', 'poster_window', '-',
     'table', 'figure', 'drawing', 'flowchart', '-',
     { text: '&Equation', items: [
       'math_inline', 'math_block', 'equation_builder', 'symbol',
@@ -74,7 +74,7 @@ export const MENU_BAR: MenuBarMenu[] = [
     { text: 'Sc&ience', items: ['sci_units', 'sci_sigfig',
       { text: '&Constants', items: CONSTANTS.map((_, i) => `sci_const_${i}`) },
       { text: '&Physics notation', items: PHYSICS.map((_, i) => `sci_phys_${i}`) },
-      'sci_nuclear', 'sci_matrix', '-',
+      'sci_nuclear', 'sci_nmr', 'sci_matrix', '-',
       'sci_plot', 'sci_circuit', 'sci_feynman', 'sci_forces', 'sci_optics', 'sci_wave', 'sci_levels', '-',
       'sci_function', 'sci_stats', 'sci_venn', 'sci_numberline', 'sci_geometry', 'sci_unitcircle', '-',
       'sci_algorithm', 'sci_notebook', 'sci_risk', 'sci_signs'] },

@@ -5,15 +5,18 @@
 import { useRef, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { SYMBOL_GROUPS } from './symbols.ts'
+import { APL_SYMBOLS } from '../core/apl.ts'
 import { t, useLanguage } from '../i18n'
 import './math.css'
 
 interface Props {
   onPick: (latex: string) => void
   onClose: () => void
+  // APL's set: the characters themselves, typed into the text.
+  onText?: (text: string) => void
 }
 
-export function SymbolPicker({ onPick, onClose }: Props) {
+export function SymbolPicker({ onPick, onClose, onText }: Props) {
   useLanguage()
   const [pos, setPos] = useState(() => ({
     x: typeof window !== 'undefined' ? Math.max(0, window.innerWidth - 440 - 40) : 0,
@@ -58,6 +61,18 @@ export function SymbolPicker({ onPick, onClose }: Props) {
             </div>
           </div>
         ))}
+        {onText && (
+          <div>
+            <div className="sympick-group"><b>APL</b></div>
+            <div className="sympick-grid">
+              {APL_SYMBOLS.map(([glyph, name]) => (
+                <button key={glyph} title={`${glyph}  ${t(name)}`} onMouseDown={e => e.preventDefault()} onClick={() => onText(glyph)}>
+                  {glyph}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )
@@ -66,7 +81,7 @@ export function SymbolPicker({ onPick, onClose }: Props) {
 let host: { el: HTMLDivElement; root: Root } | null = null
 
 // _insert_symbol: lazy-create the palette once, then re-show it.
-export function showSymbolPicker(onPick: (latex: string) => void): void {
+export function showSymbolPicker(onPick: (latex: string) => void, onText?: (text: string) => void): void {
   if (!host) {
     const el = document.createElement('div')
     el.className = 'sympick-host'
@@ -75,7 +90,7 @@ export function showSymbolPicker(onPick: (latex: string) => void): void {
   }
   host.el.hidden = false
   const hide = () => { if (host) host.el.hidden = true }
-  host.root.render(<SymbolPicker onPick={onPick} onClose={hide} />)
+  host.root.render(<SymbolPicker onPick={onPick} onClose={hide} onText={onText} />)
 }
 
 export function hideSymbolPicker(): void {

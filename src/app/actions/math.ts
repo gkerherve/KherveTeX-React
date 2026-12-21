@@ -7,7 +7,7 @@
 import { registerActions } from '../actions'
 import { editorApi, type EditorApi } from '../editorApi'
 import { appStore } from '../store'
-import { inlineRaw, mathBlock, mathInline, rawLatex } from '../../core/model'
+import { inlineRaw, mathBlock, mathInline, rawLatex, text } from '../../core/model'
 import { isTextModeSymbol } from '../../math/symbols'
 import { takeLabel } from '../../math/label'
 import { t } from '../../i18n/index.ts'
@@ -76,7 +76,7 @@ async function openEquationEditor(display: boolean): Promise<void> {
 registerActions({
   symbol: async () => {
     const { showSymbolPicker } = await import('../../math/SymbolPicker')
-    showSymbolPicker(dispatchSymbolPick)
+    showSymbolPicker(dispatchSymbolPick, (s) => ed()?.insertInline(text(s)))
   },
 
   equation_builder: async () => {

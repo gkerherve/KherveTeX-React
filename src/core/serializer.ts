@@ -19,6 +19,7 @@ import type {
 } from './model.ts'
 import { byCode } from './pageSizes.ts'
 import { pdftexNeeds, unicodeHex } from './pdftexChars.ts'
+import { APL_FONT_MACRO, aplCharTex, aplFontChars } from './apl.ts'
 import { capitalize, lstrip, pyFixed, pyFloat, rstrip, splitlines, strip } from './py.ts'
 
 const LATEX_ESCAPES: Record<string, string> = {
@@ -1132,6 +1133,9 @@ function withUnicodeFallbacks(packages: string, ...scanned: string[]): string {
     const base = ch.codePointAt(0)! >= 0x1D400 ? ch.normalize('NFKC') : ch
     if (Object.prototype.hasOwnProperty.call(TEXT_FALLBACKS, base)) found.set(ch, TEXT_FALLBACKS[base])
   }
+  // APL's characters (Symbol ▸ APL): from FreeMono, which has them all.
+  const apl = aplFontChars(text, (ch) => found.has(ch))
+  for (const ch of apl) found.set(ch, aplCharTex(ch))
   const pdf = pdftexNeeds(text)
   if (!found.size && !pdf.declare.length && !pdf.t1) return packages
   const lines = [...found.keys()].sort((a, b) => a.codePointAt(0)! - b.codePointAt(0)!)
@@ -1142,7 +1146,7 @@ function withUnicodeFallbacks(packages: string, ...scanned: string[]): string {
   ]
   return packages + '\n' + [
     '\\newif\\ifkTunicode\\ifdefined\\XeTeXrevision\\kTunicodetrue\\fi\\ifdefined\\directlua\\kTunicodetrue\\fi',
-    '\\ifkTunicode', ...lines, '\\else', ...pdfLines, '\\fi',
+    '\\ifkTunicode', ...(apl.length ? [APL_FONT_MACRO] : []), ...lines, '\\else', ...pdfLines, '\\fi',
   ].join('\n')
 }
 

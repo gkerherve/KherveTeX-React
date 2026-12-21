@@ -36,3 +36,22 @@ export function dateCommand(meta: { show_date?: boolean, date_format?: string, p
   if (meta.date_format) return `\\date{${formatDate(meta.date_format, now, false, documentLanguage(meta))}}`
   return ''
 }
+
+const two = (n: number) => String(n).padStart(2, '0')
+
+// ISO 8601 in local time: 2026-12-21, 2026-12-21 14:30,
+// 2026-12-21T14:30:05+01:00.
+export function isoDate(d: Date): string {
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`
+}
+export function isoDateTime(d: Date): string {
+  return `${isoDate(d)} ${two(d.getHours())}:${two(d.getMinutes())}`
+}
+export function isoTimestamp(d: Date): string {
+  const off = -d.getTimezoneOffset()
+  const zone = off === 0 ? 'Z' : `${off > 0 ? '+' : '-'}${two(Math.floor(Math.abs(off) / 60))}:${two(Math.abs(off) % 60)}`
+  return `${isoDate(d)}T${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}${zone}`
+}
+
+// The date the PDF is made, as YYYY-MM-DD: TeX's own \year, \month, \day.
+export const ISO_DATE_FIELD = '\\the\\year-\\ifnum\\month<10 0\\fi\\the\\month-\\ifnum\\day<10 0\\fi\\the\\day'

@@ -1008,6 +1008,20 @@ const cmds: Command[] = [
   { id: 'sci_physics', text: 'Physics', icon: 'element', iconArg: 'sci_phys', popup: 'instant', tooltip: 'Bra-kets, derivatives, operators, vectors, commutators, norms',
     menu: PHYSICS.map(([name], i): MenuItem => ({ text: name, command: `sci_phys_${i}` })) },
   ...PHYSICS.map(([name], i): Command => ({ id: `sci_phys_${i}`, text: name })),
+  { id: 'sci_nmr', text: 'NMR Nuclei', icon: 'element', iconArg: 'sci_nmr', tooltip: 'A table of NMR nuclei: spin, natural abundance, magnetogyric ratio γ, Larmor frequency and receptivity (IUPAC)' },
+  { id: 'ins_datetime', text: 'Date && Time', icon: 'element', iconArg: 'ins_datetime', popup: 'split',
+    tooltip: 'Date & Time: today\'s date at the cursor, as ISO 8601 (YYYY-MM-DD), anywhere in the document; the arrow has a time stamp and other forms',
+    menu: [
+      { text: 'ISO date', detail: 'YYYY-MM-DD', command: 'ins_date_iso' },
+      { text: 'ISO date and time', detail: 'YYYY-MM-DD hh:mm', command: 'ins_datetime_iso' },
+      { text: 'ISO 8601 time stamp', detail: 'YYYY-MM-DDThh:mm:ss±zone', command: 'ins_timestamp_iso' },
+      { text: 'Long date', detail: '21 December 2026', command: 'ins_date_long' },
+      { text: 'ISO date, updated in each PDF', detail: 'the day it is compiled', command: 'ins_date_field' },
+    ] },
+  { id: 'ins_date_iso', text: 'ISO date' }, { id: 'ins_datetime_iso', text: 'ISO date and time' },
+  { id: 'ins_timestamp_iso', text: 'ISO 8601 time stamp' }, { id: 'ins_date_long', text: 'Long date' },
+  { id: 'ins_date_field', text: 'ISO date, updated in each PDF' },
+  { id: 'plot_import', text: 'Import from File', icon: 'element', iconArg: 'plot_import', tooltip: 'Read the data from a CSV, tab- or space-separated text file (x, y1, y2... per line; a header line names the columns)' },
   { id: 'sci_nuclear', text: 'Nuclide', icon: 'element', iconArg: 'sci_nuclear', tooltip: '²³⁸₉₂U, and alpha, beta or gamma decay equations worked out' },
   { id: 'sci_matrix', text: 'Matrix', icon: 'element', iconArg: 'sci_matrix', tooltip: 'A matrix of any size, with brackets, zeros, identity or dots' },
   { id: 'sci_plot', text: 'Data Plot', icon: 'element', iconArg: 'sci_plot', tooltip: 'Plot measured data (spectra, XPS, XRD, IR): paste columns, reversed axis, peak labels' },
@@ -1281,7 +1295,7 @@ export const RIBBON_TABS: RibbonTab[] = [
     { label: 'Styles', large: [{ widget: 'styles' }, { widget: 'numbered' }] },
   ] },
   { name: 'Insert', groups: [
-    { label: 'Pages', large: ['pagebreak', 'hf_pagenum'], rows: [['hrule'], ['of_ornament'], ['show_date']], text: true },
+    { label: 'Pages', large: ['pagebreak', 'hf_pagenum', 'ins_datetime'], rows: [['hrule'], ['of_ornament'], ['show_date']], text: true },
     { label: 'Tables & Boxes', large: ['table_menu'], rows: [['callout'], ['ins_checklist'], ['of_sheet']], text: true, keep: true },
     { label: 'Illustrations', large: ['figure', 'ill_drawing', 'ill_diagrams'], rows: [['ill_charts'], ['ins_icon'], ['of_animals']], text: true },
     { label: 'Elements', rows: [['ins_pullquote', 'ins_sidebar'], ['ins_codes', 'ins_code'], ['ins_manual', 'ins_rating']], text: true },
@@ -1299,7 +1313,7 @@ export const RIBBON_TABS: RibbonTab[] = [
   ] },
   // Science: notation, chemistry, physics and data, safety and the lab.
   { name: 'Science', groups: [
-    { label: 'Notation', rows: [['sci_physics'], ['sci_sigfig'], ['sci_nuclear']], text: true },
+    { label: 'Notation', rows: [['sci_physics'], ['sci_sigfig'], ['sci_nuclear', 'sci_nmr']], text: true },
     { label: 'Chemistry', large: ['chemistry', 'of_molecule3d', 'of_crystal'], rows: [['chemfig', 'sci_scheme'], ['sci_mo', 'sci_hazard'], ['sci_bohr', 'sci_element']], text: true },
     { label: 'Physics & Data', large: ['sci_plot'], rows: [['sci_circuit', 'sci_optics'], ['sci_feynman', 'sci_wave'], ['sci_forces', 'sci_levels']], text: true },
     SCIENCE_FIELDS,
@@ -1525,7 +1539,7 @@ export const RIBBON_TABS: RibbonTab[] = [
     { label: 'Icon', large: ['w_delete', 'w_close'] },
   ] },
   { name: 'Data Plot', context: 'plot', groups: [
-    { label: 'Data', large: ['w_edit'] },
+    { label: 'Data', large: ['w_edit', 'plot_import'] },
     { label: 'Axes', rows: [['plot_reverse'], ['plot_yticks'], ['plot_points']], text: true },
     { label: 'Style', large: ['w_color'] },
     { label: 'Move', large: ['block_up', 'block_down'] },
