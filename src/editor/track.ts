@@ -40,7 +40,7 @@ export function trackPlugin(): Plugin {
     key: trackKey,
     appendTransaction(trs, oldState, newState) {
       if (!tracking) return null
-      const user = trs.filter(t => t.docChanged && !t.getMeta(SKIP) && !t.getMeta('kt-remote') && t.getMeta('addToHistory') !== false)
+      const user = trs.filter(t => t.docChanged && !t.getMeta(SKIP) && !t.getMeta('kt-remote') && !t.getMeta('y-sync$') && t.getMeta('addToHistory') !== false)
       if (!user.length || user.length !== trs.filter(t => t.docChanged).length) return null
       const ins = schema.marks.trackins, del = schema.marks.trackdel
       const time = now()

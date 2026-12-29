@@ -15,6 +15,11 @@ let gidCounter = 1
 export function newGid(): number {
   return gidCounter++
 }
+// Live co-editing (app/live.ts): each window numbers its new blocks from
+// its own range, so two windows never give two blocks the same number.
+export function seedGid(from: number): void {
+  gidCounter = Math.max(gidCounter, from)
+}
 
 const MARK_ORDER: readonly string[] = TEXT_MARKS
 

@@ -1461,3 +1461,7 @@ body.kt-moving .kt-tbl-grip, body.kt-moving .kt-tbl-close { display: none !impor
 .kt-widget-body.kt-turn { cursor: grab; }
 .kt-widget-body.kt-turning, body:has(.kt-turning) { cursor: grabbing; }
 .kt-widget-body.kt-turn:hover::after { content: '⟲ ' attr(title); position: absolute; right: 4px; bottom: 2px; font: 10px Arial, sans-serif; color: #1F6FB5; background: rgba(255,255,255,0.85); padding: 0 4px; border-radius: 3px; pointer-events: none; }
+
+/* Live co-editing (app/live.ts): a co-author's caret, name and selection. */
+.ProseMirror-yjs-cursor { position: relative; margin-left: -1px; margin-right: -1px; border-left: 1px solid; border-right: 1px solid; word-break: normal; pointer-events: none; }
+.ProseMirror-yjs-cursor > div { position: absolute; top: -1.15em; left: -1px; padding: 0 4px; border-radius: 3px 3px 3px 0; color: #fff; font: 600 11px/1.5 system-ui, sans-serif; white-space: nowrap; user-select: none; }

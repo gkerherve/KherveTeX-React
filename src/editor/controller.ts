@@ -163,6 +163,8 @@ export class EditorController implements ViewHost {
   private exportQueued = false
   private lastContext: ContextKind | null = null
   private destroyed = false
+  // Live co-editing (app/live.ts, a prototype): the session this window is in.
+  private live: import('../app/live.ts').LiveSession | null = null
   private review!: ReviewMargin
   // Measurements made before a font arrived (a title's line count, a
   // run-in heading's width) are made again.
@@ -392,6 +394,7 @@ export class EditorController implements ViewHost {
     clearTimeout(this.pageTimer)
     clearTimeout(this.resolverTimer)
     if (current === this) { setCurrent(null); setEditorApi(null) }
+    this.live?.stop()
     this.review.destroy()
     this.inkLayer.destroy()
     this.view.destroy()
@@ -399,14 +402,30 @@ export class EditorController implements ViewHost {
 
   // ---------- state ----------
 
+  // Joins a live session: the editor's document becomes the shared one, and
+  // Yjs's undo (your own edits only) takes the place of the history.
+  goLive(session: import('../app/live.ts').LiveSession): void {
+    this.live?.stop()
+    this.live = session
+    this.view.updateState(this.makeState(this.lastDoc))
+    this.applyGeometry()
+    this.schedulePages(0)
+    this.syncToolbar()
+  }
+
+  get liveSession(): import('../app/live.ts').LiveSession | null {
+    return this.live
+  }
+
   private plugins(meta: M.DocMeta): Plugin[] {
     return [
+      ...(this.live ? this.live.plugins : []),
       layoutPlugin(meta), widgetGuardPlugin(), runInHitPlugin(), chaptersPlugin(), ncFoldPlugin(), boxStartPlugin(), selectionLookPlugin(),
       rawLookPlugin(st => layoutKey.getState(st)?.meta ?? meta, () => { try { return this.bodyPx() } catch { return 16 } }),
       bibliographyPlugin(), moderncvPlugin(), ...posterPlugin(), pageBreakPlugin(), spaceMarksPlugin(), pagesPlugin(), cellEditPlugin(), spellPlugin(), grammarPlugin(), abbreviationsPlugin(), spellCurrentPlugin(),
       autoBibliographyPlugin(() => extraBib, () => { void runAction('manage_references') }),
       ...editorKeymaps({ run: id => { void runAction(id); return true } }),
-      history(), tableEditing(), gapCursor(), dropCursor(), trackPlugin(), autocorrectPlugin(), blockMoverPlugin(), inlineRefBarPlugin(), caretPlugin(),
+      ...(this.live ? [] : [history()]), tableEditing(), gapCursor(), dropCursor(), trackPlugin(), autocorrectPlugin(), blockMoverPlugin(), inlineRefBarPlugin(), caretPlugin(),
     ]
   }
 
@@ -1920,7 +1939,19 @@ async function defaultImageLoader(path: string): Promise<string | null> {
 // Development aid: ?ktdoc=<golden case> opens that golden document.
 if (import.meta.env?.DEV && typeof location !== 'undefined') {
   ;(window as unknown as Record<string, unknown>).__kt = { editor, runAction, C, M, appStore }
-  const name = new URLSearchParams(location.search).get('ktdoc')
+  const query = new URLSearchParams(location.search)
+  // ?live=<room>: this window joins that room (app/live.ts, a prototype).
+  const room = query.get('live')
+  if (room) {
+    const join = async (): Promise<void> => {
+      const ed = editor()
+      if (!ed) { setTimeout(() => { void join() }, 300); return }
+      const { startLive } = await import('../app/live.ts')
+      ed.goLive(await startLive(ed, room, query.get('name') ?? `Guest ${Math.floor(Math.random() * 90) + 10}`))
+    }
+    setTimeout(() => { void join() }, query.get('ktdoc') ? 3000 : 800)
+  }
+  const name = query.get('ktdoc')
   if (name) {
     setTimeout(async () => {
       const golden = await (await fetch('/tests/golden/documents.json')).json()

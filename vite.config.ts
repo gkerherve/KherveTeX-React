@@ -2,6 +2,7 @@ import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { cpSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, normalize, resolve } from 'node:path'
+import { liveRelay } from './dev/liveRelay.ts'
 
 const WEB = join(import.meta.dirname, 'web')
 
@@ -49,7 +50,7 @@ function swiftlatex(mode: string): Plugin {
 // Relative base so the same build works in Tauri and in a browser
 export default defineConfig(({ mode }) => ({
   base: './',
-  plugins: [react(), swiftlatex(mode)],
+  plugins: [react(), swiftlatex(mode), liveRelay()],
   clearScreen: false,
   server: { port: 5174, strictPort: true },
 }))
