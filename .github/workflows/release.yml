@@ -386,9 +386,24 @@ jobs:
           for id in $OLD; do gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$id"; done
           gh api --method POST -H "Content-Type: application/json" --input latest.json \
             "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?name=latest.json" > /dev/null
+          # The names that never change, which the website links to
+          # (releases/latest/download/KherveTeX-Setup.exe).
+          fixed_name() {
+            local id old
+            id=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets" --paginate --jq ".[] | select(.name == \"$1\") | .id")
+            old=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets" --paginate --jq ".[] | select(.name == \"$2\") | .id")
+            gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$id" > "$2"
+            for o in $old; do gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$o"; done
+            gh api --method POST -H "Content-Type: application/octet-stream" --input "$2" \
+              "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?name=$2" > /dev/null
+          }
+          fixed_name "kTeX_${VERSION}_x64-setup.exe" KherveTeX-Setup.exe
+          fixed_name "kTeX_${VERSION}_arm64.deb" KherveTeX_arm64.deb
+          # The tag is named again: editing a draft's notes through the API
+          # takes it off, and every download link with it.
           # Published and marked latest: releases/latest/download/ serves only that one.
           gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" \
-            -F draft=false -f make_latest=true --jq '.html_url'
+            -f tag_name="$TAG" -F draft=false -f make_latest=true --jq '.html_url'
 
       - name: Put this release online (kTeX online, deployed from dev)
         env:
