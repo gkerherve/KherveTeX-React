@@ -47,7 +47,18 @@ export interface Session { server: string; room: string; key: string; tokens: { 
 export async function startServer(): Promise<{ url: string; stop(): Promise<void>; drop(): void }> {
   // The same tests against Cloudflare's own runtime (server/live/README.md).
   const other = process.env.LIVE_TEST_SERVER
-  if (other) return { url: other, stop: async () => {}, drop: () => {} }
+  if (other) {
+    // (The real one takes 10 new sessions a minute: wait for the next.)
+    const plain = globalThis.fetch
+    if (!plain.name.startsWith('patient')) globalThis.fetch = async function patient(...a: Parameters<typeof fetch>) {
+      for (;;) {
+        const r = await plain(...a)
+        if (r.status !== 429) return r
+        await new Promise(ok => setTimeout(ok, 5000))
+      }
+    }
+    return { url: other, stop: async () => {}, drop: () => {} }
+  }
   const http = createServer((req, res) => { void live.handle(req, res).then(ok => { if (!ok) { res.statusCode = 404; res.end() } }) })
   const live = liveServer(http, '')
   await new Promise<void>(r => http.listen(0, '127.0.0.1', r))
