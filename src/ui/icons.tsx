@@ -652,6 +652,16 @@ export function CoAuthors(p: IconProps) {
   </Svg>
 }
 
+// Share ▸ Edit together: one page, two carets.
+export function LiveTogether(p: IconProps) {
+  return <Svg {...p}>
+    <path d='M4.5,2.5 H19.5 V21.5 H4.5 Z' stroke={BLUE} strokeWidth={1.5} fill={PAPER} />
+    <path d='M7.5,8 H11 M7.5,16 H14' stroke={BLUE} strokeWidth={1.5} fill='none' />
+    <path d='M12.8,5 V11' stroke={BLUE} strokeWidth={2} fill='none' />
+    <path d='M16,13 V19' stroke={GREEN} strokeWidth={2} fill='none' />
+  </Svg>
+}
+
 // Review ▸ Sync: your copy and theirs, each going to the other.
 export function Sync(p: IconProps) {
   return <Svg {...p}>
@@ -2100,7 +2110,7 @@ export const ICONS: Record<string, (p: IconProps) => ReactElement> = {
   accept_change: AcceptChange, reject_change: RejectChange,
   prev_comment: PrevComment, next_comment: NextComment, history: History,
   commit: Commit, overleaf_send: OverleafSend, overleaf_get: OverleafGet,
-  overleaf_zip: OverleafZip, branch: Branch, github: GitHub, coauthors: CoAuthors, sync: Sync, tb_sync: TbSync, captions: Captions, reference_style: ReferenceStyle, compile_pdf: CompilePdf,
+  overleaf_zip: OverleafZip, branch: Branch, github: GitHub, coauthors: CoAuthors, live_together: LiveTogether, sync: Sync, tb_sync: TbSync, captions: Captions, reference_style: ReferenceStyle, compile_pdf: CompilePdf,
   auto_compile_on: AutoCompileOn, auto_compile_off: AutoCompileOff, fast_latex: FastLatex,
   compile_no_images: CompileNoImages, compile_range: CompileRange, no_compile: NoCompile, chapters: Chapters, review_log: ReviewLog,
   figure: Figure, table: Table, drawing: Drawing,

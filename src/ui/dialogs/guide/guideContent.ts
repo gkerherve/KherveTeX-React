@@ -738,6 +738,28 @@ ${show('Review', 'Comments')}
 `,
   },
   {
+    id: 'live', part: 'Together', title: 'Editing together live (beta)',
+    blurb: 'One document, several people typing at once, with a link.',
+    html: `
+<p><b>Share ▸ Edit together</b> opens your document to others: you see each other's carets and each other's typing as it
+happens. Press <b>Start editing together</b>, copy a link and send it. There are two: <i>Can edit</i> and
+<i>Can only read</i>.</p>
+<p>The link opens kTeX online, so a co-author needs no account and nothing installed. With the kTeX app, they paste
+it under <b>Share ▸ Edit together ▸ Join with a link</b>.</p>
+<ul>
+<li>Text, tables, equations, figures, references and the document's settings are shared. <b>Undo</b> takes back only your
+own edits. Track Changes is each person's own choice.</li>
+<li>Without a connection you keep working; your changes are sent when it is back.</li>
+<li>Everyone can save their own copy. Ending the session, or 30 days without use, deletes the document from the server.</li>
+<li><b>Replace</b> beside a link makes a new one; the old one stops working at once.</li>
+<li>Not yet: projects of several documents, and pictures named in raw LaTeX or in table cells (those do not reach the others).
+While a live session is on, syncing with GitHub co-authors waits.</li>
+</ul>
+${note('The document is encrypted on your computer, and the key is only in the link: the server cannot read it. Anyone who has a link can open the document, so send it only to your co-authors.')}
+${show('Review', 'Edit together')}
+`,
+  },
+  {
     id: 'coauthors', part: 'Together', title: 'Working with co-authors (beta)',
     blurb: 'One document, several people: share, invite, sync. In beta.',
     html: `

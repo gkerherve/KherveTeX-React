@@ -24,6 +24,7 @@ import { registerActions, runAction } from '../actions'
 import { CollabSession, names, type SyncResult } from '../collab'
 import { docStem } from '../compile'
 import { appStore } from '../store'
+import { liveUi } from '../liveState'
 import { userName } from './editor'
 import { offerSaveBefore, openPath, save } from './file'
 import { reloadCurrent, setPuller, setUploader } from './git'
@@ -152,6 +153,12 @@ export async function syncNow(quiet = false, saveFirst = true): Promise<SyncResu
     if (!quiet) await warning('Sync (beta)', 'Working together needs the kTeX desktop app (git is not available in the browser version).')
     return null
   }
+  // Live, everyone has the same text already; a merge on top of it would
+  // bring the same edits in twice.
+  if (liveUi().state !== 'off') {
+    if (!quiet) await information('Sync (beta)', 'You are editing this document together live. Sync with GitHub again once the live session is over.')
+    return null
+  }
   const path = workPath()
   if (!path) {
     if (!quiet) await information('Sync (beta)', 'Save the document first, then share it with your co-authors (Review ▸ Co-authors).')
@@ -221,7 +228,7 @@ async function applyResult(res: SyncResult, quiet: boolean): Promise<void> {
 
 let watching = false
 async function look(): Promise<void> {
-  if (busy || !syncAvailable() || document.hidden) return
+  if (busy || liveUi().state !== 'off' || !syncAvailable() || document.hidden) return
   const folder = sharedFolder()
   if (!folder) return
   const g = git()

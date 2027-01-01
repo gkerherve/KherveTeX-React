@@ -17,10 +17,11 @@ import { syncDesignChecks } from '../app/actions/design.ts'
 const PX_PER_CM_C = 96 / 2.54
 import { dropCursor } from 'prosemirror-dropcursor'
 import { gapCursor } from 'prosemirror-gapcursor'
-import { history } from 'prosemirror-history'
+import { history, redo, undo } from 'prosemirror-history'
 import { setTracking, trackPlugin } from './track.ts'
 import { posterBlockAt } from './atomicRaw.ts'
 import { AllSelection, EditorState, NodeSelection, Selection, TextSelection, type Plugin, type Transaction } from 'prosemirror-state'
+import type { Node as PMNode } from 'prosemirror-model'
 import { tableEditing } from 'prosemirror-tables'
 import { EditorView } from 'prosemirror-view'
 import { runAction } from '../app/actions.ts'
@@ -125,6 +126,22 @@ function titleAreaText(doc: import('prosemirror-model').Node): string {
   return out.join(' ').replace(/\s+/g, ' ')
 }
 
+// What a live session (app/live.ts, loaded when one starts) gives the editor.
+export interface LiveEditor {
+  plugins: Plugin[]
+  wrap(plugins: Plugin[]): Plugin[]
+  // A view link: the document is read only.
+  reads: boolean
+  // A co-author's edit, and it as the small change it is.
+  isRemote(tr: Transaction): boolean
+  narrowed(state: EditorState, tr: Transaction): Transaction
+  editTo(state: EditorState, next: PMNode): Transaction
+  undo(state: EditorState): boolean
+  redo(state: EditorState): boolean
+  // The editor no longer shows the session's document.
+  left(): void
+}
+
 const FIELD_RE = /\{(\w+)\}/g
 
 export class EditorController implements ViewHost {
@@ -163,8 +180,9 @@ export class EditorController implements ViewHost {
   private exportQueued = false
   private lastContext: ContextKind | null = null
   private destroyed = false
-  // Live co-editing (app/live.ts, a prototype): the session this window is in.
-  private live: import('../app/live.ts').LiveSession | null = null
+  // Live co-editing (app/live.ts): the session this window is in.
+  private live: LiveEditor | null = null
+  private docId: string | undefined
   private review!: ReviewMargin
   // Measurements made before a font arrived (a title's line count, a
   // run-in heading's width) are made again.
@@ -239,6 +257,7 @@ export class EditorController implements ViewHost {
     const s = appStore().get()
     this.lastDoc = s.doc
     this.serial = s.docSerial
+    this.docId = s.docId
     this.resolverCache = makeResolver(s.doc)
     this.view = new EditorView({ mount: pmEl }, {
       state: this.makeState(s.doc),
@@ -394,7 +413,7 @@ export class EditorController implements ViewHost {
     clearTimeout(this.pageTimer)
     clearTimeout(this.resolverTimer)
     if (current === this) { setCurrent(null); setEditorApi(null) }
-    this.live?.stop()
+    this.live?.left()
     this.review.destroy()
     this.inkLayer.destroy()
     this.view.destroy()
@@ -404,22 +423,45 @@ export class EditorController implements ViewHost {
 
   // Joins a live session: the editor's document becomes the shared one, and
   // Yjs's undo (your own edits only) takes the place of the history.
-  goLive(session: import('../app/live.ts').LiveSession): void {
-    this.live?.stop()
-    this.live = session
+  goLive(live: LiveEditor): void {
+    this.flushExport()
+    this.live = live
     this.view.updateState(this.makeState(this.lastDoc))
     this.applyGeometry()
     this.schedulePages(0)
     this.syncToolbar()
   }
 
-  get liveSession(): import('../app/live.ts').LiveSession | null {
-    return this.live
+  // Leaves it: the document stays as it is, this window's own again.
+  leaveLive(): void {
+    if (!this.live) return
+    this.queueExport()
+    this.flushExport()
+    const sel = this.view.state.selection.toJSON()
+    this.live = null
+    this.view.updateState(this.makeState(this.lastDoc))
+    try { this.view.dispatch(this.view.state.tr.setSelection(Selection.fromJSON(this.view.state.doc, sel))) } catch { /* the start, then */ }
+    this.applyGeometry()
+    this.schedulePages(0)
+    this.syncToolbar()
+  }
+
+  get liveReads(): boolean { return !!this.live?.reads }
+
+  undo(): void {
+    if (this.live) this.live.undo(this.view.state)
+    else undo(this.view.state, this.view.dispatch)
+    this.view.focus()
+  }
+
+  redo(): void {
+    if (this.live) this.live.redo(this.view.state)
+    else redo(this.view.state, this.view.dispatch)
+    this.view.focus()
   }
 
   private plugins(meta: M.DocMeta): Plugin[] {
-    return [
-      ...(this.live ? this.live.plugins : []),
+    const own = [
       layoutPlugin(meta), widgetGuardPlugin(), runInHitPlugin(), chaptersPlugin(), ncFoldPlugin(), boxStartPlugin(), selectionLookPlugin(),
       rawLookPlugin(st => layoutKey.getState(st)?.meta ?? meta, () => { try { return this.bodyPx() } catch { return 16 } }),
       bibliographyPlugin(), moderncvPlugin(), ...posterPlugin(), pageBreakPlugin(), spaceMarksPlugin(), pagesPlugin(), cellEditPlugin(), spellPlugin(), grammarPlugin(), abbreviationsPlugin(), spellCurrentPlugin(),
@@ -427,6 +469,7 @@ export class EditorController implements ViewHost {
       ...editorKeymaps({ run: id => { void runAction(id); return true } }),
       ...(this.live ? [] : [history()]), tableEditing(), gapCursor(), dropCursor(), trackPlugin(), autocorrectPlugin(), blockMoverPlugin(), inlineRefBarPlugin(), caretPlugin(),
     ]
+    return this.live ? [...this.live.plugins, ...this.live.wrap(own)] : own
   }
 
   private makeState(doc: M.Document): EditorState {
@@ -450,15 +493,19 @@ export class EditorController implements ViewHost {
   private dispatch(tr: Transaction): void {
     if (this.destroyed) return
     const now = performance.now()
+    const remote = !!this.live?.isRemote(tr)
+    if (remote) tr = this.live!.narrowed(this.view.state, tr)
     if (now - this.burst.t > 1000) this.burst = { t: now, n: 0 }
-    if (++this.burst.n > 300) {
+    // (A co-author's edit is never dropped: the next one here would undo it.)
+    if (!remote && ++this.burst.n > 300) {
       if (this.burst.n === 301) console.error('kt: transaction storm', tr.steps.map(s => s.toJSON()), tr.selectionSet, tr.docChanged)
       return
     }
     const before = this.view.state
     const next = before.apply(tr)
     this.view.updateState(next)
-    if (tr.docChanged) this.mapInk(before.doc, tr)
+    // A co-author's pen strokes come with their edits, moved already.
+    if (tr.docChanged && !remote) this.mapInk(before.doc, tr)
     const pages = tr.getMeta(pagesKey)
     const metaChanged = !!tr.getMeta(layoutKey)
     if (tr.docChanged || metaChanged) {
@@ -549,8 +596,25 @@ export class EditorController implements ViewHost {
       return
     }
     if (s.docSerial !== this.serial || s.doc !== this.lastDoc) {
+      const another = s.docId !== this.docId
       this.serial = s.docSerial
+      this.docId = s.docId
+      if (this.live && !another) {
+        // The same document written anew (the Code tab, a merge from
+        // Overleaf): an edit like any other, for everyone.
+        if (!this.live.reads) {
+          this.view.dispatch(this.live.editTo(this.view.state, docToPM(s.doc)))
+          this.setMeta(s.doc.meta)
+        }
+        this.queueExport()
+        return
+      }
       this.lastDoc = s.doc
+      if (this.live) {
+        const live = this.live
+        this.live = null
+        live.left()
+      }
       this.reload(s.doc)
     }
   }
@@ -635,7 +699,8 @@ export class EditorController implements ViewHost {
     this.view.dom.classList.toggle('kt-viewing', on)
   }
 
-  setMeta(meta: M.DocMeta): void {
+  setMeta(meta: M.DocMeta, shared = false): void {
+    if (this.live?.reads && !shared) return
     this.view.dispatch(this.view.state.tr.setMeta(layoutKey, { meta }).setMeta('addToHistory', false))
     // The bibliography style decides how citations print.
     this.refreshResolverNow()
@@ -1945,19 +2010,7 @@ async function defaultImageLoader(path: string): Promise<string | null> {
 // Development aid: ?ktdoc=<golden case> opens that golden document.
 if (import.meta.env?.DEV && typeof location !== 'undefined') {
   ;(window as unknown as Record<string, unknown>).__kt = { editor, runAction, C, M, appStore }
-  const query = new URLSearchParams(location.search)
-  // ?live=<room>: this window joins that room (app/live.ts, a prototype).
-  const room = query.get('live')
-  if (room) {
-    const join = async (): Promise<void> => {
-      const ed = editor()
-      if (!ed) { setTimeout(() => { void join() }, 300); return }
-      const { startLive } = await import('../app/live.ts')
-      ed.goLive(await startLive(ed, room, query.get('name') ?? `Guest ${Math.floor(Math.random() * 90) + 10}`))
-    }
-    setTimeout(() => { void join() }, query.get('ktdoc') ? 3000 : 800)
-  }
-  const name = query.get('ktdoc')
+  const name = new URLSearchParams(location.search).get('ktdoc')
   if (name) {
     setTimeout(async () => {
       const golden = await (await fetch('/tests/golden/documents.json')).json()

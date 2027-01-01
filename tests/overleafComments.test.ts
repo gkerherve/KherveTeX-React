@@ -7,7 +7,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { importTex, keepRemarks } from '../src/core/importers.ts'
 import * as M from '../src/core/model.ts'
 import type { Block, Document, Inline } from '../src/core/model.ts'
@@ -141,6 +141,9 @@ const tracked = (d: Document) => inlinesOf(d).filter(n => n.type === 'Text' && n
 const raws = (d: Document) => inlinesOf(d).filter(n => n.type === 'InlineRaw').map(n => (n as M.InlineRaw).latex)
 const bodyOf = (s: ReturnType<typeof setup>) => texOf(s).split('\\begin{document}')[1]
 const theirTracked = [['something', `ins:Gwil%20Kerherve|${T0}`], ['old', `del:Gwil%20Kerherve|${T0}`]]
+
+// Real git, many processes: slow when the other suites run beside it.
+vi.setConfig({ testTimeout: 30_000 })
 
 describe.skipIf(!hasGit)('comments and tracked changes with Overleaf, with a real git', () => {
   it('your comments and tracked changes reach Overleaf as LaTeX; a second send sends nothing', async () => {

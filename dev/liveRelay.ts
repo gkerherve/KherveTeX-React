@@ -1,112 +1,78 @@
-// Prototype (live co-editing): the relay two kTeX windows meet on, inside
-// the dev server. ws://localhost:5174/__live/<room> speaks the y-websocket
-// protocol: the relay keeps each room's Yjs document in memory (so the first
-// window in has something to sync with, and a later one gets the whole
-// document), and passes every update and every caret on to the others.
-// Nothing is written to disk and nobody is asked who they are.
+// The live server inside the dev server (and the tests): the same room as on
+// Cloudflare (server/live/room.ts), kept in memory.
+//   http://localhost:5174/__live/rooms/<id>[/ws | /files/<id> | /admin]
+import type { IncomingMessage, Server, ServerResponse } from 'node:http'
+import { DatabaseSync } from 'node:sqlite'
 import type { Plugin } from 'vite'
 import { WebSocketServer, type WebSocket } from 'ws'
-import * as Y from 'yjs'
-import * as syncProtocol from 'y-protocols/sync'
-import * as awarenessProtocol from 'y-protocols/awareness'
-import * as encoding from 'lib0/encoding'
-import * as decoding from 'lib0/decoding'
+import { LiveRoom, type Conn } from '../server/live/room.ts'
 
-const MSG_SYNC = 0
-const MSG_AWARENESS = 1
-const MSG_QUERY_AWARENESS = 3
-const PREFIX = '/__live/'
-
-class Room {
-  readonly doc = new Y.Doc()
-  readonly awareness = new awarenessProtocol.Awareness(this.doc)
-  // Each window, and the carets it announced (cleared when it leaves).
-  readonly conns = new Map<WebSocket, Set<number>>()
-
-  constructor() {
-    this.awareness.setLocalState(null)
-    this.doc.on('update', (update: Uint8Array) => {
-      const enc = encoding.createEncoder()
-      encoding.writeVarUint(enc, MSG_SYNC)
-      syncProtocol.writeUpdate(enc, update)
-      this.broadcast(encoding.toUint8Array(enc))
-    })
-    this.awareness.on('update', ({ added, updated, removed }: { added: number[]; updated: number[]; removed: number[] }, origin: unknown) => {
-      const ids = this.conns.get(origin as WebSocket)
-      if (ids) {
-        for (const id of added) ids.add(id)
-        for (const id of removed) ids.delete(id)
-      }
-      this.broadcast(this.awarenessMessage(added.concat(updated, removed)))
-    })
-  }
-
-  private awarenessMessage(ids: number[]): Uint8Array {
-    const enc = encoding.createEncoder()
-    encoding.writeVarUint(enc, MSG_AWARENESS)
-    encoding.writeVarUint8Array(enc, awarenessProtocol.encodeAwarenessUpdate(this.awareness, ids))
-    return encoding.toUint8Array(enc)
-  }
-
-  private broadcast(msg: Uint8Array): void {
-    for (const ws of this.conns.keys()) if (ws.readyState === ws.OPEN) ws.send(msg)
-  }
+class MemoryRoom {
+  db = new DatabaseSync(':memory:')
+  readonly conns = new Map<WebSocket, Conn>()
+  readonly room: LiveRoom = new LiveRoom({
+    sql: (q, ...p) => this.db.prepare(q).all(...p) as Record<string, unknown>[],
+    conns: () => [...this.conns.values()],
+    setAlarm: () => {},
+    wipe: () => { this.db = new DatabaseSync(':memory:') },
+    now: () => Date.now(),
+  }, 200)
 
   join(ws: WebSocket): void {
-    this.conns.set(ws, new Set())
-    ws.on('message', (data: Buffer) => {
-      try {
-        this.receive(ws, new Uint8Array(data.buffer, data.byteOffset, data.byteLength))
-      } catch (e) {
-        console.error('[live] bad message', e)
-      }
+    const c: Conn = { info: { role: null, cid: 0, v: '' }, send: d => ws.send(d), close: (code, why) => ws.close(code, why) }
+    this.conns.set(ws, c)
+    ws.on('message', (data: Buffer, binary: boolean) => {
+      if (!binary && data.toString() === 'ping') { ws.send('pong'); return }
+      void this.room.message(c, binary ? new Uint8Array(data) : data.toString())
     })
-    ws.on('close', () => {
-      const ids = this.conns.get(ws)
-      this.conns.delete(ws)
-      if (ids) awarenessProtocol.removeAwarenessStates(this.awareness, [...ids], null)
-    })
-    const enc = encoding.createEncoder()
-    encoding.writeVarUint(enc, MSG_SYNC)
-    syncProtocol.writeSyncStep1(enc, this.doc)
-    ws.send(encoding.toUint8Array(enc))
-    const states = [...this.awareness.getStates().keys()]
-    if (states.length) ws.send(this.awarenessMessage(states))
-  }
-
-  private receive(ws: WebSocket, buf: Uint8Array): void {
-    const dec = decoding.createDecoder(buf)
-    const type = decoding.readVarUint(dec)
-    if (type === MSG_SYNC) {
-      const enc = encoding.createEncoder()
-      encoding.writeVarUint(enc, MSG_SYNC)
-      syncProtocol.readSyncMessage(dec, enc, this.doc, ws)
-      if (encoding.length(enc) > 1) ws.send(encoding.toUint8Array(enc))
-    } else if (type === MSG_AWARENESS) {
-      awarenessProtocol.applyAwarenessUpdate(this.awareness, decoding.readVarUint8Array(dec), ws)
-    } else if (type === MSG_QUERY_AWARENESS) {
-      ws.send(this.awarenessMessage([...this.awareness.getStates().keys()]))
-    }
+    ws.on('close', () => { this.room.closed(c); this.conns.delete(ws) })
   }
 }
 
+// Rooms on `server`, under `prefix`; the request handler to mount.
+export function liveServer(server: Server, prefix: string) {
+  const rooms = new Map<string, MemoryRoom>()
+  const at = (url = '') => {
+    const m = new RegExp(`^${prefix}/rooms/([\\w-]{22})(?:/(.+))?$`).exec(url.split('?')[0])
+    if (!m) return null
+    let room = rooms.get(m[1])
+    if (!room) rooms.set(m[1], room = new MemoryRoom())
+    return { room, path: m[2] ?? '' }
+  }
+  const wss = new WebSocketServer({ noServer: true })
+  server.on('upgrade', (req, socket, head) => {
+    const r = at(req.url)
+    // Anything else (Vite's own hot-reload socket) is not ours.
+    if (r?.path === 'ws') wss.handleUpgrade(req, socket, head, ws => r.room.join(ws))
+  })
+  const handle = async (req: IncomingMessage, res: ServerResponse): Promise<boolean> => {
+    const r = at(req.url)
+    if (!r) return false
+    const body = async () => {
+      const parts: Buffer[] = []
+      for await (const c of req) parts.push(c as Buffer)
+      return new Uint8Array(Buffer.concat(parts))
+    }
+    if (!r.path && req.method === 'POST') {
+      res.statusCode = r.room.room.create(JSON.parse(new TextDecoder().decode(await body()))) ? 200 : 409
+      res.end()
+      return true
+    }
+    const out = await r.room.room.http(req.method ?? 'GET', r.path, (req.headers.authorization ?? '').replace(/^Bearer /, ''), body)
+    res.statusCode = out.status
+    res.end(out.body)
+    return true
+  }
+  return { handle, drop: () => { for (const r of rooms.values()) for (const ws of r.conns.keys()) ws.terminate() } }
+}
+
 export function liveRelay(): Plugin {
-  const rooms = new Map<string, Room>()
   return {
     name: 'ktex-live-relay',
     configureServer(server) {
-      const wss = new WebSocketServer({ noServer: true })
-      server.httpServer?.on('upgrade', (req, socket, head) => {
-        const path = (req.url ?? '').split('?')[0]
-        // Anything else (Vite's own hot-reload socket) is not ours.
-        if (!path.startsWith(PREFIX)) return
-        const name = decodeURIComponent(path.slice(PREFIX.length))
-        wss.handleUpgrade(req, socket, head, ws => {
-          let room = rooms.get(name)
-          if (!room) rooms.set(name, room = new Room())
-          room.join(ws)
-        })
-      })
+      if (!server.httpServer) return
+      const live = liveServer(server.httpServer as Server, '/__live')
+      server.middlewares.use((req, res, next) => { void live.handle(req, res).then(done => { if (!done) next() }, next) })
     },
   }
 }

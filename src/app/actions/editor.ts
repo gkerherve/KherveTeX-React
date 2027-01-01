@@ -12,7 +12,6 @@ import './book.ts'
 import { NodeSelection, TextSelection } from 'prosemirror-state'
 import { information } from '../../platform/MessageBox'
 import { setSpaceMarks } from '../../editor/spaceMarks.ts'
-import { redo, undo } from 'prosemirror-history'
 import * as M from '../../core/model.ts'
 import { COMPILE_END, COMPILE_START, NOT_COMPILE_END, NOT_COMPILE_START } from '../../core/compiler.ts'
 import { importBodyFragment } from '../../core/importers.ts'
@@ -391,8 +390,8 @@ export function setShowLatexSource(on: boolean): void {
 }
 
 const actions: Record<string, Handler> = {
-  undo: () => { const e = ed(); if (e) { undo(e.view.state, e.view.dispatch); e.view.focus() } },
-  redo: () => { const e = ed(); if (e) { redo(e.view.state, e.view.dispatch); e.view.focus() } },
+  undo: () => { ed()?.undo() },
+  redo: () => { ed()?.redo() },
   cut: () => clipboard('cut'),
   copy: () => clipboard('copy'),
   paste,

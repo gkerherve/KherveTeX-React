@@ -83,6 +83,17 @@ export function getBundledBib(): string {
   return bundledBib
 }
 
+// Live co-editing (app/live.ts): every reference of the session, for a
+// document citing from a library on this computer that lacks a co-author's.
+let sharedBib: (() => string) | null = null
+const bundledListeners = new Set<(bib: string) => void>()
+export function setSharedBib(fn: (() => string) | null): void { sharedBib = fn }
+export function onBundledBib(fn: (bib: string) => void): () => void {
+  bundledListeners.add(fn)
+  return () => { bundledListeners.delete(fn) }
+}
+const carried = (doc: Document) => (sharedBib && doc.meta.ref_library !== kr.DOCUMENT_LIBRARY ? sharedBib() : bundledBib)
+
 export function setBundledBib(text: string): void {
   bundledBib = text
 }
@@ -100,6 +111,7 @@ export function onExtraBibliography(fn: (bib: string) => void): () => void {
 
 function apply(r: RefreshedBib): void {
   bundledBib = r.bundledBib
+  for (const fn of bundledListeners) fn(bundledBib)
   if (r.extraBib !== extraBib) {
     extraBib = r.extraBib
     for (const fn of extraListeners) fn(extraBib)
@@ -114,7 +126,7 @@ function apply(r: RefreshedBib): void {
 // stage on compile), '' for a document without a KherveRef library.
 export async function refreshKherverefBib(doc: Document): Promise<string> {
   await reloadKherverefSettings()
-  const r = await kr.refreshKherverefBib(doc, bundledBib, refsFs())
+  const r = await kr.refreshKherverefBib(doc, carried(doc), refsFs())
   apply(r)
   return r.bib
 }
@@ -122,7 +134,7 @@ export async function refreshKherverefBib(doc: Document): Promise<string> {
 // _stage_kherveref_bib: write kherveref.bib into each build folder before
 // a LaTeX compile.
 export async function stageKherverefBib(doc: Document, ...workdirs: string[]): Promise<void> {
-  const r = await kr.stageKherverefBib(doc, bundledBib, workdirs, refsFs())
+  const r = await kr.stageKherverefBib(doc, carried(doc), workdirs, refsFs())
   if (r) apply(r)
 }
 

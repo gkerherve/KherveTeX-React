@@ -660,6 +660,8 @@ const cmds: Command[] = [
     tooltip: 'Keep this document as a starting point for new ones' },
   { id: 'tour', text: 'Take the guided &tour', icon: 'tour_icon',
     tooltip: 'A multi-page document that shows what kTeX does' },
+  { id: 'live_together', text: '&Edit together…', icon: 'live_together', beta: true,
+    tooltip: 'Beta. Edit this document live with others: send them a link, and you see each other type. They need no account and nothing installed.' },
   { id: 'coauthors', text: '&Co-authors…', icon: 'coauthors', beta: true,
     tooltip: 'Beta. Work on this document with others: share it (on GitHub, private), invite your co-authors, accept an invitation. In beta: it works, but has not yet been tried with real co-authors - keep a copy of important documents.' },
   { id: 'sync', text: 'S&ync', icon: 'sync', beta: true,
@@ -1369,7 +1371,7 @@ export const RIBBON_TABS: RibbonTab[] = [
     { label: 'Comments', large: ['comment'], rows: [['prev_change'], ['next_change']], text: true },
     { label: 'Tracking', large: ['track_changes'], rows: [['markup_view'], ['markup_options']], text: true },
     { label: 'Changes', large: ['accept_comment', 'reject_comment', 'review_log'] },
-    { label: 'Co-authors (beta)', large: ['coauthors', 'sync'] },
+    { label: 'Co-authors (beta)', large: ['live_together', 'coauthors', 'sync'] },
   ] },
   // Compile and History in one tab: make the PDF, keep its versions.
   { name: 'Compile', groups: [

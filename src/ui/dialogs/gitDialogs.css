@@ -87,3 +87,12 @@
 /* Co-authors is in beta: said at the top of its window. */
 .ca-beta { margin: 0 0 10px; padding: 6px 8px; border: 1px solid #f0c36d; border-radius: 4px; background: #fff8e1; color: #4a3500; font-size: 12px; line-height: 1.4; }
 .ca-beta .beta-tag { margin-right: 4px; }
+
+/* Edit together (LiveDialog.tsx). */
+.dlg-live { width: 560px; max-width: 94vw; }
+.lv-link { margin: 6px 0 10px; }
+.lv-link label { display: block; font-weight: 600; margin-bottom: 3px; }
+.dlg-live .gh-row input { flex: 1; min-width: 0; }
+.lv-state { margin: 4px 0 0; font-size: 12px; color: #107c10; white-space: normal; }
+.lv-state.off { color: #a4480c; }
+.lv-title { flex: 1; overflow: hidden; text-overflow: ellipsis; }

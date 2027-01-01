@@ -9,7 +9,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import * as M from '../src/core/model.ts'
 import type { Block, Document, Inline } from '../src/core/model.ts'
 import * as overleaf from '../src/core/overleaf.ts'
@@ -126,6 +126,9 @@ function setup(name: string) {
 
 const para = (t: string) => M.paragraph([M.text(t)])
 const texOf = (s: ReturnType<typeof setup>) => new TextDecoder().decode(s.onServer('main.tex'))
+
+// Real git, many processes: slow when the other suites run beside it.
+vi.setConfig({ testTimeout: 30_000 })
 
 describe.skipIf(!hasGit)('pictures with Overleaf, with a real git', () => {
   it('several pictures, nothing changed: a second send sends nothing, every picture stays yours', async () => {

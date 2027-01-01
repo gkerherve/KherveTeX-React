@@ -21,6 +21,11 @@ export function editMode(): EditMode { return mode }
 async function setMode(m: EditMode): Promise<void> {
   const e = editor()
   if (!e) return
+  // A view link to a live session reads only.
+  if (e.liveReads && m !== 'viewing') {
+    appStore().set({ status: 'This link lets you read the document, not change it. Ask for an edit link.' })
+    return
+  }
   const was = mode
   mode = m
   e.setReadOnly(m === 'viewing')

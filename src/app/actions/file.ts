@@ -811,7 +811,16 @@ export async function saveAs(): Promise<void> {
   rememberRecent(path)
 }
 
+// Before a document is written to `folder` (a live session puts its
+// pictures there).
+const beforeSave = new Set<(folder: string) => Promise<void>>()
+export function onBeforeSave(l: (folder: string) => Promise<void>): () => void {
+  beforeSave.add(l)
+  return () => { beforeSave.delete(l) }
+}
+
 async function writeTo(target: string): Promise<void> {
+  for (const l of beforeSave) await l(dirname(target)).catch(() => {})
   const p = platform()
   const fs = fileAccess()
   let path = target
@@ -1093,6 +1102,11 @@ export async function startFileService(): Promise<boolean> {
   if (req?.kind === 'open' && req.path) { await openPath(req.path); return true }
   if (req?.kind === 'template') return true
   if (req?.kind === 'overleaf' && req.path) { await loadOverleafVersion(req.path, req.dir ?? ''); return true }
+  // A link to a live session, opened in kTeX online.
+  if (location.hash.startsWith('#live=')) {
+    const { joinFromAddress } = await import('./live')
+    if (await joinFromAddress()) return true
+  }
   if (!(await isMainWindow())) return false
   const args = await p.launchArgs().catch(() => [])
   for (const a of args) {

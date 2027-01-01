@@ -604,3 +604,8 @@ body.kt-larger-controls .ribbon { zoom: 1.18; }
 .rb-search-recent { display: flex; justify-content: space-between; align-items: center; padding: 4px 10px 2px; font-size: 11px; color: #6b7a90; text-transform: uppercase; letter-spacing: 0.04em; }
 .rb-search-recent button { border: 0; background: none; color: #1f6fb5; font-size: 11px; cursor: pointer; text-transform: none; letter-spacing: 0; }
 .rb-search-recent button:hover { text-decoration: underline; }
+
+/* A live session: who is here, beside Share. */
+.rb-live .rb-live-dot { width: 9px; height: 9px; border-radius: 50%; border: 1px solid #fff; margin-left: -4px; }
+.rb-live .rb-live-dot:first-child { margin-left: 0; }
+.rb-live.off { opacity: .75; font-style: italic; }

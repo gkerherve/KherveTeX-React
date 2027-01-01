@@ -3,6 +3,7 @@
 // app), else at the right of the ribbon's tab row.
 import { useEffect, useRef, useState } from 'react'
 import { MODE_EVENT, editMode, type EditMode } from '../app/actions/share'
+import { useLiveUi } from '../app/liveState'
 import { runAction } from '../app/actions'
 import { Icon } from './icons'
 import { N_, t, useLanguage } from '../i18n'
@@ -22,6 +23,8 @@ interface ShareSubmenu { label: string; text?: string; items: ShareCommand[] }
 type ShareRow = ShareCommand | ShareSubmenu | '-'
 
 const SHARE_MENU: ShareRow[] = [
+  { id: 'live_together', label: N_('Edit together… (beta)'), text: N_('Live, with a link: you see each other type. No account needed') },
+  '-',
   { id: 'overleaf_send', label: N_('Send to Overleaf'), text: N_('To its Overleaf project; what co-authors changed there comes in first') },
   { id: 'overleaf_get', label: N_('Get changes from Overleaf'), text: N_('What co-authors changed on Overleaf, into this document') },
   { id: 'overleaf_open', label: N_('Open in Overleaf'), text: N_('The linked project, in your browser') },
@@ -62,6 +65,7 @@ export function WordControls({ onBar = false }: { onBar?: boolean }) {
     document.addEventListener('mousedown', away)
     return () => { window.removeEventListener(MODE_EVENT, on); document.removeEventListener('mousedown', away) }
   }, [])
+  const live = useLiveUi()
   const mode = editMode()
   const cur = MODES.find(m => m[0] === mode)!
   const go = (id: string) => { setOpen(null); setSub(null); void runAction(id) }
@@ -93,6 +97,13 @@ export function WordControls({ onBar = false }: { onBar?: boolean }) {
           </div>
         )}
       </div>
+      {live.state !== 'off' && live.people.length > 0 && (
+        <button type='button' className={'rb-pill rb-live' + (live.state === 'online' ? '' : ' off')} title={live.people.map(p => p.name).join(', ')}
+          onClick={() => go('live_together')}>
+          <span style={{ display: 'flex' }}>{live.people.slice(0, 5).map(p => <span key={p.id} className='rb-live-dot' style={{ background: p.color }} />)}</span>
+          {live.state === 'online' ? t('{0} here', live.people.length) : t('Offline')}
+        </button>
+      )}
       <div className='rb-word-drop'>
         <button type='button' className='rb-pill rb-share' aria-haspopup='menu' aria-expanded={open === 'share'}
           title={t('Share this document')} onClick={() => { setSub(null); setOpen(open === 'share' ? null : 'share') }}>
