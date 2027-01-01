@@ -82,4 +82,18 @@ describe('check before submitting', () => {
     expect(issues.map(i => i.kind)).toEqual(['missing-label', 'undefined-reference'])
     expect(issues[1].message).toContain('eq:raw')
   })
+
+  it('tracked changes and comments still in the text, and a label used twice', () => {
+    const doc = M.document([
+      P(T('Fine.')),
+      P(T('Was '), M.text('old', ['del:Ann|2027-01-01T10:00:00']), M.text('new', ['ins:Ann|2027-01-01T10:00:00']), T(' here '), M.comment([T('why')], { note: '?' })),
+      M.mathBlock('a = b \\label{eq:a}', true), M.mathBlock('c = d \\label{eq:a}', true),
+    ])
+    expect(checkDocument(doc, '').map(i => [i.kind, i.blockIndex])).toEqual([['open-review', 1], ['duplicate-label', 3]])
+    expect(checkDocument(doc, '')[0].message).toMatch(/^1 tracked change and 1 comment /)
+  })
+
+  it('the comment column\'s own labels are not reported', () => {
+    expect(kinds(M.document([P(T('x'))]), "LaTeX Warning: Reference `kRev@1' on page 1 undefined on input line 9.")).toEqual([])
+  })
 })

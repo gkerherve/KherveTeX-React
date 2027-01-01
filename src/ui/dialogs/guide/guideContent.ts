@@ -694,6 +694,9 @@ ${fig('tab-review.webp', 'The Review tab.', { wide: true })}
 <p>Select a passage and press <b>New comment</b> (${k('Ctrl+Alt+M')}) to leave a note for yourself or a co-author.
 Previous and Next go through them; Accept and Reject close them. Comments print in a review column of the PDF when you
 want them to.</p>
+<p><b>Reply</b> on a comment’s card answers it: the reply stands under the comment with your name and the time, and goes
+with it to your co-authors, to Overleaf and into the PDF. Write <b>@</b> and a name to call on someone; where the name is
+yours, it is marked on the card.</p>
 ${fig('review-comment.webp', 'Writing a comment on a passage of the tour.', { wide: true })}
 <h3>Track Changes</h3>
 <p>With <b>Track Changes</b> on, insertions and deletions are marked with their author, as in Word. <b>All Markup</b> /

@@ -850,6 +850,9 @@ div.kt-box {
 .kt-review-quote::before { content: '“'; }
 .kt-review-quote::after { content: '”'; }
 .kt-review-note { white-space: pre-wrap; overflow-wrap: anywhere; }
+.kt-review-reply { margin-top: 5px; padding-left: 8px; border-left: 2px solid #e0b070; }
+.kt-mention { color: #1F6FB5; font-weight: 600; }
+.kt-mention.me { background: #ffe08a; color: #6b4300; border-radius: 3px; padding: 0 2px; }
 .kt-review-btns { display: flex; gap: 6px; margin-top: 5px; }
 .kt-review-btns button {
   flex: 1;

@@ -4,12 +4,18 @@
 // comment and keeps the text; Review ▸ Decisions records which. A click on
 // a card selects the text.
 
-// Told of each decision (the app writes it into the Decisions list).
-export const reviewHooks = { decided: (_accept: boolean, _s: CommentSpan) => {} }
+// Told of each decision (the app writes it into the Decisions list), asked
+// for a reply, and for the names that are yours (an @ of one stands out).
+export const reviewHooks = {
+  decided: (_accept: boolean, _s: CommentSpan) => {},
+  reply: (_s: CommentSpan) => {},
+  me: (): string[] => [],
+}
 import { TextSelection } from 'prosemirror-state'
 import type { EditorView } from 'prosemirror-view'
 import { schema } from './schema.ts'
 import { t } from '../i18n/index.ts'
+import { mentions, parseThread } from '../core/commentThread.ts'
 
 export interface CommentSpan {
   gid: number
@@ -81,6 +87,34 @@ function setReviewShown(on: boolean): void {
   if (on === reviewShown) return
   reviewShown = on
   window.dispatchEvent(new CustomEvent(REVIEW_EVENT))
+}
+
+// The comment `gid`'s note, changed (a reply put to it): false when it is
+// no longer there.
+export function setCommentNote(view: EditorView, gid: number, change: (note: string) => string): boolean {
+  const s = commentSpans(view).find(c => c.gid === gid)
+  if (!s) return false
+  const tr = view.state.tr
+  view.state.doc.nodesBetween(s.from, s.to, (node, pos) => {
+    if (!node.isInline) return true
+    const m = node.marks.find(x => x.type === schema.marks.comment && x.attrs.gid === gid)
+    if (m) tr.removeMark(pos, pos + node.nodeSize, m).addMark(pos, pos + node.nodeSize, m.type.create({ ...m.attrs, note: change(m.attrs.note) }))
+    return false
+  })
+  view.dispatch(tr)
+  return true
+}
+
+// A text with its @names set apart, the ones that are you more so.
+function withMentions(el: HTMLElement, text: string): void {
+  const me = reviewHooks.me()
+  for (const piece of text.split(/((?<![\p{L}\p{N}_])@[\p{L}\p{N}_-]+)/u)) {
+    if (!piece.startsWith('@')) { el.append(piece); continue }
+    const at = document.createElement('span')
+    at.className = mentions(piece, me) ? 'kt-mention me' : 'kt-mention'
+    at.textContent = piece
+    el.append(at)
+  }
 }
 
 export class ReviewMargin {
@@ -165,7 +199,23 @@ export class ReviewMargin {
       quote.textContent = s.text.length > 80 ? s.text.slice(0, 80) + '…' : s.text
       const note = document.createElement('div')
       note.className = 'kt-review-note'
-      note.textContent = s.note || t('(no note)')
+      const thread = parseThread(s.note)
+      withMentions(note, thread.note || t('(no note)'))
+      const replies = thread.replies.map(r => {
+        const el = document.createElement('div')
+        el.className = 'kt-review-reply'
+        const by = head.cloneNode() as HTMLElement
+        const name = document.createElement('b')
+        name.textContent = r.author
+        const at = document.createElement('span')
+        at.textContent = r.time.startsWith('1970') ? '' : shortDate(r.time.replace(' ', 'T'))
+        by.append(name, at)
+        const text = document.createElement('div')
+        text.className = 'kt-review-note'
+        withMentions(text, r.text)
+        el.append(by, text)
+        return el
+      })
       const btns = document.createElement('div')
       btns.className = 'kt-review-btns'
       const ok = document.createElement('button')
@@ -176,8 +226,12 @@ export class ReviewMargin {
       no.textContent = t('✕ Reject')
       no.title = t('Reject the comment: it is cleared, the text stays as it is, and Review ▸ Decisions lists it as rejected')
       no.onclick = e => { e.stopPropagation(); this.settle(s, false) }
-      btns.append(ok, no)
-      card.append(head, quote, note, btns)
+      const re = document.createElement('button')
+      re.textContent = t('↩ Reply')
+      re.title = t('Answer this comment: the reply stands under it, with your name. Write @ and a name to call on someone.')
+      re.onclick = e => { e.stopPropagation(); reviewHooks.reply(s) }
+      btns.append(ok, re, no)
+      card.append(head, quote, note, ...replies, btns)
       card.onclick = () => this.select(s)
       card.onmouseenter = () => this.hover(s.gid, true)
       card.onmouseleave = () => this.hover(s.gid, false)

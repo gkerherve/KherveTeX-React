@@ -7,6 +7,8 @@ import { N_, t } from '../../i18n'
 import './editorDialogs.css'
 
 const GROUPS: [IssueKind, string][] = [
+  ['open-review', N_('Tracked changes and comments still open')],
+  ['duplicate-label', N_('Labels used twice')],
   ['missing-label', N_('References to labels that do not exist')],
   ['undefined-reference', N_('References LaTeX reported undefined')],
   ['missing-citation', N_('Citations not in the bibliography')],
@@ -21,7 +23,7 @@ export function submissionCheckDialog(issues: Issue[], note: string, go: (blockI
       <div className='dlg-title'>{t('Check before submitting')}</div>
       <div className='dlg-body sc-body'>
         {note && <p className='sc-note'>{t(note)}</p>}
-        {!issues.length && <p className='sc-ok'>{t('Nothing found: every reference and citation resolves, every labelled figure and table is referred to, and no line runs into the margin.')}</p>}
+        {!issues.length && <p className='sc-ok'>{t('Nothing found: every reference and citation resolves, every labelled figure and table is referred to, no line runs into the margin, and no tracked change or comment is left.')}</p>}
         {GROUPS.map(([kind, title]) => {
           const list = issues.filter(i => i.kind === kind)
           if (!list.length) return null

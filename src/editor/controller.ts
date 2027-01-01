@@ -1553,12 +1553,18 @@ export class EditorController implements ViewHost {
           out.push(`<div class="kt-fur-rule" style="left:${geo.leftPx}px;right:${geo.rightPx}px;top:${top + item.y * pt}px;`
             + `border-top-width:${Math.max(0.5, (item.width ?? 0.4) * pt)}px"></div>`)
         }
-        const s = geo.widthPx / pdfPage.width
+        // A document with comments prints on wider paper (the comments'
+        // column beside the page): its scale is the height's, and what
+        // stands in that column is no header.
+        const byHeight = H / pdfPage.height
+        const withColumn = pdfPage.width * byHeight > geo.widthPx * 1.05
+        const s = withColumn ? byHeight : geo.widthPx / pdfPage.width
         const titleArea = k === 0 ? titleAreaText(this.view.state.doc) : ''
         const headBottom = geo.topPx / s
         const footTop = (H - geo.bottomPx) / s
         for (const sp of pdfPage.spans) {
           if (sp.bottom > headBottom + 1 && sp.top < footTop - 1) continue
+          if (withColumn && sp.x * s >= geo.widthPx) continue
           // A class with a small top margin (revtex4-2) prints the title in
           // the band searched for running heads: on the first page, text of
           // the title area is the document's own, already on the page.

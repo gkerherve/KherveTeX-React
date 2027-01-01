@@ -13,12 +13,17 @@
 //   - a figure, table or equation both changed keeps both versions, one
 //     after the other, for you to delete the one you do not want.
 //
+//   - a comment is no edit of the words it stands on: comments of both are
+//     kept, the replies of both put together, and one that either of you
+//     settled is gone (unless the other has replied to it since).
+//
 // With `asChanges` every edit of theirs comes as tracked changes, also where
 // it does not clash (a supervisor's corrections to review one by one).
 // Pure functions: no files, no git; src/app/collab.ts drives them.
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate'
 import { document as makeDocument, fromJson, projectFromJson, projectToJson, toJson } from './model.ts'
-import type { Block, Document, Inline, Mark, Text } from './model.ts'
+import type { Block, Comment, Document, Inline, Mark, Text } from './model.ts'
+import { mergeNotes, parseThread, threadNote } from './commentThread.ts'
 import { pyJson } from './py.ts'
 import { serializeDocument } from './serializer.ts'
 
@@ -81,7 +86,39 @@ export function lcsPairs(a: string[], b: string[]): [number, number][] {
 
 const isTrack = (m: string) => m.startsWith('ins:') || m.startsWith('del:')
 
-interface Tok { key: string; node: Inline }
+// `c`: the comment the piece stands in. It is not part of the key, so the
+// words match whether or not one of the two has commented on them.
+interface Tok { key: string; node: Inline; c?: Comment }
+
+// The same comment in two copies: who made it, when, and what it said first
+// (its replies are not part of it).
+const commentId = (c: Comment) => JSON.stringify([c.author, c.timestamp, parseThread(c.note).note])
+
+// Every comment in a document, by its id, with its note.
+function commentsIn(blocks: Block[]): Map<string, string> {
+  const out = new Map<string, string>()
+  const walk = (x: unknown): void => {
+    if (Array.isArray(x)) { x.forEach(walk); return }
+    if (!x || typeof x !== 'object') return
+    if ((x as Comment).type === 'Comment') out.set(commentId(x as Comment), (x as Comment).note)
+    Object.values(x).forEach(walk)
+  }
+  walk(blocks)
+  return out
+}
+
+// The comments one of the two has settled since the base, the other having
+// said nothing more in them.
+function settledComments(base: Block[], ours: Block[], theirs: Block[]): Set<string> {
+  const o = commentsIn(ours), t = commentsIn(theirs)
+  const out = new Set<string>()
+  for (const [id, note] of commentsIn(base)) {
+    if (o.has(id) && t.has(id)) continue
+    const left = o.get(id) ?? t.get(id)
+    if (left === undefined || left === note) out.add(id)
+  }
+  return out
+}
 
 // A paragraph's inlines as words, spaces and signs (text) and whole objects
 // (an equation, a citation, a link...), each with the key it is compared by.
@@ -93,6 +130,8 @@ function tokens(inl: Inline[]): Tok[] {
       for (const piece of n.text.match(/\s+|[\p{L}\p{N}_]+|[^\s\p{L}\p{N}_]/gu) ?? []) {
         out.push({ key: `T${style}\u0000${piece}`, node: { text: piece, marks: n.marks, type: 'Text' } })
       }
+    } else if (n.type === 'Comment' && n.children.length && !n.children.some(c => c.type === 'Comment')) {
+      for (const k of tokens(n.children)) out.push({ ...k, c: n })
     } else {
       out.push({ key: `O${JSON.stringify(n)}`, node: n })
     }
@@ -101,6 +140,7 @@ function tokens(inl: Inline[]): Tok[] {
 }
 
 function withMark(n: Inline, mark: Mark): Inline {
+  if (n.type === 'Comment') return { ...n, children: n.children.map(c => withMark(c, mark)) }
   if (n.type !== 'Text') return n
   // Their deletion of what was inserted (by anyone, not yet accepted) is no
   // deletion to keep: the insertion just goes, as in Word.
@@ -123,22 +163,54 @@ function joinTexts(inl: Inline[]): Inline[] {
 // not, inserted; what you have that they took out, deleted. Accept all
 // gives their text, Reject all yours. An equation or citation only one of
 // you has stays (it cannot carry a mark).
-export function trackedInlines(ours: Inline[], theirs: Inline[], ins: Mark, del: Mark): Inline[] {
+export function trackedInlines(ours: Inline[], theirs: Inline[], ins: Mark, del: Mark, settled: Set<string> = new Set()): Inline[] {
   const a = tokens(ours), b = tokens(theirs)
   const pairs = lcsPairs(a.map(t => t.key), b.map(t => t.key))
-  const out: Inline[] = []
+  const live = (c: Comment | undefined) => (c && !settled.has(commentId(c)) ? c : undefined)
+  // Each comment's note, the replies of both in it. Two different comments
+  // on the same words: theirs becomes a reply to yours.
+  const notes = new Map<string, string>()
+  for (const { c } of [...a, ...b]) {
+    if (!c) continue
+    const id = commentId(c), have = notes.get(id)
+    notes.set(id, have === undefined ? c.note : mergeNotes(have, c.note))
+  }
+  const folded = new Map<string, string>()
+  for (const [pi, pj] of pairs) {
+    const oc = live(a[pi].c), tc = live(b[pj].c)
+    if (!oc || !tc) continue
+    const oid = commentId(oc), tid = commentId(tc)
+    if (oid === tid || folded.has(tid) || folded.has(oid) || a.some(k => k.c && commentId(k.c) === tid)) continue
+    const th = parseThread(notes.get(tid)!)
+    const time = (tc.timestamp || '').slice(0, 16).replace('T', ' ')
+    const first = { author: tc.author || 'Co-author', time: /^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(time) ? time : '1970-01-01 00:00', text: th.note }
+    notes.set(oid, mergeNotes(notes.get(oid)!, threadNote({ note: parseThread(oc.note).note, replies: [first, ...th.replies] })))
+    folded.set(tid, oid)
+  }
+  const shown = (c: Comment | undefined) => (c && !folded.has(commentId(c)) ? c : undefined)
+  const out: { node: Inline; c?: Comment }[] = []
   let i = 0, j = 0
   const flush = (ti: number, tj: number) => {
-    for (; i < ti; i++) out.push(withMark(a[i].node, del))
-    for (; j < tj; j++) out.push(withMark(b[j].node, ins))
+    for (; i < ti; i++) out.push({ node: withMark(a[i].node, del), c: a[i].c })
+    for (; j < tj; j++) out.push({ node: withMark(b[j].node, ins), c: shown(live(b[j].c)) })
   }
   for (const [pi, pj] of pairs) {
     flush(pi, pj)
-    out.push(a[pi].node)
+    out.push({ node: a[pi].node, c: live(a[pi].c) ?? shown(live(b[pj].c)) })
     i = pi + 1; j = pj + 1
   }
   flush(a.length, b.length)
-  return joinTexts(out)
+  // Neighbouring pieces of one comment, in it again.
+  const res: Inline[] = []
+  let last: string | null = null
+  for (const { node, c } of out) {
+    const id = c ? commentId(c) : null
+    const prev = res[res.length - 1]
+    if (c && id === last && prev?.type === 'Comment') prev.children.push(node)
+    else res.push(c ? { ...c, note: notes.get(id!) ?? c.note, children: [node] } : node)
+    last = id
+  }
+  return joinTexts(res.map(n => (n.type === 'Comment' ? { ...n, children: joinTexts(n.children) } : n)))
 }
 
 // ---------- blocks ----------
@@ -152,11 +224,11 @@ function textOf(b: Block): Inline[] | null {
 
 // One block of text with theirs on it as tracked changes. The block's own
 // settings (alignment, level, label) are yours.
-function trackedBlock(o: Block, t: Block, ins: Mark, del: Mark): Block {
+function trackedBlock(o: Block, t: Block, ins: Mark, del: Mark, settled: Set<string>): Block {
   if (o.type === 'List' && t.type === 'List') {
-    return { ...o, items: trackedItems(o.items, t.items, ins, del) }
+    return { ...o, items: trackedItems(o.items, t.items, ins, del, settled) }
   }
-  return { ...o, children: trackedInlines(textOf(o)!, textOf(t)!, ins, del) } as Block
+  return { ...o, children: trackedInlines(textOf(o)!, textOf(t)!, ins, del, settled) } as Block
 }
 
 function markAll(b: Block, mark: Mark): Block {
@@ -165,13 +237,13 @@ function markAll(b: Block, mark: Mark): Block {
   return kids ? { ...b, children: kids.map(n => withMark(n, mark)) } as Block : b
 }
 
-function trackedItems<T extends { children: Inline[] }>(o: T[], t: T[], ins: Mark, del: Mark): T[] {
+function trackedItems<T extends { children: Inline[] }>(o: T[], t: T[], ins: Mark, del: Mark, settled: Set<string>): T[] {
   const pairs = lcsPairs(o.map(key), t.map(key))
   const out: T[] = []
   let i = 0, j = 0
   const gap = (ti: number, tj: number) => {
     // Items in the same place, one for one: the words changed.
-    while (i < ti && j < tj) { out.push({ ...o[i], children: trackedInlines(o[i].children, t[j].children, ins, del) }); i++; j++ }
+    while (i < ti && j < tj) { out.push({ ...o[i], children: trackedInlines(o[i].children, t[j].children, ins, del, settled) }); i++; j++ }
     for (; i < ti; i++) out.push({ ...o[i], children: o[i].children.map(n => withMark(n, del)) })
     for (; j < tj; j++) out.push({ ...t[j], children: t[j].children.map(n => withMark(n, ins)) })
   }
@@ -182,12 +254,19 @@ function trackedItems<T extends { children: Inline[] }>(o: T[], t: T[], ins: Mar
 
 const sameKind = (a: Block, b: Block) => a.type === b.type && (textOf(a) !== null || a.type === 'List')
 
+// The same words in both: only comments (or the block's settings) differ,
+// so there is nothing to accept or reject.
+function sameWords(a: Block, b: Block): boolean {
+  const words = (x: Block) => key(x.type === 'List' ? x.items.map(it => tokens(it.children).map(k => k.key)) : tokens(textOf(x)!).map(k => k.key))
+  return words(a) === words(b)
+}
+
 // Their run of blocks over yours, as their tracked changes: blocks in the
 // same place and of the same kind have their words compared; a paragraph
 // only they have is inserted, one only you have deleted (struck through,
 // still there to reject); a figure, table or equation stands as it is - in
 // a clash both versions are kept.
-function trackedRun(o: Block[], t: Block[], ins: Mark, del: Mark, clash: boolean, rep: MergeReport): Block[] {
+function trackedRun(o: Block[], t: Block[], ins: Mark, del: Mark, clash: boolean, rep: MergeReport, settled: Set<string>): Block[] {
   const pairs = lcsPairs(o.map(key), t.map(key))
   const out: Block[] = []
   let i = 0, j = 0
@@ -195,8 +274,9 @@ function trackedRun(o: Block[], t: Block[], ins: Mark, del: Mark, clash: boolean
     while (i < ti || j < tj) {
       const ob = i < ti ? o[i] : null, tb = j < tj ? t[j] : null
       if (ob && tb && sameKind(ob, tb)) {
-        out.push(trackedBlock(ob, tb, ins, del)); i++; j++
-        if (clash) rep.clashes++; else rep.tracked++
+        out.push(trackedBlock(ob, tb, ins, del, settled)); i++; j++
+        if (sameWords(ob, tb)) rep.fromThem++
+        else if (clash) rep.clashes++; else rep.tracked++
       } else if (ob && tb && ob.type === tb.type) {
         // A figure, table, equation both changed: both, yours first. Only
         // they changed it (no mark can show it): theirs.
@@ -291,6 +371,7 @@ export function mergeDocuments(base: Document | null, ours: Document, theirs: Do
   const rep = emptyReport()
   const ins = trackMark('ins', opt.author, opt.time), del = trackMark('del', opt.author, opt.time)
   const B = base?.children ?? [], O = ours.children, T = theirs.children
+  const settled = settledComments(B, O, T)
   const kb = B.map(key)
   const ho = hunks(kb, O.map(key)), ht = hunks(kb, T.map(key))
   // Every edit, by where it is in the base; an insertion before an edit
@@ -315,9 +396,9 @@ export function mergeDocuments(base: Document | null, ours: Document, theirs: Do
     const o = sideSlice(O, ho, c.bs, c.be), t = sideSlice(T, ht, c.bs, c.be)
     if (!c.theirs) out.push(...o)
     else if (!c.mine) {
-      if (opt.asChanges) out.push(...trackedRun(o, t, ins, del, false, rep))
+      if (opt.asChanges) out.push(...trackedRun(o, t, ins, del, false, rep, settled))
       else { out.push(...t); rep.fromThem += Math.max(t.length, b.length) }
-    } else out.push(...resolve(b, o, t, ins, del, rep))
+    } else out.push(...resolve(b, o, t, ins, del, rep, settled))
     pos = c.be
   }
   out.push(...B.slice(pos))
@@ -325,7 +406,7 @@ export function mergeDocuments(base: Document | null, ours: Document, theirs: Do
 }
 
 // The same stretch edited by both: what each kept, added and removed.
-function resolve(b: Block[], o: Block[], t: Block[], ins: Mark, del: Mark, rep: MergeReport): Block[] {
+function resolve(b: Block[], o: Block[], t: Block[], ins: Mark, del: Mark, rep: MergeReport, settled: Set<string>): Block[] {
   const eq = (x: Block[], y: Block[]) => x.length === y.length && x.every((v, k) => key(v) === key(y[k]))
   if (eq(o, t)) return o
   // Both only added, here: yours, then theirs.
@@ -342,7 +423,7 @@ function resolve(b: Block[], o: Block[], t: Block[], ins: Mark, del: Mark, rep: 
   if (!both && !newO.length) { rep.fromThem += newT.length; return t2 }
   if (!both && !newT.length) return o2
   if (eq(o2, t2)) return o2
-  return trackedRun(o2, t2, ins, del, true, rep)
+  return trackedRun(o2, t2, ins, del, true, rep, settled)
 }
 
 // ---------- the project in a main .ktex ----------

@@ -16,6 +16,9 @@ import { git } from '../../platform/git'
 import { information, question, warning } from '../../platform/MessageBox'
 import { setSetting, setting } from '../../platform/settings'
 import { showCoAuthors } from '../../ui/dialogs/CoAuthorsDialog'
+import { parseThread, mentions } from '../../core/commentThread'
+import { editor } from '../../editor/controller'
+import { commentSpans, reviewHooks } from '../../editor/reviewMargin'
 import { promptItem } from '../../ui/dialogs/EditorDialogs'
 import { registerActions, runAction } from '../actions'
 import { CollabSession, names, type SyncResult } from '../collab'
@@ -117,6 +120,25 @@ async function reloadKeepingPlace(): Promise<void> {
   })
 }
 
+// What others have said in the open document's comments: each comment and
+// each reply not yours, to tell after a sync which of them are new.
+function saidByOthers(): Map<string, string> {
+  const out = new Map<string, string>()
+  const ed = editor()
+  if (!ed) return out
+  const me = userName()
+  for (const c of commentSpans(ed.view)) {
+    const th = parseThread(c.note)
+    for (const r of [{ author: c.author, time: c.timestamp, text: th.note }, ...th.replies]) {
+      if (r.author !== me) out.set(JSON.stringify([r.author, r.time, r.text]), r.text)
+    }
+  }
+  return out
+}
+
+// Your name in an @: as you sign, or your GitHub login.
+reviewHooks.me = () => [userName(), githubSession().user?.name ?? '', githubSession().user?.login ?? ''].filter(Boolean)
+
 let busy = false
 
 // Sync now: save, send yours, bring theirs in. `quiet`: started by the app
@@ -166,7 +188,16 @@ async function applyResult(res: SyncResult, quiet: boolean): Promise<void> {
   }
   const open = appStore().get()
   const mine = (p: string) => p === open.path || p === open.projectPath || (open.projectPath !== null && dirname(p) === dirname(open.projectPath) && /\.ktex$/i.test(p))
-  if (res.changed.some(mine)) await reloadKeepingPlace()
+  if (res.changed.some(mine)) {
+    const before = saidByOthers()
+    await reloadKeepingPlace()
+    const fresh = [...saidByOthers()].filter(([k]) => !before.has(k)).map(([, text]) => text)
+    const toMe = fresh.filter(text => mentions(text, reviewHooks.me())).length
+    if (fresh.length) {
+      const said = fresh.length === 1 ? t('1 new comment or reply') : t('{0} new comments and replies', fresh.length)
+      status(`${t('✔ Co-authors (beta): {0}', res.message)} ${said}${toMe ? ` · ${t('You are mentioned (@) in {0} of them.', toMe)}` : ''}`)
+    }
+  }
   const who = names(res.authors)
   const notes: string[] = []
   const n = res.report.clashes, k = res.report.bothKept
@@ -184,7 +215,6 @@ async function applyResult(res: SyncResult, quiet: boolean): Promise<void> {
     notes.push(t('Changed by both of you and kept as yours: {0}.', res.keptYours.map(p => basename(p)).join(', ')))
   }
   if (notes.length) await information('Synced with your co-authors (beta)', notes.join('\n\n'))
-  else if (!quiet && res.received) status(t('✔ Co-authors (beta): {0}', res.message))
 }
 
 // ---- the watch: a co-author's changes, seen without asking ----

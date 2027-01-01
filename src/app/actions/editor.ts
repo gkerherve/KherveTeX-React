@@ -20,7 +20,8 @@ import { dirname } from '../../core/paths.ts'
 import * as C from '../../editor/commands.ts'
 import { toggleNoCompile } from '../../editor/noCompile.ts'
 import * as T from '../../editor/track.ts'
-import { commentSpans, reviewHooks } from '../../editor/reviewMargin.ts'
+import { commentSpans, reviewHooks, setCommentNote } from '../../editor/reviewMargin.ts'
+import { addReply } from '../../core/commentThread.ts'
 import { editor } from '../../editor/controller.ts'
 import { showFindBar } from '../../ui/dialogs/FindBar.tsx'
 import { askCrossRef, boxStyleDialog, promptItem, promptText, type CrossRefEntry } from '../../ui/dialogs/EditorDialogs.tsx'
@@ -72,6 +73,26 @@ reviewHooks.decided = (accept, s) => {
     author: s.author, ...(s.timestamp ? { made: s.timestamp } : {}), by: userName() || 'Author', at: new Date().toISOString(),
   }
   ed.setMeta({ ...ed.meta, review_log: [...(ed.meta.review_log ?? []), entry] })
+}
+
+// A comment card's Reply: under the comment, signed as comments are.
+reviewHooks.reply = s => { void replyTo(s.gid) }
+async function replyTo(gid: number): Promise<void> {
+  const text = await promptText(t('Reply'), t('Your reply:'), '', { multiline: true })
+  if (!text?.trim()) return
+  const who = commentAuthor ?? await yourNameOrAsk()
+  const e = ed()
+  if (!e) return
+  if (!setCommentNote(e.view, gid, note => addReply(note, who, localIso(), text))) {
+    status(t('That comment is no longer in the document: the reply was not added.'))
+  }
+}
+
+// Now, as comments are dated: local time, no zone.
+function localIso(): string {
+  const now = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`
 }
 
 function run(cmd: C.Command): boolean {
@@ -268,9 +289,7 @@ async function comment(): Promise<void> {
   }
   const note = await promptText(t('New comment'), t('Comment:'), '', { multiline: true })
   if (!note || !note.trim()) return
-  const now = new Date()
-  const pad = (n: number) => String(n).padStart(2, '0')
-  const ts = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`
+  const ts = localIso()
   run(C.addComment(note.trim(), commentAuthor ?? await yourNameOrAsk(), ts))
 }
 

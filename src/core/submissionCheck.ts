@@ -4,14 +4,16 @@
 //   2. citations whose key is not in the bibliography;
 //   3. figures and tables with a label that nothing refers to;
 //   4. lines wider than the text by more than 5 pt (Overfull \hbox);
-//   5. references LaTeX itself reported as undefined.
+//   5. references LaTeX itself reported as undefined;
+//   6. tracked changes and comments still in the text;
+//   7. a label two things carry (a reference goes to the last one).
 // Pure: no editor, no files. `blockIndex` is the top-level block the
 // issue stands in (doc.children), when it is known.
 import { documentLabels } from './labels.ts'
 import { ReferenceResolver, rawFloats, _walk } from './references.ts'
 import type { Block, Document } from './model.ts'
 
-export type IssueKind = 'missing-label' | 'missing-citation' | 'unreferenced-float' | 'overfull' | 'undefined-reference'
+export type IssueKind = 'missing-label' | 'missing-citation' | 'unreferenced-float' | 'overfull' | 'undefined-reference' | 'open-review' | 'duplicate-label'
 export interface Issue { kind: IssueKind; message: string; blockIndex?: number }
 
 const REF_IN_TEX = /\\(?:ref|eqref|autoref|pageref|cref|Cref|nameref|vref)\*?\s*\{([^{}]+)\}/g
@@ -45,6 +47,46 @@ function uses(doc: Document): { refs: Use[]; cites: Use[]; texLabels: Set<string
     }
   })
   return { refs, cites, texLabels }
+}
+
+// Tracked changes and comments not accepted or rejected, a line for each
+// block that has some.
+function openReview(doc: Document): Issue[] {
+  const out: Issue[] = []
+  doc.children.forEach((block, i) => {
+    let changes = 0, comments = 0, inChange = false
+    for (const n of _walk(block) as Iterable<unknown>) {
+      const x = n as { type: string; marks?: string[]; rows?: string[][] }
+      if (x.type === 'Text') {
+        const tracked = (x.marks ?? []).some(m => m.startsWith('ins:') || m.startsWith('del:'))
+        if (tracked && !inChange) changes++
+        inChange = tracked
+      } else if (x.type === 'Comment') comments++
+    }
+    // A table's comments are in its cells' LaTeX.
+    if (block.type === 'Table') comments += (JSON.stringify(block.rows).match(/\\kcomment\b/g) ?? []).length
+    const what = [changes ? `${changes} tracked change${changes > 1 ? 's' : ''}` : '', comments ? `${comments} comment${comments > 1 ? 's' : ''}` : ''].filter(Boolean)
+    if (what.length) out.push({ kind: 'open-review', message: `${what.join(' and ')} not accepted or rejected yet: they show in the PDF.`, blockIndex: i })
+  })
+  return out
+}
+
+// Labels carried twice.
+function duplicateLabels(doc: Document): Issue[] {
+  const first = new Set<string>(), told = new Set<string>()
+  const out: Issue[] = []
+  doc.children.forEach((b, i) => {
+    const own = 'label' in b && b.label ? [b.label] : []
+    const tex = b.type === 'RawLatex' ? b.text : b.type === 'MathBlock' ? b.latex : ''
+    for (const l of new Set([...own, ...[...tex.matchAll(LABEL_IN_TEX)].map(m => m[1].trim())])) {
+      if (first.has(l) && !told.has(l)) {
+        told.add(l)
+        out.push({ kind: 'duplicate-label', message: `The label "${l}" is used twice: references to it may show the wrong number.`, blockIndex: i })
+      }
+      first.add(l)
+    }
+  })
+  return out
 }
 
 // Lines of the log: "Overfull \hbox (12.3pt too wide) in paragraph at lines 120--125".
@@ -111,10 +153,13 @@ export function checkDocument(doc: Document, log: string, bibKeys?: Iterable<str
   // 5. References LaTeX could not resolve (those found above not again).
   const seen = new Set<string>()
   for (const m of log.matchAll(/LaTeX Warning: Reference [`']([^'`]+)' on page (\d+) undefined/g)) {
+    // The comment column's own marks (serializer REVIEW_PREAMBLE) are nobody's reference.
+    if (m[1].startsWith('kRev@')) continue
     if (missing.has(m[1]) || seen.has(m[1])) continue
     seen.add(m[1])
     const at = refs.find(r => r.key === m[1])
     issues.push({ kind: 'undefined-reference', message: `LaTeX could not resolve the reference "${m[1]}" (page ${m[2]}): compile again, or check its label.`, ...(at ? { blockIndex: at.blockIndex } : {}) })
   }
+  issues.push(...openReview(doc), ...duplicateLabels(doc))
   return issues
 }
